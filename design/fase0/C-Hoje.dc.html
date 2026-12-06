@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ateliê — Hoje, linha do tempo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#151515}a:hover{color:#000}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F7F7F4; color: #151515; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <div style="flex: 1 1 auto; padding: 24px 20px 0; display: flex; flex-direction: column; gap: 14px; min-height: 0">
+    <header style="display: flex; justify-content: space-between; align-items: center">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -0.02em; line-height: 1">DOM <span style="font-weight: 400">06.12</span></h1>
+      <div style="display: flex; border: 1.5px solid #151515; border-radius: 10px; overflow: hidden">
+        <button style="font-size: 12px; font-weight: 600; padding: 8px 12px">Lista</button>
+        <button style="font-size: 12px; font-weight: 600; padding: 8px 12px; background: #151515; color: #F7F7F4">Tempo</button>
+      </div>
+    </header>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="background: #F1D2B6; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">1/4</span>
+        <span style="font-size: 12px; color: #3A2A1C">atividades</span>
+      </div>
+      <div style="background: #CFDFC6; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">0/2</span>
+        <span style="font-size: 12px; color: #263522">práticas</span>
+      </div>
+      <a href="#pendencias" style="text-decoration: none; background: #FFFFFF; border: 1.5px solid #151515; border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">2</span>
+        <span style="font-size: 12px">pendências</span>
+      </a>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #5E5E5A">A qualquer hora</h2>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; text-align: left; background: #F1D2B6; border-radius: 12px; padding: 10px 12px; display: flex; gap: 8px; align-items: flex-start">
+          <span style="width: 10px; height: 10px; background: #151515; flex: none; margin-top: 3px" aria-hidden="true"></span>
+          <span style="font-size: 13px; font-weight: 500; line-height: 1.3">Ler cap. 4 — O Império Antigo</span>
+        </button>
+        <button style="flex: 1; text-align: left; background: #CFDFC6; border-radius: 12px; padding: 10px 12px; display: flex; gap: 8px; align-items: flex-start">
+          <span style="width: 10px; height: 10px; border-radius: 50%; background: #151515; flex: none; margin-top: 3px" aria-hidden="true"></span>
+          <span style="font-size: 13px; font-weight: 500; line-height: 1.3">Revisar vocabulário — Lektion 7</span>
+        </button>
+      </div>
+    </section>
+
+    <section style="position: relative; display: grid; grid-template-columns: 44px 1fr; flex: 1 1 auto; min-height: 0">
+      <div style="display: flex; flex-direction: column; font-family: 'Space Grotesk', sans-serif; font-size: 11px; color: #5E5E5A">
+        <span style="height: 34px">08</span><span style="height: 34px">09</span><span style="height: 34px">10</span><span style="height: 34px">11</span><span style="height: 34px">12</span><span style="height: 34px">13</span><span style="height: 34px">14</span><span style="height: 34px">15</span><span style="height: 34px">16</span><span style="height: 34px">17</span><span style="height: 34px">18</span><span style="height: 34px">19</span><span style="height: 34px">20</span><span style="height: 34px">21</span>
+      </div>
+      <div style="position: relative; height: 476px; background-image: repeating-linear-gradient(#E4E4DF 0 1px, transparent 1px 34px)">
+        <div style="position: absolute; top: 17px; left: 0; right: 0; height: 28px; border-radius: 8px; background: #E9E9E4; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #5E5E5A">
+          <span style="text-decoration: line-through">Fichamento do cap. 3</span><span>45 min</span>
+        </div>
+        <div style="position: absolute; top: 68px; left: 0; right: 0; height: 30px; border-radius: 8px; border: 1.5px dashed #6F9460; background: #F7F7F4; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; box-sizing: border-box">
+          <span>Prática · Alemão</span><span style="font-weight: 400">40 min</span>
+        </div>
+        <div style="position: absolute; top: 238px; left: 0; right: 0; height: 30px; border-radius: 8px; border: 1.5px dashed #B97E52; background: #F7F7F4; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; box-sizing: border-box">
+          <span>Prática · Leitura de História</span><span style="font-weight: 400">30 min</span>
+        </div>
+        <div style="position: absolute; top: 283px; left: -6px; right: 0; height: 2px; background: #151515" aria-label="Agora, 16:20">
+          <span style="position: absolute; left: 0; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #151515"></span>
+        </div>
+        <div style="position: absolute; top: 374px; left: 0; right: 0; height: 40px; border-radius: 8px; background: #F1D2B6; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Aula 6: o Reino Antigo</span><span style="font-size: 11px; color: #3A2A1C">História Antiga · Egito</span></span>
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600">19:00</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <nav style="flex: none; height: 72px; background: #FFFFFF; border-top: 1.5px solid #151515; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center">
+    <a href="#hoje" style="text-decoration: none; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 700; padding: 14px 0; text-decoration-line: underline; text-underline-offset: 6px; text-decoration-thickness: 2px">Hoje</a>
+    <a href="#projetos" style="text-decoration: none; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 13px; color: #5E5E5A; padding: 14px 0">Projetos</a>
+    <a href="#diario" style="text-decoration: none; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 13px; color: #5E5E5A; padding: 14px 0">Diário</a>
+    <div style="display: flex; justify-content: center">
+      <button aria-label="Adicionar" style="width: 48px; height: 48px; border-radius: 12px; background: #151515; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F7F7F4" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+      </button>
+    </div>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
