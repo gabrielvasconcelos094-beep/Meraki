@@ -102,3 +102,44 @@ object Timetable {
         return makeUps + practices + tasks + free
     }
 }
+
+/** Um bloco do cronograma semanal fixo: num dia da semana (1 = segunda … 7 = domingo), num horário. */
+data class ScheduleBlock(val weekday: Int, val start: Int, val minutes: Int, val abbr: String, val title: String, val colorKey: String, val areaId: String?, val practiceId: String) {
+    val end: Int get() = start + minutes
+}
+
+/** Algo do cronograma que tem dia mas não tem hora. */
+data class ScheduleItem(val weekday: Int, val abbr: String, val title: String, val colorKey: String, val areaId: String?, val practiceId: String)
+
+/**
+ * O cronograma semanal: o que a pessoa costuma fazer, dia a dia e hora a hora. Não depende de uma
+ * semana específica nem do que foi feito; vem das práticas em andamento (dias e horários).
+ */
+data class Schedule(val blocks: List<ScheduleBlock>, val untimed: List<ScheduleItem>, val flexible: List<Practice>) {
+    val isEmpty: Boolean get() = blocks.isEmpty() && untimed.isEmpty() && flexible.isEmpty()
+
+    companion object {
+        fun of(data: MerakiData): Schedule {
+            val practices = data.livePractices.filter { !it.paused }
+            val blocks = practices.flatMap { p ->
+                (1..7).filter { p.rhythm.kind != RhythmKind.TimesPerWeek && it in p.rhythm.weekdaysSet() }.mapNotNull { d ->
+                    p.slots.firstOrNull { it.day == d }?.let { s -> ScheduleBlock(d, s.start, s.minutes, Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), p.id) }
+                }
+            }.sortedWith(compareBy({ it.weekday }, { it.start }, { it.abbr }))
+            val untimed = practices.flatMap { p ->
+                (1..7).filter { p.rhythm.kind != RhythmKind.TimesPerWeek && it in p.rhythm.weekdaysSet() && p.slots.none { s -> s.day == it } }
+                    .map { d -> ScheduleItem(d, Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), p.id) }
+            }
+            val flexible = practices.filter { it.rhythm.kind == RhythmKind.TimesPerWeek }
+            return Schedule(blocks, untimed, flexible)
+        }
+    }
+}
+
+/** Os dias da semana (1…7) em que o ritmo tem dia marcado. */
+fun Rhythm.weekdaysSet(): Set<Int> = when (kind) {
+    RhythmKind.Daily -> (1..7).toSet()
+    RhythmKind.Weekdays -> days
+    RhythmKind.TimesPerWeek -> emptySet()
+}
+

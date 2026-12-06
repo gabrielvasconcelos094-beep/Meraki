@@ -12,9 +12,9 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.compose.ui.graphics.toArgb
 import app.meraki.R
 import app.meraki.core.model.MerakiData
-import app.meraki.core.model.TimeBlock
-import app.meraki.core.model.Timetable
-import app.meraki.core.model.Week
+import app.meraki.core.model.Abbr
+import app.meraki.core.model.Schedule
+import app.meraki.core.model.ScheduleBlock
 import app.meraki.designsystem.NeutralColor
 import app.meraki.designsystem.PixelCanvas
 import app.meraki.designsystem.ProjectColor
@@ -24,12 +24,13 @@ import app.meraki.designsystem.TodayBanner
 import app.meraki.ui.art.areaPlants
 import app.meraki.ui.art.look
 import app.meraki.ui.common.PtBr
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import kotlin.math.ceil
 
 /**
- * O quadro semanal para imprimir e colar na parede: uma grade de horários como a do papel,
+ * O cronograma semanal para imprimir e colar na parede: uma grade de horários como a do papel,
  * com blocos coloridos e abreviações, uma legenda por área e o jardim no cabeçalho.
  */
 object WeekPdf {
@@ -37,12 +38,12 @@ object WeekPdf {
     const val H = 595f
 
     /** Desenha tudo antes e só então grava: um erro no meio não deixa um arquivo pela metade. */
-    fun write(ctx: Context, uri: Uri, data: MerakiData, anyDay: LocalDate, today: LocalDate) {
+    fun write(ctx: Context, uri: Uri, data: MerakiData, today: LocalDate) {
         val bytes = java.io.ByteArrayOutputStream()
         val doc = PdfDocument()
         try {
             val page = doc.startPage(PdfDocument.PageInfo.Builder(W.toInt(), H.toInt(), 1).create())
-            draw(ctx, page.canvas, data, anyDay, today)
+            draw(ctx, page.canvas, data, today)
             doc.finishPage(page)
             doc.writeTo(bytes)
         } finally {
@@ -52,18 +53,31 @@ object WeekPdf {
         out.use { it.write(bytes.toByteArray()) }
     }
 
+    /** O cronograma como imagem, para a prévia dentro do app. */
+    fun bitmap(ctx: Context, data: MerakiData, today: LocalDate, scale: Float = 1.5f): Bitmap {
+        val bmp = Bitmap.createBitmap((W * scale).toInt(), (H * scale).toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.scale(scale, scale)
+        draw(ctx, canvas, data, today)
+        return bmp
+    }
+
     /** Um item da legenda. */
     private data class Legend(val abbr: String, val title: String, val colorKey: String, val areaId: String?)
 
     private fun color(key: String): ProjectColor = if (key == NeutralColor.key) NeutralColor else ProjectPalette.byKey(key)
 
-    fun draw(ctx: Context, c: Canvas, data: MerakiData, anyDay: LocalDate, today: LocalDate) {
-        val start = Week.start(anyDay)
-        val end = start.plusDays(6)
-        val blocks = Timetable.week(data, start)
-        // O que é do dia mas não tem hora vai numa faixa "sem horário"; o que é "N× por semana", na legenda.
-        val allDay = (0..6).map { d -> Timetable.untimed(data, start.plusDays(d.toLong())).filter { !it.makeUp } }
-        val flexible = data.livePractices.filter { !it.paused && it.rhythm.kind == app.meraki.core.model.RhythmKind.TimesPerWeek && !it.startDate.isAfter(end) }
+    /**
+     * Desenha o cronograma semanal: o que a pessoa costuma fazer em cada dia da semana, nos seus
+     * horários. Não é o registro de uma semana (nada de feito/não feito, nem datas): serve para
+     * qualquer semana, e basta exportar de novo depois de mudar os horários.
+     */
+    fun draw(ctx: Context, c: Canvas, data: MerakiData, today: LocalDate) {
+        val schedule = Schedule.of(data)
+        val blocks = schedule.blocks
+        // O que tem dia mas não tem hora vai numa faixa "sem hora"; o que é "N× por semana", na legenda.
+        val allDay = (1..7).map { d -> schedule.untimed.filter { it.weekday == d } }
+        val flexible = schedule.flexible
         val pixel = runCatching { ResourcesCompat.getFont(ctx, app.meraki.designsystem.R.font.pixelify_700) }.getOrNull() ?: Typeface.DEFAULT_BOLD
         val body = runCatching { ResourcesCompat.getFont(ctx, app.meraki.designsystem.R.font.figtree_500) }.getOrNull() ?: Typeface.DEFAULT
         val bodyBold = runCatching { ResourcesCompat.getFont(ctx, app.meraki.designsystem.R.font.figtree_700) }.getOrNull() ?: Typeface.DEFAULT_BOLD
@@ -83,25 +97,19 @@ object WeekPdf {
         drawPixels(c, banner, RectF(W - m - bannerW, m - 6f, W - m, m - 6f + bannerH), radius = 10f, border = ink)
 
         text.typeface = pixel; text.textSize = 26f; text.color = ink
-        c.drawText(ctx.getString(R.string.pdf_heading, start.dayOfMonth, end.dayOfMonth, end.month.getDisplayName(TextStyle.FULL, PtBr)), m, m + 22f, text)
+        c.drawText(ctx.getString(R.string.pdf_heading), m, m + 22f, text)
         text.typeface = body; text.textSize = 11f; text.color = ink2
-        c.drawText(ctx.getString(R.string.pdf_subtitle), m, m + 42f, text)
+        val updated = "${today.dayOfMonth} de ${today.month.getDisplayName(TextStyle.FULL, PtBr)} de ${today.year}"
+        c.drawText(ctx.getString(R.string.pdf_subtitle, updated), m, m + 42f, text)
         // Sementinha decorativa
         val bud = PixelCanvas(SpeciesArt.W, SpeciesArt.H).also { SpeciesArt.draw(it, 0, SpeciesArt.H, app.meraki.designsystem.SpeciesLook("girassol", 4, 0, 7)) }
 
         // Grade
         val top = m + 82f
         val legend = buildList {
-            // Uma atividade de projeto aparece pelo nome do projeto (uma vez por abreviação).
-            blocks.forEach { b ->
-                val project = b.taskId?.let { data.task(it) }?.let { t -> data.project(t.projectId) }
-                add(Legend(b.abbr, project?.name ?: b.title, b.colorKey, b.areaId))
-            }
-            allDay.flatten().forEach { i ->
-                val project = i.taskId?.let { data.task(it) }?.let { t -> data.project(t.projectId) }
-                add(Legend(i.abbr, project?.name ?: i.title, i.colorKey, i.areaId))
-            }
-            flexible.forEach { p -> add(Legend(app.meraki.core.model.Abbr.of(data, p), p.title + " · " + p.rhythm.timesPerWeek + "×/sem", p.colorKey, data.areaIdOf(p))) }
+            blocks.forEach { b -> add(Legend(b.abbr, b.title, b.colorKey, b.areaId)) }
+            allDay.flatten().forEach { i -> add(Legend(i.abbr, i.title, i.colorKey, i.areaId)) }
+            flexible.forEach { p -> add(Legend(Abbr.of(data, p), ctx.getString(R.string.pdf_flexible, p.title, p.rhythm.timesPerWeek), p.colorKey, data.areaIdOf(p))) }
         }.distinctBy { it.abbr to it.title }
         val legendH = legendHeight(legend.size)
         val bottom = H - m - legendH - 10f
@@ -122,18 +130,16 @@ object WeekPdf {
         fill.color = 0xFFFFFDF5.toInt()
         c.drawRoundRect(RectF(left, top, right, bottom), 12f, 12f, fill)
         for (d in 0..6) {
-            val day = start.plusDays(d.toLong())
             val x = left + d * colW
             if (d >= 5) { fill.color = 0xFFF7EED6.toInt(); c.drawRect(x, gridTop, x + colW, bottom - 1f, fill) }
-            // cabeçalho do dia
-            val isToday = day == today
-            fill.color = if (isToday) 0xFF6FAE4F.toInt() else 0xFFF1E3C2.toInt()
+            // cabeçalho do dia: só o dia da semana, sem data, porque vale para qualquer semana
+            fill.color = if (d >= 5) 0xFFE8D6AC.toInt() else 0xFFF1E3C2.toInt()
             c.drawRoundRect(RectF(x + 3f, top + 3f, x + colW - 3f, top + headH - 3f), 7f, 7f, fill)
-            text.typeface = pixel; text.textSize = 12f; text.color = if (isToday) 0xFFFFFFFF.toInt() else ink
-            val label = day.dayOfWeek.getDisplayName(TextStyle.SHORT, PtBr).removeSuffix(".").uppercase(PtBr) + " " + day.dayOfMonth
+            text.typeface = pixel; text.textSize = 12f; text.color = ink
+            val label = DayOfWeek.of(d + 1).getDisplayName(TextStyle.SHORT, PtBr).removeSuffix(".").uppercase(PtBr)
             c.drawText(label, x + (colW - text.measureText(label)) / 2f, top + headH / 2f + 4f, text)
         }
-        // faixa "sem horário"
+        // faixa "sem hora"
         if (bandH > 0f) {
             text.typeface = body; text.textSize = 7f; text.color = ink2
             c.drawText(ctx.getString(R.string.pdf_no_time), m, top + headH + 12f, text)
@@ -171,15 +177,14 @@ object WeekPdf {
 
         // blocos
         for (d in 0..6) {
-            val day = start.plusDays(d.toLong())
             val x0 = left + d * colW
-            lanes(blocks.filter { it.day == day }).forEach { (b, lane, lanesCount) ->
+            lanes(blocks.filter { it.weekday == d + 1 }).forEach { (b, lane, lanesCount) ->
                 val w = (colW - 6f) / lanesCount
                 val r = RectF(x0 + 3f + lane * w, y(b.start) + 1.5f, x0 + 3f + (lane + 1) * w - 2f, y(b.end) - 1.5f)
                 if (r.height() < 9f) r.bottom = r.top + 9f
                 val pc = color(b.colorKey)
-                fill.color = pc.accent.toArgb()
-                c.drawRoundRect(RectF(r.left + 1.5f, r.top + 2f, r.right + 1.5f, r.bottom + 2f), 6f, 6f, fill.apply { color = pc.deep.toArgb(); alpha = 70 })
+                fill.color = pc.deep.toArgb(); fill.alpha = 70
+                c.drawRoundRect(RectF(r.left + 1.5f, r.top + 2f, r.right + 1.5f, r.bottom + 2f), 6f, 6f, fill)
                 fill.alpha = 255
                 fill.color = pc.tint.toArgb(); c.drawRoundRect(r, 6f, 6f, fill)
                 fill.color = pc.accent.toArgb(); c.drawRoundRect(RectF(r.left, r.top, r.left + 4f, r.bottom), 2f, 2f, fill)
@@ -191,12 +196,12 @@ object WeekPdf {
                 c.drawText(abbr, r.left + 6f + (r.width() - 8f - text.measureText(abbr)) / 2f, cy, text)
                 if (r.height() > 30f) {
                     text.typeface = body; text.textSize = 7.5f; text.color = pc.deep.toArgb()
-                    val t = "%02d:%02d–%02d:%02d".format(b.start / 60, b.start % 60, (b.end / 60) % 24, b.end % 60)
-                    c.drawText(ellipsize(text, t, r.width() - 9f), r.left + 6f + (r.width() - 8f - text.measureText(ellipsize(text, t, r.width() - 9f))) / 2f, cy + 11f, text)
+                    val t = ellipsize(text, "%02d:%02d–%02d:%02d".format(b.start / 60, b.start % 60, (b.end / 60) % 24, b.end % 60), r.width() - 9f)
+                    c.drawText(t, r.left + 6f + (r.width() - 8f - text.measureText(t)) / 2f, cy + 11f, text)
                 }
             }
         }
-        if (blocks.isEmpty() && allDay.all { it.isEmpty() } && flexible.isEmpty()) {
+        if (schedule.isEmpty) {
             text.typeface = body; text.textSize = 13f; text.color = ink2
             val s = ctx.getString(R.string.pdf_empty)
             c.drawText(s, left + (right - left - text.measureText(s)) / 2f, (gridTop + bottom) / 2f, text)
@@ -239,9 +244,9 @@ object WeekPdf {
     private fun legendHeight(n: Int): Float = when { n == 0 -> 12f; n <= 5 -> 24f; n <= 10 -> 42f; n <= 15 -> 60f; else -> 78f }
 
     /** Distribui blocos sobrepostos em colunas lado a lado. */
-    private fun lanes(day: List<TimeBlock>): List<Triple<TimeBlock, Int, Int>> {
-        val out = mutableListOf<Triple<TimeBlock, Int, Int>>()
-        var cluster = mutableListOf<Pair<TimeBlock, Int>>()
+    private fun lanes(day: List<ScheduleBlock>): List<Triple<ScheduleBlock, Int, Int>> {
+        val out = mutableListOf<Triple<ScheduleBlock, Int, Int>>()
+        var cluster = mutableListOf<Pair<ScheduleBlock, Int>>()
         var clusterEnd = -1
         fun flush() {
             val n = (cluster.maxOfOrNull { it.second } ?: -1) + 1

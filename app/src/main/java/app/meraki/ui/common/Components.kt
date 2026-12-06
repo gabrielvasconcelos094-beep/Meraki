@@ -26,6 +26,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -299,24 +303,42 @@ fun ProgressBar(fraction: Float, color: ProjectColor, modifier: Modifier = Modif
     }
 }
 
-/** Caixa de seleção em pixels. */
+/**
+ * Caixa de marcar em pixels, com três estados: vazia, feito (✓) e não feito (✗, vermelho).
+ * Cada toque avança: vazio → feito → não feito → vazio.
+ */
 @Composable
-fun CheckMark(done: Boolean, color: ProjectColor, description: String, onClick: () -> Unit, size: Dp = 26.dp) {
+fun CheckMark(done: Boolean, color: ProjectColor, description: String, onClick: () -> Unit, size: Dp = 26.dp, missed: Boolean = false, enabled: Boolean = true) {
     val accent = color.accentColor()
+    val red = androidx.compose.ui.graphics.Color(0xFFD9534A)
+    val state = stringResource(
+        when {
+            done -> app.meraki.R.string.mark_done
+            missed -> app.meraki.R.string.mark_missed
+            else -> app.meraki.R.string.mark_open
+        },
+    )
+    val (bg, border, shade) = when {
+        done -> Triple(accent, darken(accent, 0.3f), darken(accent, 0.45f))
+        missed -> Triple(red, darken(red, 0.3f), darken(red, 0.45f))
+        else -> Triple(Meraki.colors.surface, Meraki.colors.ink3, Meraki.colors.line)
+    }
     Box(
         Modifier
             .size(48.dp)
-            .toggleable(value = done, role = Role.Checkbox, onValueChange = { onClick() })
-            .semantics { contentDescription = description },
+            .then(if (enabled) Modifier.clickable(role = Role.Checkbox, onClick = onClick) else Modifier)
+            .semantics { contentDescription = description; stateDescription = state; if (!enabled) disabled() },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .size(size + 3.dp)
-                .pixelPanel(if (done) accent else Meraki.colors.surface, if (done) darken(accent, 0.3f) else Meraki.colors.ink3, if (done) darken(accent, 0.45f) else Meraki.colors.line, radius = 7.dp, depth = 3.dp, borderWidth = 2.5.dp),
+                .alpha(if (enabled) 1f else 0.4f)
+                .pixelPanel(bg, border, shade, radius = 7.dp, depth = 3.dp, borderWidth = 2.5.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (done) PixelIcon(PixelIcons.Check, Color.White, size = size * 0.7f)
+            else if (missed) PixelIcon(PixelIcons.Close, Color.White, size = size * 0.6f)
         }
     }
 }

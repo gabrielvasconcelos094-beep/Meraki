@@ -43,6 +43,7 @@ class ScreensScreenshotTest {
         if (name == "vergonha") { compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(2200); captureScreenRoboImage(file) } else compose.onRoot().captureRoboImage(file)
     }
 
+    @Test fun scheduleLight() = capture(Destination.Week, dark = false, open = OpenRequest("schedule", 1), name = "cronograma")
     @Test fun weekLight() = capture(Destination.Week, dark = false, name = "semana")
     @Test fun weekDark() = capture(Destination.Week, dark = true, name = "semana")
     @Test fun focusLight() = capture(Destination.Today, dark = false, open = OpenRequest("focus", 1), name = "foco")

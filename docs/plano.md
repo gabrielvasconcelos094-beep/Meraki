@@ -42,6 +42,11 @@ Ideias do usuário e de um amigo (D-016): aba Semana com círculos por dia e com
 - Foco: a pausa não vira registro; abrir as configurações do modo funciona em mais aparelhos; fim pelo alarme aparece na tela.
 - Widget: práticas "N× por semana" aparecem como "livre" até fechar a cota.
 
+### 0.3.2 — marcar "não fiz" e cronograma semanal
+
+- Não dava para marcar ✗ fora da aba Semana: o quadradinho só alternava feito/vazio, e o "não fiz" da atividade a tirava do dia. Agora todo quadradinho cicla ✓ → ✗ → vazio, o ✗ aparece em vermelho e a falta vai para a reposição; testes de interface para prática e atividade.
+- O PDF passa a ser o cronograma semanal fixo (`Schedule.of`), não o registro da semana; tela "Cronograma semanal" com prévia, lista de dias e horários e exportação.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

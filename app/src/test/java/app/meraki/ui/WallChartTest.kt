@@ -18,7 +18,7 @@ class WallChartTest {
         val scale = 2f
         val bmp = Bitmap.createBitmap((WeekPdf.W * scale).toInt(), (WeekPdf.H * scale).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp).apply { scale(scale, scale) }
-        WeekPdf.draw(ApplicationProvider.getApplicationContext(), canvas, SampleData.data, SampleData.today, SampleData.today)
+        WeekPdf.draw(ApplicationProvider.getApplicationContext(), canvas, SampleData.data, SampleData.today)
         File("screenshots").mkdirs()
         File("screenshots/quadro-semanal.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

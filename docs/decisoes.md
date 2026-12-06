@@ -187,7 +187,8 @@ O usuário trouxe uma lista de ideias com um amigo (12/2026), um print do app My
 - **Abreviações** em projetos e práticas (sugestão automática pelas iniciais), usadas no widget e no quadro, para distinguir coisas da mesma área.
 - **Horários**: práticas de dias fixos ou diárias podem ter horário por dia; atividades podem ter hora e duração.
 - **Foco (Pomodoro)** com a planta da área na tela. O silêncio usa o modo do próprio Android ("Meraki · Foco", uma regra automática de Não Perturbe): **é nele que a pessoa escolhe os apps e pessoas que continuam avisando**, porque o Android não deixa um app escolher sozinho quais apps furam o silêncio. O tempo focado vira registro.
-- **Quadro da parede (PDF)**: A4 deitado, grade de horários como o papel do usuário, blocos coloridos com abreviação, legenda por área e o jardim no cabeçalho.
+- **Cronograma semanal (PDF)**: A4 deitado, grade de horários como o papel do usuário, blocos coloridos com abreviação, legenda por área e o jardim no cabeçalho. *Corrigido em 0.3.2, a pedido do usuário:* é o **cronograma fixo** (o que a pessoa costuma fazer, seg a dom, nos horários das práticas), sem datas, sem feito/não feito e sem atividades avulsas; serve para qualquer semana e é só exportar de novo depois de mudar horários. Tem tela própria (prévia, práticas com dias e horários, exportar), aberta pela aba Semana e por Ajustes.
+- **Marcar em três estados em todo lugar** (0.3.2): o quadradinho de práticas e atividades, em Hoje, Projeto e Semana, cicla *✓ feito → ✗ não fiz (vai para a reposição) → vazio*. A atividade marcada ✗ continua no seu dia, com o X vermelho.
 - **Widget Hoje**: lista do dia nos horários, com abreviação colorida, o que não tem hora ("livre") e as reposições.
 
 Fica de fora, por bagunçar: nada foi descartado; o que mudou de forma foi a morte das plantas (com média e replantio, em vez de punição por um item) e o silêncio por app (pelo modo do Android).

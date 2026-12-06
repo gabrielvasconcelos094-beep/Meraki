@@ -66,14 +66,15 @@ fun TaskRow(
 ) {
     val project = data.project(task.projectId)
     val color = data.colorOf(project)
+    val missed = !task.isDone && data.openMisses.any { it.taskId == task.id }
     RowShell(onClick) {
-        CheckMark(task.isDone, color, stringResource(if (task.isDone) R.string.a11y_reopen else R.string.a11y_complete), onToggle)
+        CheckMark(task.isDone, color, stringResource(R.string.a11y_mark_task, task.title), onToggle, missed = missed)
         Spacer(Modifier.width(4.dp))
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(
                 task.title,
                 style = Meraki.type.body,
-                color = if (task.isDone) Meraki.colors.ink3 else Meraki.colors.ink,
+                color = when { task.isDone -> Meraki.colors.ink3; missed -> Missed; else -> Meraki.colors.ink },
                 textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -83,6 +84,7 @@ fun TaskRow(
                 if (showProject && project != null) add(project.name)
                 if (showPlanned && task.plannedDate != null && !task.isDone) add(task.plannedDate!!.relative(today))
                 if (task.deadline != null && !task.isDone) add(stringResource(R.string.task_deadline_short, task.deadline!!.relative(today)))
+                if (missed) add(stringResource(R.string.miss_in_makeup))
             }
             if (parts.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
@@ -125,8 +127,11 @@ fun PracticeRow(
     day: LocalDate,
     onToggle: () -> Unit,
     onClick: () -> Unit,
+    today: LocalDate = day,
 ) {
     val color = data.colorOf(practice)
+    val missed = !data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day } &&
+        data.misses.any { it.practiceId == practice.id && it.day == day && it.isOpen }
     val sessions = Constancy.sessionsInWeek(practice.id, data.liveEntries, day)
     val expected = practice.rhythm.expectedPerWeek
     val doneToday = data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day }
@@ -151,7 +156,7 @@ fun PracticeRow(
             val time = slot?.let { it.start.hhmm() + "–" + it.end.hhmm() + " · " }.orEmpty()
             Text(time + stringResource(R.string.practice_week_progress, sessions, expected, rhythmText(practice)), style = Meraki.type.support, color = Meraki.colors.ink2)
         }
-        CheckMark(doneToday, color, stringResource(R.string.a11y_session), onToggle)
+        CheckMark(doneToday, color, stringResource(R.string.a11y_mark_practice, practice.title), onToggle, missed = missed, enabled = !day.isAfter(today))
     }
 }
 

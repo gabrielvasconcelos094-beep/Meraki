@@ -39,7 +39,7 @@ interface WeekActions {
     fun missTask(task: Task, day: LocalDate)
     fun resolveMiss(id: String)
     fun openMiss(id: String)
-    fun exportPdf(weekStart: LocalDate)
+    fun openSchedule()
     fun toggleMakeUpDay(day: Int)
 }
 
@@ -82,10 +82,7 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
             SurfaceCard {
                 tasks.forEachIndexed { i, t ->
                     if (i > 0) Divider()
-                    val day = t.plannedDate ?: t.doneDay!!
-                    TaskRow(t, data, today, { actions.toggleTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true, trailing = {
-                        if (!t.isDone && !day.isAfter(today)) Chip(stringResource(R.string.miss_not_done), false, { actions.missTask(t, day) })
-                    })
+                    TaskRow(t, data, today, { actions.toggleTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
                 }
             }
         }
@@ -111,7 +108,7 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
         }
 
         Review(data, summary, weekStart, today)
-        PillButton(stringResource(R.string.pdf_export), { actions.exportPdf(weekStart) }, primary = false, icon = PixelIcons.Print)
+        PillButton(stringResource(R.string.schedule_open), actions::openSchedule, primary = false, icon = PixelIcons.Print)
     }
 }
 

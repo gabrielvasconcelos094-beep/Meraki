@@ -146,13 +146,45 @@ class MerakiRepository(
         return created
     }
 
-    /** Marca uma atividade como não feita: ela vai para a reposição. */
+    /**
+     * Marca uma atividade como não feita: ela vai para a reposição e continua no dia em que estava
+     * planejada, com o ✗.
+     */
     fun missTask(id: String, day: LocalDate) = edit { d, now ->
         if (d.misses.any { it.taskId == id && it.isOpen }) d
-        else d.copy(
-            misses = d.misses + Miss(id = newId(), day = day, taskId = id, createdAt = now, updatedAt = now),
-            tasks = d.tasks.replace({ it.id == id }) { it.copy(plannedDate = null, updatedAt = now) },
-        )
+        else d.copy(misses = d.misses + Miss(id = newId(), day = day, taskId = id, createdAt = now, updatedAt = now))
+    }
+
+    /**
+     * O toque na caixa de uma atividade: vazio → feito → não feito → vazio. Devolve o registro
+     * criado quando passa a feito. Uma atividade de um dia que ainda não chegou não fica "não feita".
+     */
+    fun cycleTask(id: String, today: LocalDate): String? {
+        val d0 = _data.value
+        val task = d0.task(id) ?: return null
+        val open = d0.misses.any { it.taskId == id && it.isOpen }
+        val day = task.plannedDate ?: task.doneDay ?: today
+        return when {
+            task.isDone && day.isAfter(today) -> toggleTask(id)
+            task.isDone -> {
+                edit { dd, now ->
+                    val reopened = dd.misses.any { it.taskId == id && it.resolvedOn != null && it.deletedAt == null && !it.dismissed }
+                    val undone = dd.copy(
+                        tasks = dd.tasks.replace({ it.id == id }) { it.copy(doneAt = null, doneDay = null, updatedAt = now) },
+                        entries = dd.entries.replace({ it.taskId == id && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
+                        misses = dd.misses.replace({ it.taskId == id && it.resolvedOn != null && it.deletedAt == null && !it.dismissed }) { it.copy(resolvedOn = null, updatedAt = now) },
+                    )
+                    if (reopened) undone
+                    else undone.copy(misses = undone.misses + Miss(id = newId(), day = day, taskId = id, createdAt = now, updatedAt = now))
+                }
+                null
+            }
+            open -> {
+                edit { dd, now -> dd.copy(misses = dd.misses.replace({ it.taskId == id && it.isOpen }) { it.copy(deletedAt = now, updatedAt = now) }) }
+                null
+            }
+            else -> toggleTask(id)
+        }
     }
 
     // Práticas

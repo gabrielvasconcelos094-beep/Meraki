@@ -54,4 +54,16 @@ class WeekTest {
         assertEquals("ENG", blocks.last().abbr)
         assertEquals(listOf("Leitura"), Timetable.untimed(data, monday).map { it.title })
     }
+
+    @Test fun scheduleIsTheUsualWeekWithoutTasksOrDates() {
+        val p = practice("p", mwf).copy(abbr = "ENG", slots = listOf(Slot(1, 19 * 60, 60), Slot(3, 7 * 60, 30)))
+        val flex = practice("q").copy(title = "Leitura")
+        val paused = practice("r", mwf).copy(paused = true, slots = listOf(Slot(1, 8 * 60)))
+        val t = Task(id = "t", title = "Reunião", plannedDate = monday, startMinute = 9 * 60, durationMinutes = 30, createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH)
+        val s = Schedule.of(MerakiData(practices = listOf(p, flex, paused), tasks = listOf(t), entries = listOf(session("p", monday))))
+        assertEquals(listOf(1 to 19 * 60, 3 to 7 * 60), s.blocks.map { it.weekday to it.start })
+        // Sexta é dia da prática mas não tem hora: fica na faixa "sem hora".
+        assertEquals(listOf(5), s.untimed.map { it.weekday })
+        assertEquals(listOf("Leitura"), s.flexible.map { it.title })
+    }
 }

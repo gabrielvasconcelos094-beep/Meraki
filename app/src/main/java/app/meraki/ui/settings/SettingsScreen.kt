@@ -30,7 +30,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onExportPdf: () -> Unit = {}, onBack: () -> Unit) {
+fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () -> Unit = {}, onBack: () -> Unit) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<BackupFile?>(null) }
@@ -106,7 +106,7 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onExportPdf: () -> 
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pdf_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                PillButton(stringResource(R.string.pdf_export), onExportPdf, icon = PixelIcons.Print)
+                PillButton(stringResource(R.string.schedule_open), onOpenSchedule, icon = PixelIcons.Print)
             }
         }
 

@@ -56,7 +56,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
         .filter { !it.paused && it.rhythm.isScheduledOn(selected) && !it.startDate.isAfter(selected) }
         .sortedBy { p -> p.slots.firstOrNull { it.day == selected.dayOfWeek.value }?.start ?: Int.MAX_VALUE }
     val makeUps = if (isToday) MakeUp.dueToday(data, today) else emptyList()
-    val earlier = if (isToday) tasks.filter { !it.isDone && it.plannedDate?.isBefore(today) == true }.sortedBy { it.plannedDate } else emptyList()
+    val earlier = if (isToday) tasks.filter { t -> !t.isDone && t.plannedDate?.isBefore(today) == true && data.openMisses.none { it.taskId == t.id } }.sortedBy { it.plannedDate } else emptyList()
     val deadlines = if (isToday) {
         tasks.filter { t -> !t.isDone && t.plannedDate != today && t.plannedDate?.isBefore(today) != true && t.deadline?.let { !it.isAfter(today.plusDays(7)) } == true }
             .sortedBy { it.deadline }
@@ -105,10 +105,11 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
 
         if (practices.isNotEmpty()) {
             SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
+            Text(stringResource(R.string.mark_hint), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
             SurfaceCard {
                 practices.forEachIndexed { i, p ->
                     if (i > 0) Divider()
-                    PracticeRow(p, data, selected, { actions.togglePractice(p.id, selected) }, { actions.openPractice(p.id) })
+                    PracticeRow(p, data, selected, { actions.togglePractice(p.id, selected) }, { actions.openPractice(p.id) }, today = today)
                 }
             }
         }

@@ -48,6 +48,7 @@ import app.meraki.ui.navigation.MerakiNavBar
 import app.meraki.ui.projects.ProjectActions
 import app.meraki.ui.projects.ProjectScreen
 import app.meraki.ui.projects.ProjectsScreen
+import app.meraki.ui.schedule.ScheduleScreen
 import app.meraki.ui.settings.SettingsScreen
 import app.meraki.ui.today.TodayActions
 import app.meraki.ui.today.TodayScreen
@@ -57,6 +58,7 @@ import java.time.LocalDate
 private const val ROUTE_TABS = "tabs"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_INBOX = "inbox"
+private const val ROUTE_SCHEDULE = "schedule"
 private const val ROUTE_PROJECT = "project:"
 const val ROUTE_FOCUS = "focus"
 
@@ -82,15 +84,15 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     LaunchedEffect(open) {
         when (open?.route) {
             ROUTE_FOCUS -> route = ROUTE_FOCUS
+            ROUTE_SCHEDULE -> route = ROUTE_SCHEDULE
             "today" -> { route = ROUTE_TABS; tab = Destination.Today }
         }
     }
     var weekStart by remember(today) { mutableStateOf(Week.start(today)) }
     val ctx = LocalContext.current
-    var pdfWeek by remember { mutableStateOf(today) }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
-            val result = runCatching { WeekPdf.write(ctx, uri, repo.data.value, pdfWeek, repo.today()) }
+            val result = runCatching { WeekPdf.write(ctx, uri, repo.data.value, repo.today()) }
             if (result.isSuccess) {
                 Toast.makeText(ctx, R.string.pdf_done, Toast.LENGTH_SHORT).show()
                 // Abre o PDF recém-salvo, se houver um leitor instalado.
@@ -109,19 +111,16 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     // Ao concluir algo, abre a caixinha do diário (se a pessoa quiser).
     val describe: (String?) -> Unit = { id -> if (id != null && repo.data.value.settings.askOnDone) sheet = Sheet.Describe(id) }
-    val exportPdf: (LocalDate) -> Unit = { start ->
-        pdfWeek = start
-        pdfLauncher.launch(ctx.getString(R.string.pdf_file_name, start.toString()))
-    }
+    val exportPdf: () -> Unit = { pdfLauncher.launch(ctx.getString(R.string.pdf_file_name)) }
 
     BackHandler(enabled = route != ROUTE_TABS) { route = ROUTE_TABS }
     BackHandler(enabled = route == ROUTE_TABS && tab != Destination.Today) { tab = Destination.Today }
 
     val todayActions = object : TodayActions {
-        override fun toggleTask(id: String) = describe(repo.toggleTask(id))
+        override fun toggleTask(id: String) = describe(repo.cycleTask(id, today))
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
         override fun moveTaskTo(task: Task, day: LocalDate) = repo.saveTask(task) { it.copy(plannedDate = day) }
-        override fun togglePractice(id: String, day: LocalDate) = describe(repo.togglePracticeOn(id, day))
+        override fun togglePractice(id: String, day: LocalDate) = describe(repo.cyclePracticeDay(id, day))
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openSettings() { route = ROUTE_SETTINGS }
         override fun addTask(day: LocalDate) { sheet = Sheet.Capture(CaptureTab.Task, date = day) }
@@ -133,12 +132,12 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     val weekActions = object : WeekActions {
         override fun cycleDay(practiceId: String, day: LocalDate) = describe(repo.cyclePracticeDay(practiceId, day))
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
-        override fun toggleTask(id: String) = describe(repo.toggleTask(id))
+        override fun toggleTask(id: String) = describe(repo.cycleTask(id, today))
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
         override fun missTask(task: Task, day: LocalDate) = repo.missTask(task.id, day)
         override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
         override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
-        override fun exportPdf(weekStart: LocalDate) = exportPdf(weekStart)
+        override fun openSchedule() { route = ROUTE_SCHEDULE }
         override fun toggleMakeUpDay(day: Int) = repo.updateSettings { s ->
             s.copy(makeUpDays = if (day in s.makeUpDays) s.makeUpDays - day else s.makeUpDays + day)
         }
@@ -146,9 +145,9 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     val projectActions = object : ProjectActions {
         override fun back() { route = ROUTE_TABS }
         override fun editProject(id: String) { sheet = Sheet.EditProject(id) }
-        override fun toggleTask(id: String) = describe(repo.toggleTask(id))
+        override fun toggleTask(id: String) = describe(repo.cycleTask(id, today))
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
-        override fun togglePractice(id: String, day: LocalDate) = describe(repo.togglePracticeOn(id, day))
+        override fun togglePractice(id: String, day: LocalDate) = describe(repo.cyclePracticeDay(id, day))
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openEntry(id: String) { sheet = Sheet.EditEntry(id) }
         override fun addTask(projectId: String?) { sheet = Sheet.Capture(CaptureTab.Task, projectId = projectId, date = null) }
@@ -158,7 +157,14 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
 
     Box(Modifier.fillMaxSize().background(Meraki.colors.ground)) {
         when {
-            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onExportPdf = { exportPdf(Week.start(today)) }) { route = ROUTE_TABS }
+            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onOpenSchedule = { route = ROUTE_SCHEDULE }) { route = ROUTE_TABS }
+            route == ROUTE_SCHEDULE -> ScheduleScreen(
+                data, today,
+                onBack = { route = ROUTE_TABS },
+                onExport = exportPdf,
+                onOpenPractice = { sheet = Sheet.EditPractice(it) },
+                onAddPractice = { sheet = Sheet.Capture(CaptureTab.Practice) },
+            )
             route == ROUTE_FOCUS -> FocusScreen(data, repo, today, onBack = { route = ROUTE_TABS }, onDone = { route = ROUTE_TABS })
             route == ROUTE_INBOX -> ProjectScreen(data, null, today, projectActions)
             route.startsWith(ROUTE_PROJECT) -> ProjectScreen(data, route.removePrefix(ROUTE_PROJECT), today, projectActions)

@@ -32,8 +32,8 @@ App Android de organização pessoal para projetos de longa duração: um cadern
 
 ## Arquitetura (v0.3)
 
-- `:core:model`: entidades, constância, semana e reposição (`Week`, `MakeUp`), jardim por área (`GardenBuilder`), quadro de horários (`Timetable`, `Abbr`). Kotlin puro, testado.
+- `:core:model`: entidades, constância, semana e reposição (`Week`, `MakeUp`), jardim por área (`GardenBuilder`), quadro de horários (`Timetable`, `Abbr`), cronograma fixo (`Schedule`). Kotlin puro, testado.
 - `:designsystem`: pixel art por código (`PixelCanvas`, `SpeciesArt` com 15 espécies, `Sprites`, cenas).
-- `:app/focus`: Pomodoro com regra automática de Não Perturbe, alarme e notificações. `:app/export`: PDF do quadro semanal. `:app/widget`: widget Hoje.
+- `:app/focus`: Pomodoro com regra automática de Não Perturbe, alarme e notificações. `:app/export`: PDF do cronograma semanal (`ui/schedule` mostra a prévia). `:app/widget`: widget Hoje.
 - `:app/data`: `MerakiStore` (JSON atômico), `MerakiRepository` (estado único em `StateFlow`), `Backup`.
 - `:app/ui`: telas em Compose; navegação manual em `MerakiApp`; editores em folhas inferiores (`ui/editors`).

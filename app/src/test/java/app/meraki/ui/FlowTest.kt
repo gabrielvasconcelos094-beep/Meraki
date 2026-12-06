@@ -35,7 +35,7 @@ class FlowTest {
         compose.onNodeWithText("Salvar").performClick()
         compose.onNodeWithText("Comprar sementes").assertIsDisplayed()
         assertEquals(SampleData.today, repo.data.value.liveTasks.single().plannedDate)
-        compose.onNodeWithContentDescription("Concluir").performClick()
+        compose.onNodeWithContentDescription("Marcar Comprar sementes: feito, não fiz ou vazio").performClick()
         assertEquals(1, repo.data.value.liveEntries.size)
         // Ao concluir, abre a caixinha do diário.
         compose.onNodeWithText("O que você fez?").assertIsDisplayed()
@@ -56,6 +56,50 @@ class FlowTest {
         compose.onNodeWithText("Reunião").performClick()
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
         assertEquals(9 * 60, repo.data.value.liveTasks.single().startMinute)
+    }
+
+    @Test fun taskOnTodayCyclesDoneMissedEmpty() {
+        val repo = start()
+        repo.updateSettings { it.copy(askOnDone = false) }
+        repo.saveTask(null) { it.copy(title = "Ligar para a gráfica", plannedDate = SampleData.today) }
+        val mark = compose.onNodeWithContentDescription("Marcar Ligar para a gráfica: feito, não fiz ou vazio")
+        mark.performClick() // ✓
+        assertEquals(1, repo.data.value.liveEntries.size)
+        mark.performClick() // ✗
+        assertEquals(0, repo.data.value.liveEntries.size)
+        val miss = repo.data.value.openMisses.single()
+        assertEquals(repo.data.value.liveTasks.single().id, miss.taskId)
+        // Continua no dia, marcada com o X, em vez de sumir.
+        assertEquals(SampleData.today, repo.data.value.liveTasks.single().plannedDate)
+        compose.onNodeWithText("não fiz · na reposição", substring = true).assertIsDisplayed()
+        mark.performClick() // vazio
+        assertEquals(0, repo.data.value.openMisses.size)
+        assertEquals(0, repo.data.value.liveEntries.size)
+    }
+
+    @Test fun practiceOnTodayCyclesDoneMissedEmpty() {
+        val repo = start()
+        repo.updateSettings { it.copy(askOnDone = false) }
+        repo.savePractice(null) { it.copy(title = "Alongar", rhythm = app.meraki.core.model.Rhythm(app.meraki.core.model.RhythmKind.Daily), startDate = SampleData.today.minusWeeks(1)) }
+        val mark = compose.onNodeWithContentDescription("Marcar Alongar: feito, não fiz ou vazio")
+        mark.performClick()
+        assertEquals(1, repo.data.value.liveEntries.size)
+        mark.performClick()
+        assertEquals(0, repo.data.value.liveEntries.size)
+        assertEquals(SampleData.today, repo.data.value.openMisses.single().day)
+        mark.performClick()
+        assertEquals(0, repo.data.value.openMisses.size)
+    }
+
+    @Test fun scheduleOpensFromTheWeekTab() {
+        val repo = start()
+        repo.savePractice(null) { it.copy(title = "Piano", rhythm = app.meraki.core.model.Rhythm.weekdays(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.WEDNESDAY), slots = listOf(app.meraki.core.model.Slot(1, 7 * 60), app.meraki.core.model.Slot(3, 7 * 60))) }
+        compose.onNodeWithContentDescription("Semana").performClick()
+        compose.onNodeWithText("Ver cronograma semanal").performScrollTo().performClick()
+        compose.onNodeWithText("Cronograma semanal").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Prévia do cronograma semanal").assertExists()
+        compose.onNodeWithText("seg, qua 07:00–08:00").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Exportar PDF").assertIsDisplayed()
     }
 
     @Test fun makeUpDaysCanBeChosenInTheWeekTab() {
