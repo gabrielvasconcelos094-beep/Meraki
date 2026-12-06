@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,15 +19,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.meraki.BuildConfig
 import app.meraki.R
-import app.meraki.core.model.LogicalDay
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.MerakiShapes
 import app.meraki.ui.common.EmptyCard
 import app.meraki.ui.common.ScreenColumn
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -36,8 +32,7 @@ import java.util.Locale
 private val ptBR: Locale = Locale.forLanguageTag("pt-BR")
 
 @Composable
-fun TodayScreen() {
-    val today = remember { LogicalDay.of(Instant.now(), ZoneId.systemDefault()) }
+fun TodayScreen(today: LocalDate) {
     ScreenColumn {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(

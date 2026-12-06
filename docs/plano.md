@@ -16,7 +16,7 @@ Cada etapa é pequena, testável e termina em algo verificável. Do fim da Fase 
 O objetivo é um app que abre, com o sistema de design, o banco e o backup prontos e testados.
 
 1. ✅ **Esqueleto:** projeto Gradle (catálogo de versões), módulos `:app`, `:designsystem`, `:core:model`; tema Jardim com fontes embutidas; três abas navegáveis com estados vazios; dia lógico testado; GitHub Actions gerando o APK e publicando pré-lançamentos. (ktlint/detekt adiados para quando houver mais código.)
-2. **Sistema de design:** *tokens*, tema claro/escuro, fontes embutidas, componentes básicos (texto, botões, linha de atividade, cartão de prática, marcador de projeto), catálogo visual com testes de captura de tela.
+2. ⏳ **Sistema de design** (capturas de tela com Roborazzi já funcionando, referências em `app/screenshots/`): *tokens*, tema claro/escuro, fontes embutidas, componentes básicos (texto, botões, linha de atividade, cartão de prática, marcador de projeto), catálogo visual com testes de captura de tela.
 3. **Domínio em Kotlin puro:** entidades, ritmo e constância, dia lógico, critério de progresso, com testes unitários.
 4. **Persistência:** esquema Room v1, DAOs, repositórios, esquema exportado, testes de DAO.
 5. **Backup e restauração:** exportação e importação ZIP/JSON, prévia, teste de ida e volta.
