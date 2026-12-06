@@ -6,6 +6,8 @@ Cada sessão de desenvolvimento começa sem memória das anteriores. Este regist
 
 Para mudar uma decisão aprovada, registre uma nova entrada que a substitui; não apague a antiga.
 
+> Em 06/12/2026 o usuário escolheu a direção visual B, informou que usa Android 17 e delegou as demais decisões ao julgamento técnico do desenvolvimento ("faça o que considerar melhor para a proposta do Meraki"). As entradas D-002 a D-008 e D1–D8 de `dominio.md` foram aprovadas nessa base.
+
 ---
 
 ## D-001 · Identidade e escopo ✅
@@ -15,7 +17,7 @@ O Meraki é um caderno de ofício para projetos pessoais de longa duração, org
 - *Origem:* análise inicial, aprovada pelo usuário.
 - *Adiado por decisão do usuário:* biblioteca científica e observações científicas na interface, para depois do MVP.
 
-## D-002 · Modelo conceitual 🟡
+## D-002 · Modelo conceitual ✅
 
 Área → Projeto → Seção → Atividade, com Práticas vinculadas e Registro transversal. "Meta" é critério de progresso do projeto, não um nível. Detalhes em `dominio.md`; validação em `cenarios.md`.
 
@@ -26,11 +28,11 @@ Inclui as mudanças vindas dos cenários:
 - promover atividade a projeto;
 - mover prática entre contêineres.
 
-## D-003 · O dia: um modelo, duas vistas 🟡
+## D-003 · O dia: um modelo, duas vistas ✅
 
 Ordem sempre presente e hora opcional por atividade. Vistas **Lista** (com modo Foco) e **Linha do tempo**. Sem transferência automática de pendências. `dominio.md`, seções 4 e 5.
 
-## D-004 · Stack técnica 🟡
+## D-004 · Stack técnica 🔁 (substituída por D-010)
 
 | Camada | Escolha |
 |---|---|
@@ -45,7 +47,7 @@ Ordem sempre presente e hora opcional por atividade. Vistas **Lista** (com modo 
 
 Os módulos ficam como na análise: `:app`, `:core:model` (Kotlin puro), `:core:data` e `:designsystem`.
 
-## D-005 · Dados: identidade, tempo e exclusão 🟡
+## D-005 · Dados: identidade, tempo e exclusão ✅
 
 - IDs em UUID.
 - Todas as entidades têm `createdAt` / `updatedAt` / `deletedAt`, com exclusão lógica.
@@ -53,7 +55,7 @@ Os módulos ficam como na análise: `:app`, `:core:model` (Kotlin puro), `:core:
 - Recorrência é regra; nunca se materializam ocorrências futuras.
 - Esquema exportado e versionado desde a v1, com testes de migração.
 
-## D-006 · Backup e restauração 🟡
+## D-006 · Backup e restauração ✅
 
 - Formato: **ZIP com `manifest.json`** (versão do esquema, versão do app, data, contagens) **+ um JSON por entidade**. Nunca uma cópia crua do `.db`.
 - Exportação e importação pelo seletor de arquivos do sistema (o usuário escolhe o destino).
@@ -62,11 +64,11 @@ Os módulos ficam como na análise: `:app`, `:core:model` (Kotlin puro), `:core:
 - Teste obrigatório: exportar → importar → igualdade total.
 - **Pronto antes do primeiro uso real.**
 
-## D-007 · Privacidade 🟡
+## D-007 · Privacidade ✅
 
 O MVP **não declara permissão de internet**. Não há telemetria nem relatórios automáticos de falha.
 
-## D-008 · Build e distribuição dos APKs 🟡
+## D-008 · Build e distribuição dos APKs ✅
 
 Situação verificada na Fase 0:
 
@@ -79,7 +81,7 @@ Proposta:
 2. **GitHub Actions** compila o APK a cada push na branch de desenvolvimento e publica versões de teste como **pre-release** no GitHub. Como o repositório é público, o APK pode ser baixado direto no celular, sem login.
 3. APK de *debug* assinado com uma chave de desenvolvimento fixa, para que cada versão atualize a anterior sem desinstalar e **sem perder os dados**.
 
-## D-009 · Direção visual 🟡
+## D-009 · Direção visual 🔁 (substituída por D-011)
 
 Três direções comparadas no quadro "Meraki — Direções visuais" (cópia das fontes em `design/fase0/`):
 
@@ -96,3 +98,45 @@ Recomendação: **A como base**, incorporando:
 A paleta curada de 12 cores (quatro tons cada) vale para qualquer direção.
 
 **Aguardando escolha do usuário.**
+
+## D-010 · Stack técnica, revisada ✅
+
+Substitui D-004. Versões verificadas em 06/12/2026.
+
+| Camada | Escolha |
+|---|---|
+| Build | Gradle 9.9, Android Gradle Plugin 9.5 (Kotlin embutido), catálogo de versões |
+| Linguagem | Kotlin 2.5 |
+| UI | Jetpack Compose (BOM 2026.12), Material 3 como base de comportamento, sistema de design próprio |
+| Persistência | Room 3.0.x (`androidx.room3`, estável desde julho de 2026) com KSP |
+| Preferências | DataStore |
+| Arquitetura de UI | ViewModel + `StateFlow` + estado imutável |
+| Injeção de dependências | **manual** (um `AppContainer`), não Hilt |
+| `compileSdk` / `targetSdk` | `compileSdk` 37.2 (o Compose 1.13 exige 37.1 ou mais nova); `targetSdk` 37 (Android 17, o aparelho do usuário) |
+| `minSdk` | **31** (Android 12) |
+
+**Por que DI manual em vez de Hilt.** O app tem um banco, poucos repositórios e um único processo. Hilt acrescenta processamento de anotações, tempo de build e compatibilidade com mais uma ferramenta (AGP 9) sem ganho real nesse tamanho. Um contêiner explícito é mais fácil de ler e de manter com ajuda de IA. Reavaliar se o app crescer muito.
+
+**Por que `minSdk` 31.** O aparelho do usuário é Android 17. O 31 elimina camadas de compatibilidade (tela de abertura, alarmes exatos, permissões) e ainda cobre a grande maioria dos aparelhos em uso, se o app for compartilhado no futuro.
+
+**Identificador do app:** `io.github.gabrielvasconcelos094.meraki`, ligado ao domínio do GitHub do próprio usuário. Não pode mudar depois sem quebrar as atualizações. Pacote do código: `app.meraki`.
+
+**Nota para publicação futura:** "Meraki" também é o nome de uma marca de produtos de rede de outra empresa. Para uso pessoal não há problema; antes de publicar numa loja, vale checar o registro de marca.
+
+## D-011 · Direção visual: Jardim refinado ✅
+
+Substitui D-009. O usuário escolheu a direção B (Jardim) e pediu uma melhora visual significativa. Na versão refinada, as formas orgânicas carregam significado em vez de decorar:
+
+- **Seixo**: forma orgânica única de cada projeto, sua identidade em todo o app. O traço indica o estado: cheio = ativo, tracejado = planejado, hachurado = em pausa, preenchido com ✓ = concluído.
+- **Flor**: o ritmo semanal de uma prática, com uma pétala por sessão esperada. Substitui contadores e sequências.
+- **Estações**: seixos semanais cujo tamanho mostra as horas dedicadas.
+- Cor de projeto só em seixos, flores, barras de progresso e itens com horário. As superfícies são neutras. Sem sombras.
+- Tipografia: Fraunces (suavidade 100) em títulos e reflexões; Figtree na interface.
+
+Telas no quadro "Meraki — Direções visuais", página "Jardim refinado". *Tokens* em `docs/design.md`.
+
+## D-012 · Assinatura dos APKs de teste ✅
+
+Uma chave de *debug* fixa fica no repositório (`app/debug.keystore`). Ela não protege nada: serve só para que cada APK novo atualize o anterior **sem desinstalar e sem perder dados**. A versão de publicação, se houver, usará outra chave, guardada fora do repositório.
+
+O APK distribuído pelo CI é a variante `release` **otimizada com R8** (cerca de 1,7 MB, contra 33 MB da variante de *debug*), assinada com essa mesma chave de teste. Um app Compose em modo *debug* fica visivelmente mais lento; testar a variante otimizada mostra a fluidez real. Os dois tipos de build compartilham identificador e chave, então qualquer um atualiza o outro.

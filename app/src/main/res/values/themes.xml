@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Meraki" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+    </style>
+    <color name="ground">#F4F2EC</color>
+    <color name="ink">#1E2721</color>
+    <color name="brand">#CFDFC6</color>
+</resources>

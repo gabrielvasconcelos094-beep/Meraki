@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meraki — Captura rápida</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..650,0..100&amp;family=Figtree:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input{font:inherit;color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; font-family: Figtree, system-ui, sans-serif; color: #1E2721">
+  <dc-import name="J-Hoje" tema="claro" hint-size="390px,844px"></dc-import>
+  <div style="position: absolute; inset: 0; background: rgba(20, 25, 22, 0.42)" aria-hidden="true"></div>
+
+  <div role="dialog" aria-label="Nova atividade" style="position: absolute; left: 0; right: 0; bottom: 0; background: #F4F2EC; border-radius: 32px 32px 0 0; padding: 10px 20px 28px; display: flex; flex-direction: column; gap: 18px">
+    <span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #CFCBBF" aria-hidden="true"></span>
+
+    <div style="display: flex; gap: 4px; background: #ECEAE2; border-radius: 999px; padding: 4px; align-self: flex-start">
+      <button style="padding: 9px 16px; border-radius: 999px; background: #FFFFFF; font-size: 14px; font-weight: 700">Atividade</button>
+      <button style="padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #4D574F">Registro</button>
+      <button style="padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #4D574F">Projeto</button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="nova" style="font-size: 13px; font-weight: 600; color: #4D574F; padding-left: 4px">O que fazer?</label>
+      <input id="nova" type="text" defaultValue="Ler cap. 5 — Médio Império" style="border: 0; outline: 2px solid #1E2721; background: #FFFFFF; border-radius: 20px; padding: 16px 18px; font-family: Fraunces, Georgia, serif; font-size: 21px; font-variation-settings: 'SOFT' 100">
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600; color: #4D574F; padding-left: 4px">Onde</span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button style="display: flex; align-items: center; gap: 8px; background: #F1D2B6; color: #4A3423; border-radius: 999px; padding: 10px 14px; font-size: 14px; font-weight: 600">
+          <span style="width: 11px; height: 11px; background: #C98F62; border-radius: 58% 42% 52% 48% / 50% 58% 42% 50%"></span>História Antiga · Egito
+        </button>
+        <button style="background: #FFFFFF; border-radius: 999px; padding: 10px 14px; font-size: 14px; font-weight: 500; color: #4D574F">A organizar</button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 13px; font-weight: 600; color: #4D574F; padding-left: 4px">Quando</span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button style="background: #1E2721; color: #F4F2EC; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 700">Hoje</button>
+        <button style="background: #FFFFFF; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 500">Amanhã</button>
+        <button style="background: #FFFFFF; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 500">Escolher dia</button>
+        <button style="background: #FFFFFF; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 500">+ hora</button>
+        <button style="background: #FFFFFF; border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 500">+ prazo</button>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 12px; padding-top: 4px">
+      <button style="font-size: 14px; font-weight: 600; color: #4D574F; padding: 12px 4px">Mais detalhes</button>
+      <button style="margin-left: auto; background: #1E2721; color: #F4F2EC; border-radius: 999px; padding: 15px 26px; font-size: 15px; font-weight: 700">Adicionar</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

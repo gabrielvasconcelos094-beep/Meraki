@@ -1,7 +1,7 @@
 # Meraki — Modelo de domínio
 
-> **Estado:** proposta da Fase 0, aguardando aprovação.
-> Os itens marcados com **[decidir]** estão abertos e listados na seção 9.
+> **Estado:** aprovado (06/12/2026).
+> Os itens que estavam marcados como **[decidir]** foram aprovados com as propostas da seção 9.
 > Este documento é a referência conceitual do código: quando o código e este texto divergirem, um dos dois está errado.
 
 ## 1. Tese do produto (resumo)
@@ -314,7 +314,7 @@ Convenção: **código em inglês, interface em português** (textos em `strings
 
 **Não fazer:** gamificação, social, editor de blocos, seletor livre de cores, subtarefas aninhadas, sincronização em servidor próprio, IA generativa embutida.
 
-## 9. Decisões em aberto
+## 9. Decisões (aprovadas em 06/12/2026)
 
 | # | Questão | Proposta |
 |---|---|---|

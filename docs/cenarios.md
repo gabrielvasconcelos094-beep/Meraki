@@ -1,6 +1,6 @@
 # Meraki — Validação de cenários reais
 
-> **Estado:** proposta da Fase 0, aguardando aprovação.
+> **Estado:** aprovado (06/12/2026).
 > Objetivo: percorrer cinco usos reais contra o modelo de `dominio.md`. Quando um cenário não cabe no modelo, o modelo muda **agora**, antes do código.
 
 Cada cenário traz: a modelagem, uma semana simulada e as **tensões** encontradas, com a resolução proposta. As tensões estão resumidas na seção final.

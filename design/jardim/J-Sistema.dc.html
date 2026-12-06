@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meraki — Sistema visual Jardim</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..650,0..100&amp;family=Figtree:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 880px; height: 844px; box-sizing: border-box; background: #F4F2EC; color: #1E2721; font-family: Figtree, system-ui, sans-serif; padding: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; align-content: start">
+  <header style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 32px; font-variation-settings: 'SOFT' 100, 'opsz' 144">Jardim: sistema visual</h1>
+    <p style="margin: 0; font-size: 14px; color: #4D574F">As formas orgânicas carregam significado: o seixo é a identidade do projeto, a flor é o ritmo da prática, o tamanho mostra o tempo dedicado.</p>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #4D574F">Neutros · claro / escuro</h2>
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; font-size: 11px; color: #4D574F">
+      <sc-for list="{{ neutrals }}" as="n" hint-placeholder-count="7">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="height: 34px; border-radius: 10px; background: {{ n.l }}; box-shadow: inset 0 0 0 1px rgba(30,39,33,0.08)"></span>
+          <span style="height: 34px; border-radius: 10px; background: {{ n.d }}"></span>
+          <span style="font-weight: 600; color: #1E2721">{{ n.name }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #4D574F">Seixo: identidade e estado do projeto</h2>
+    <div style="display: flex; gap: 18px; align-items: flex-end">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px"><span style="width: 44px; height: 44px; box-sizing: border-box; background: #F1D2B6; border: 2.5px solid #C98F62; border-radius: 58% 42% 52% 48% / 50% 58% 42% 50%"></span>ativo</div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px"><span style="width: 44px; height: 44px; box-sizing: border-box; border: 2.5px dashed #C98F62; border-radius: 58% 42% 52% 48% / 50% 58% 42% 50%"></span>planejado</div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px"><span style="width: 44px; height: 44px; box-sizing: border-box; background: repeating-linear-gradient(135deg, #F1D2B6 0 4px, #F8E8DA 4px 8px); border: 2.5px solid #E2C2A4; border-radius: 58% 42% 52% 48% / 50% 58% 42% 50%"></span>em pausa</div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px"><span style="width: 44px; height: 44px; box-sizing: border-box; background: #C98F62; border-radius: 58% 42% 52% 48% / 50% 58% 42% 50%; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>concluído</div>
+      <div style="display: flex; flex-direction: column; gap: 6px; margin-left: auto; font-size: 12px; color: #4D574F">
+        <span style="display: flex; gap: 6px"><span style="width: 22px; height: 22px; background: #CFDFC6; border-radius: 45% 55% 40% 60% / 55% 45% 55% 45%"></span><span style="width: 22px; height: 22px; background: #D9D4EE; border-radius: 50% 50% 62% 38% / 42% 52% 48% 58%"></span><span style="width: 22px; height: 22px; background: #F2CED5; border-radius: 62% 38% 48% 52% / 48% 60% 40% 52%"></span></span>
+        forma única por projeto
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #4D574F">Flor: ritmo da prática na semana</h2>
+    <div style="display: flex; gap: 14px; align-items: flex-end; font-size: 12px">
+      <sc-for list="{{ flowers }}" as="f" hint-placeholder-count="5">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+          <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
+            <ellipse cx="24" cy="12.5" rx="{{ f.rx }}" ry="9.5" fill="{{ f.p0.fill }}" transform="{{ f.p0.rot }}"></ellipse>
+            <ellipse cx="24" cy="12.5" rx="{{ f.rx }}" ry="9.5" fill="{{ f.p1.fill }}" transform="{{ f.p1.rot }}"></ellipse>
+            <ellipse cx="24" cy="12.5" rx="{{ f.rx }}" ry="9.5" fill="{{ f.p2.fill }}" transform="{{ f.p2.rot }}"></ellipse>
+            <ellipse cx="24" cy="12.5" rx="{{ f.rx }}" ry="9.5" fill="{{ f.p3.fill }}" transform="{{ f.p3.rot }}"></ellipse>
+            <ellipse cx="24" cy="12.5" rx="{{ f.rx }}" ry="9.5" fill="{{ f.p4.fill }}" transform="{{ f.p4.rot }}"></ellipse>
+            <ellipse cx="24" cy="12.5" rx="{{ f.rx }}" ry="9.5" fill="{{ f.p5.fill }}" transform="{{ f.p5.rot }}"></ellipse>
+            <ellipse cx="24" cy="12.5" rx="{{ f.rx }}" ry="9.5" fill="{{ f.p6.fill }}" transform="{{ f.p6.rot }}"></ellipse>
+            <circle cx="24" cy="24" r="4" fill="#F4F2EC"></circle>
+          </svg>
+          {{ f.label }}
+        </div>
+      </sc-for>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #4D574F; line-height: 1.45">Uma pétala por sessão esperada. A semana recomeça na segunda; uma semana incompleta não apaga as anteriores.</p>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #4D574F">Tipografia</h2>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="display: flex; align-items: baseline; gap: 12px"><span style="width: 74px; font-size: 11px; color: #626B63">Display 36</span><span style="font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 36px; line-height: 1.05; font-variation-settings: 'SOFT' 100, 'opsz' 144">6 de dezembro</span></span>
+      <span style="display: flex; align-items: baseline; gap: 12px"><span style="width: 74px; font-size: 11px; color: #626B63">Título 21</span><span style="font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 21px; font-variation-settings: 'SOFT' 100">Práticas</span></span>
+      <span style="display: flex; align-items: baseline; gap: 12px"><span style="width: 74px; font-size: 11px; color: #626B63">Leitura 17</span><span style="font-family: Fraunces, Georgia, serif; font-size: 17px; font-variation-settings: 'SOFT' 100; color: #4D574F">Uma visão panorâmica…</span></span>
+      <span style="display: flex; align-items: baseline; gap: 12px"><span style="width: 74px; font-size: 11px; color: #626B63">Corpo 16</span><span style="font-size: 16px; font-weight: 500">Ler cap. 4 — O Império Antigo</span></span>
+      <span style="display: flex; align-items: baseline; gap: 12px"><span style="width: 74px; font-size: 11px; color: #626B63">Apoio 13</span><span style="font-size: 13px; color: #4D574F">História Antiga · Egito</span></span>
+    </div>
+    <span style="font-size: 12px; color: #4D574F">Fraunces (suavidade 100) para títulos e reflexões · Figtree para a interface</span>
+  </section>
+
+  <section style="grid-column: 1 / -1; display: flex; gap: 32px; align-items: flex-end">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #4D574F">Cantos</h2>
+      <div style="display: flex; gap: 10px; align-items: flex-end; font-size: 12px; color: #4D574F">
+        <span style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span style="width: 52px; height: 40px; background: #FFFFFF; border-radius: 14px"></span>14</span>
+        <span style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span style="width: 52px; height: 40px; background: #FFFFFF; border-radius: 20px"></span>20</span>
+        <span style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span style="width: 64px; height: 48px; background: #FFFFFF; border-radius: 24px"></span>24</span>
+        <span style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span style="width: 72px; height: 40px; background: #FFFFFF; border-radius: 999px"></span>pílula</span>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #4D574F">Espaçamento (base 4)</h2>
+      <div style="display: flex; gap: 10px; align-items: flex-end; font-size: 12px; color: #4D574F">
+        <sc-for list="{{ spaces }}" as="s" hint-placeholder-count="7">
+          <span style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span style="width: {{ s.px }}; height: {{ s.px }}; background: #CFDFC6; border-radius: 3px"></span>{{ s.v }}</span>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; margin-left: auto; max-width: 250px; font-size: 13px; line-height: 1.45; color: #4D574F">
+      <strong style="color: #1E2721">Sem sombras.</strong>
+      A profundidade vem da diferença entre chão e superfície. A cor de projeto aparece só em seixos, flores, faixas de progresso e no fundo de itens com horário.
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const neutrals = [
+      { name: 'Chão', l: '#F4F2EC', d: '#141916' },
+      { name: 'Superfície', l: '#FFFFFF', d: '#1D231F' },
+      { name: 'Afundado', l: '#ECEAE2', d: '#272E29' },
+      { name: 'Linha', l: '#E6E3DA', d: '#2B332D' },
+      { name: 'Tinta 3', l: '#626B63', d: '#9AA298' },
+      { name: 'Tinta 2', l: '#4D574F', d: '#B9C0B6' },
+      { name: 'Tinta', l: '#1E2721', d: '#ECEEE7' }
+    ];
+    const flower = (n, done, label, fill, empty) => {
+      const petals = [];
+      for (let i = 0; i < n; i++) petals.push({ fill: i < done ? fill : empty, rot: 'rotate(' + (360 / n) * i + ' 24 24)' });
+      while (petals.length < 7) petals.push({ fill: 'transparent', rot: 'rotate(0 24 24)' });
+      const o = { label, rx: n > 5 ? 4.6 : 6.5 };
+      petals.forEach((pt, i) => { o['p' + i] = pt; });
+      return o;
+    };
+    const flowers = [
+      flower(4, 0, '0 de 4', '#7FA36F', '#E3EBD9'),
+      flower(4, 2, '2 de 4', '#7FA36F', '#E3EBD9'),
+      flower(4, 4, '4 de 4', '#7FA36F', '#E3EBD9'),
+      flower(3, 1, '1 de 3', '#C98F62', '#F6E4D4'),
+      flower(7, 5, 'diária, 5 de 7', '#8C82C4', '#E6E2F4')
+    ];
+    const spaces = [4, 8, 12, 16, 20, 24, 32].map((v) => ({ v, px: v + 'px' }));
+    return { neutrals, flowers, spaces };
+  }
+}
+</script>
+</body>
+</html>

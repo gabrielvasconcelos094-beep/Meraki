@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meraki — Projeto História Antiga</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..650,0..100&amp;family=Figtree:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F2EC; color: #1E2721; font-family: Figtree, system-ui, sans-serif; padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <a href="#historia" style="text-decoration: none; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #4D574F">
+      <span style="width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E2721" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></span>
+      História
+    </a>
+    <button aria-label="Mais opções" style="width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="#1E2721" aria-hidden="true"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg>
+    </button>
+  </div>
+
+  <header style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: flex-start; gap: 14px">
+      <h1 style="flex: 1; margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 34px; line-height: 1.02; letter-spacing: -0.01em; font-variation-settings: 'SOFT' 100, 'opsz' 144">História Antiga</h1>
+      <span style="width: 52px; height: 52px; flex: none; background: #F1D2B6; border: 2.5px solid #C98F62; box-sizing: border-box; border-radius: 58% 42% 52% 48% / 50% 58% 42% 50%" aria-hidden="true"></span>
+    </div>
+    <p style="margin: 0; font-family: Fraunces, Georgia, serif; font-size: 17px; line-height: 1.4; color: #4D574F; font-variation-settings: 'SOFT' 100">Uma visão panorâmica, da invenção da escrita à queda de Roma.</p>
+    <div style="display: flex; gap: 6px">
+      <span style="font-size: 13px; font-weight: 600; background: #F1D2B6; color: #4A3423; border-radius: 999px; padding: 5px 12px">Ativo desde março</span>
+      <span style="font-size: 13px; font-weight: 500; background: #ECEAE2; color: #4D574F; border-radius: 999px; padding: 5px 12px">sem prazo</span>
+    </div>
+  </header>
+
+  <div style="background: #FFFFFF; border-radius: 24px; padding: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: Fraunces, Georgia, serif; font-size: 26px; font-weight: 500; font-variation-settings: 'SOFT' 100">38 h</span><span style="font-size: 12px; color: #4D574F">dedicadas</span></div>
+    <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: Fraunces, Georgia, serif; font-size: 26px; font-weight: 500; font-variation-settings: 'SOFT' 100">13<span style="color: #626B63; font-size: 18px"> de 46</span></span><span style="font-size: 12px; color: #4D574F">atividades</span></div>
+    <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: Fraunces, Georgia, serif; font-size: 26px; font-weight: 500; font-variation-settings: 'SOFT' 100">52</span><span style="font-size: 12px; color: #4D574F">registros</span></div>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px">
+      <h2 style="margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 21px; font-variation-settings: 'SOFT' 100">Estações</h2>
+      <span style="font-size: 13px; color: #626B63">horas por semana, 12 semanas</span>
+    </div>
+    <div style="height: 40px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 6px" role="img" aria-label="Horas por semana nas últimas 12 semanas; duas semanas em pausa">
+      <sc-for list="{{ weeks }}" as="w" hint-placeholder-count="12">
+        <span style="width: {{ w.s }}; height: {{ w.s }}; box-sizing: border-box; background: {{ w.bg }}; border: {{ w.border }}; border-radius: {{ w.shape }}"></span>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0 4px; font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 21px; font-variation-settings: 'SOFT' 100">Seções</h2>
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 4px 16px">
+      <sc-for list="{{ sections }}" as="s" hint-placeholder-count="4">
+        <a href="#secao" style="text-decoration: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid {{ s.line }}">
+          <span style="display: flex; justify-content: space-between; align-items: baseline">
+            <span style="font-size: 16px; font-weight: {{ s.weight }}">{{ s.name }}</span>
+            <span style="font-size: 13px; color: #4D574F">{{ s.count }}</span>
+          </span>
+          <span style="height: 6px; border-radius: 3px; background: #ECEAE2; display: flex"><span style="width: {{ s.pct }}; height: 6px; border-radius: 3px; background: {{ s.bar }}"></span></span>
+        </a>
+      </sc-for>
+    </div>
+  </section>
+
+  <a href="#diario-projeto" style="margin-top: auto; text-decoration: none; display: flex; align-items: center; gap: 12px; background: #1E2721; color: #F4F2EC; border-radius: 24px; padding: 14px 18px">
+    <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 700">Diário do projeto</span><span style="font-size: 13px; color: #C9D0C6">ontem · Fichamento do cap. 3, 45 min</span></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F2EC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const shapes = ['58% 42% 52% 48% / 50% 58% 42% 50%', '45% 55% 40% 60% / 55% 45% 55% 45%', '50% 50% 62% 38% / 42% 52% 48% 58%', '62% 38% 48% 52% / 48% 60% 40% 52%'];
+    const hours = [3, 4, 2.5, 5, 3, 0, 0, 2, 4, 5, 3.5, 4];
+    const weeks = hours.map((h, i) => h === 0
+      ? { s: '12px', bg: 'transparent', border: '1.5px dashed #A9A597', shape: '50%' }
+      : { s: Math.round(12 + h * 4.6) + 'px', bg: i === hours.length - 1 ? '#C98F62' : '#F1D2B6', border: '0', shape: shapes[i % 4] });
+    const mk = (name, done, total, current, last) => ({
+      name, count: done === total ? 'concluída' : done + ' de ' + total,
+      pct: Math.round((done / total) * 100) + '%', bar: done === total ? '#7FA36F' : '#C98F62',
+      weight: current ? 700 : 500, line: last ? 'transparent' : '#EEEBE3'
+    });
+    const sections = [mk('Mesopotâmia', 9, 9, false, false), mk('Egito', 4, 11, true, false), mk('Grécia', 0, 14, false, false), mk('Roma', 0, 12, false, true)];
+    return { weeks, sections };
+  }
+}
+</script>
+</body>
+</html>

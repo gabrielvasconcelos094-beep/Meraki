@@ -19,3 +19,11 @@ App Android de organização pessoal para projetos de longa duração: um cadern
 - Backup e restauração precisam funcionar antes de qualquer uso real com dados.
 - Fora de escopo por decisão: biblioteca científica e observações científicas na interface.
 - O repositório é público: nunca commitar dados pessoais, chaves ou credenciais.
+
+## Build
+
+- Android SDK em `/opt/android-sdk` (`local.properties`, fora do git); JDK 21.
+- `./gradlew test assembleRelease`: testes e APK otimizado em `app/build/outputs/apk/release/`.
+- No ambiente de nuvem, o Maven Central responde 429 pelo proxy; um *init script* em `~/.gradle/init.d/` usa o espelho do Google antes dele. Não é configuração do projeto.
+- Cada push roda `.github/workflows/android.yml`, que publica o APK como pré-lançamento (`v<versão>-b<nº de commits>`).
+- Exceção documentada à regra de credenciais: `app/debug.keystore` é uma chave de teste pública por design (D-012).

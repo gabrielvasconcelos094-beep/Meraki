@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meraki</string>
+
+    <string name="nav_today">Hoje</string>
+    <string name="nav_projects">Projetos</string>
+    <string name="nav_journal">Diário</string>
+
+    <string name="today_plan">Plano</string>
+    <string name="today_empty_title">Nada planejado para hoje.</string>
+    <string name="today_empty_body">Em breve, aqui ficarão as atividades do dia e as práticas da semana.</string>
+    <string name="today_week_label">Semana de %1$s</string>
+
+    <string name="projects_title">Projetos</string>
+    <string name="projects_empty_title">Nenhum projeto ainda.</string>
+    <string name="projects_empty_body">Áreas e projetos chegam na próxima versão.</string>
+
+    <string name="journal_title">Diário</string>
+    <string name="journal_empty_title">O diário começa no primeiro registro.</string>
+    <string name="journal_empty_body">Tudo o que você concluir ou registrar aparecerá aqui, dia a dia.</string>
+
+    <string name="build_info">Meraki %1$s · fundação</string>
+</resources>

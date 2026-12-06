@@ -1,0 +1,66 @@
+name: Android
+
+# A cada push: roda os testes, gera o APK de teste e o publica como pré-lançamento,
+# para que a versão possa ser instalada direto no celular pela página de Releases.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # o versionCode é o número de commits
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Componentes do Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Testes
+        run: ./gradlew test
+
+      - name: APK
+        run: ./gradlew assembleRelease
+
+      - name: Nome da versão
+        id: version
+        run: |
+          name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          count=$(git rev-list --count HEAD)
+          echo "tag=v${name}-b${count}" >> "$GITHUB_OUTPUT"
+          echo "file=meraki-${name}-b${count}.apk" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/apk/release/app-release.apk "meraki-${name}-b${count}.apk"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ steps.version.outputs.file }}
+          path: ${{ steps.version.outputs.file }}
+
+      - name: Pré-lançamento
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" "${{ steps.version.outputs.file }}" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Meraki ${{ steps.version.outputs.tag }}" \
+            --notes "Build de teste do commit ${{ github.sha }} (ramo ${{ github.ref_name }}). Instale o APK no Android; cada build nova atualiza a anterior sem apagar dados."
