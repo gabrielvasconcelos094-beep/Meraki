@@ -150,7 +150,7 @@ Revê a linha "Persistência" de D-010 e o formato de D-006. O usuário pediu um
 - **Backup = o mesmo JSON**, com cabeçalho (`format`, versão, data, contagens), exportado e importado pelo seletor de arquivos do sistema. A restauração mostra uma prévia, substitui tudo e antes guarda uma cópia do estado anterior no aparelho. Teste de ida e volta incluído.
 - Por que não Room agora: para o volume de um caderno pessoal (milhares de registros, poucos MB), o arquivo único é mais simples, mais fácil de inspecionar e de migrar. Room volta à mesa se o volume crescer ou se forem necessárias consultas pesadas; a migração é ler o JSON uma vez.
 
-## D-014 · Aba Jardim ✅ (ideia do usuário, desenho por delegação)
+## D-014 · Aba Jardim ✅ (ideia do usuário, desenho por delegação) · em parte substituída por D-016
 
 Meraki é cuidar de algo. O Jardim mostra esse cuidado sem números nem cobrança:
 
@@ -172,3 +172,22 @@ Substitui D-011. O usuário achou a v0.1 "pobre e pouco criativa" e mandou como 
 - **Jardim**: cena completa com céu (dia, noite no tema escuro, nublado quando o jardim descansa), árvore, cerca com portão, caminho de pedras, vasos e canteiros tocáveis com plaquinhas de nome, flores do campo, borboletas ou vaga-lumes conforme o cuidado.
 - **Hoje** abre com uma faixa ilustrada: o céu acompanha a hora e as plantas do usuário ficam enfileiradas na cerca.
 - **Interface**: papel creme, painéis com borda e sombra dura deslocada (sem desfoque), ícones de pixels próprios, barra de navegação de madeira. Títulos em Pixelify Sans (OFL); texto corrido continua em Figtree, para leitura confortável.
+
+## D-016 · Semana, reposição, planta por área, foco, quadro da parede e widget ✅ (ideias do usuário e de um amigo, desenho por delegação)
+
+O usuário trouxe uma lista de ideias com um amigo (12/2026), um print do app My Habits e a foto do quadro semanal de papel que usa. Pediu que eu separasse o que ajuda do que bagunça, melhorasse o que fosse bom e entregasse o APK. **Substitui em parte D-014 e D-015**: as plantas agora são **uma por área** e **podem adoecer e morrer**.
+
+- **Aba Semana** (no lugar do quadro de hábitos do My Habits): cada prática mostra os 7 dias em círculos. Dias que não são da prática (dias fixos) ficam cinza e bloqueados. Toque cicla *feito → não feito → vazio*. No topo, a execução da semana em %, com a comparação por área e as últimas 6 semanas ("encontro sabático": execução, sessões, atividades, faltas e minutos de foco, com ▲▼ em relação à semana anterior).
+- **Execução** = feito ÷ previsto até hoje. Hoje só conta quando já foi feito (ninguém é cobrado pelo que ainda pode fazer). Práticas "N vezes por semana" esperam o proporcional aos dias passados.
+- **Falta e reposição**: marcar "não fiz" cria uma **falta** (`Miss`), que vai para a seção Reposição de Hoje e da Semana. A pessoa escolhe os **dias de reposição** em Ajustes (padrão: sábado) e pode escolher o dia de cada falta, repor agora ou descartar (feriado etc., sem efeito na planta).
+- **Planta por área** (15 espécies escolhidas pelo usuário: cacto, goiabeira, mangueira, roseira, begônias, girassol, margaridas, lírios, cajueiro, ipê-amarelo, ipê-rosa, flamboyant, alecrim-dourado, pé de jaca, laranjeira). Cresce com o **cuidado** (média móvel da execução da área, meia-vida de 3 semanas) e não passa da idade (ninguém vira árvore em dois dias). No auge, as de flor se cobrem de flores e as de fruto dão frutos grandes.
+- **Saúde (regra justa)**: cada falta acumula *reposições perdidas* (0 a 3). A saúde da área usa a **média** entre os itens da área (práticas e projetos cujo trabalho não está nas práticas): média ≥ 0,5 (ou alguém com 2) → doente; ≥ 1,5 → muito doente; ≥ 2,5 → morta. Assim, um projeto falhando entre três só adoece a planta; tudo falhando por três reposições a mata. Planta morta pode ser **replantada** (recomeça como semente; faltas anteriores ao replantio não pesam).
+- **Provocações** (desligáveis em Ajustes): ≤ 30% a partir de quarta → fantasma com a plaquinha "SHAME ON YOU"; ≥ 90% → beija-flor; 100% → chuva de flores amarelas; planta morta → sino e "SHAME! SHAME! SHAME!" uma vez por morte.
+- **Diário ao concluir**: ao marcar algo feito, abre uma caixinha "O que você fez?" (pular é um toque; dá para desligar). O diário de cada projeto tem busca por palavras (sem acento) e datas.
+- **Abreviações** em projetos e práticas (sugestão automática pelas iniciais), usadas no widget e no quadro, para distinguir coisas da mesma área.
+- **Horários**: práticas de dias fixos ou diárias podem ter horário por dia; atividades podem ter hora e duração.
+- **Foco (Pomodoro)** com a planta da área na tela. O silêncio usa o modo do próprio Android ("Meraki · Foco", uma regra automática de Não Perturbe): **é nele que a pessoa escolhe os apps e pessoas que continuam avisando**, porque o Android não deixa um app escolher sozinho quais apps furam o silêncio. O tempo focado vira registro.
+- **Quadro da parede (PDF)**: A4 deitado, grade de horários como o papel do usuário, blocos coloridos com abreviação, legenda por área e o jardim no cabeçalho.
+- **Widget Hoje**: lista do dia nos horários, com abreviação colorida, o que não tem hora ("livre") e as reposições.
+
+Fica de fora, por bagunçar: nada foi descartado; o que mudou de forma foi a morte das plantas (com média e replantio, em vez de punição por um item) e o silêncio por app (pelo modo do Android).

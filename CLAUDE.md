@@ -30,8 +30,10 @@ App Android de organização pessoal para projetos de longa duração: um cadern
 - Cada push roda `.github/workflows/android.yml`, que publica o APK como pré-lançamento (`v<versão>-b<nº de commits>`).
 - Exceção documentada à regra de credenciais: `app/debug.keystore` é uma chave de teste pública por design (D-012).
 
-## Arquitetura (v0.1)
+## Arquitetura (v0.3)
 
-- `:core:model`: entidades, constância, jardim (Kotlin puro, testado).
+- `:core:model`: entidades, constância, semana e reposição (`Week`, `MakeUp`), jardim por área (`GardenBuilder`), quadro de horários (`Timetable`, `Abbr`). Kotlin puro, testado.
+- `:designsystem`: pixel art por código (`PixelCanvas`, `SpeciesArt` com 15 espécies, `Sprites`, cenas).
+- `:app/focus`: Pomodoro com regra automática de Não Perturbe, alarme e notificações. `:app/export`: PDF do quadro semanal. `:app/widget`: widget Hoje.
 - `:app/data`: `MerakiStore` (JSON atômico), `MerakiRepository` (estado único em `StateFlow`), `Backup`.
 - `:app/ui`: telas em Compose; navegação manual em `MerakiApp`; editores em folhas inferiores (`ui/editors`).

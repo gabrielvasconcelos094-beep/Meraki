@@ -7,6 +7,7 @@ import app.meraki.data.MerakiStore
 import app.meraki.designsystem.MerakiTheme
 import app.meraki.ui.navigation.Destination
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
@@ -28,18 +29,24 @@ class ScreensScreenshotTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
 
-    private fun capture(destination: Destination, dark: Boolean, empty: Boolean = false) {
+    private fun capture(destination: Destination, dark: Boolean, empty: Boolean = false, open: OpenRequest? = null, name: String? = null, data: app.meraki.core.model.MerakiData = SampleData.data) {
         val store = MerakiStore(folder.newFolder())
-        if (!empty) store.save(SampleData.data)
+        if (!empty) store.save(data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         compose.setContent {
-            MerakiTheme(darkTheme = dark) { MerakiApp(repo, fixedToday = SampleData.today, initial = destination) }
+            MerakiTheme(darkTheme = dark) { MerakiApp(repo, fixedToday = SampleData.today, initial = destination, open = open) }
         }
         val theme = if (dark) "escuro" else "claro"
         val suffix = if (empty) "-vazio" else ""
-        compose.onRoot().captureRoboImage("screenshots/${destination.name.lowercase()}-$theme$suffix.png")
+        val file = "screenshots/${name ?: destination.name.lowercase()}-$theme$suffix.png"
+        // A vergonha abre por cima de tudo (outra janela): captura a tela inteira.
+        if (name == "vergonha") { compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(2200); captureScreenRoboImage(file) } else compose.onRoot().captureRoboImage(file)
     }
 
+    @Test fun weekLight() = capture(Destination.Week, dark = false, name = "semana")
+    @Test fun weekDark() = capture(Destination.Week, dark = true, name = "semana")
+    @Test fun focusLight() = capture(Destination.Today, dark = false, open = OpenRequest("focus", 1), name = "foco")
+    @Test fun shame() = capture(Destination.Garden, dark = false, name = "vergonha", data = SampleData.dead)
     @Test fun todayLight() = capture(Destination.Today, dark = false)
     @Test fun todayDark() = capture(Destination.Today, dark = true)
     @Test fun todayEmpty() = capture(Destination.Today, dark = false, empty = true)

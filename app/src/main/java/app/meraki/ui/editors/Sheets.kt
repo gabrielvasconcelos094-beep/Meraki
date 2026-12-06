@@ -15,8 +15,15 @@ import app.meraki.R
 import app.meraki.core.model.MerakiData
 import app.meraki.data.MerakiRepository
 import app.meraki.designsystem.Meraki
-import app.meraki.ui.common.Chip
-import app.meraki.ui.common.ChipRow
+import app.meraki.ui.common.*
+import app.meraki.core.model.*
+import app.meraki.designsystem.*
+import app.meraki.ui.art.areaPlants
+import app.meraki.ui.art.look
+import app.meraki.ui.garden.HealthTag
+import app.meraki.ui.garden.speciesName
+import app.meraki.ui.garden.stageName
+import androidx.compose.ui.Alignment
 import java.time.LocalDate
 
 /** O que está aberto na folha inferior. */
@@ -27,13 +34,26 @@ sealed interface Sheet {
     data class EditPractice(val id: String) : Sheet
     data class EditEntry(val id: String) : Sheet
     data class Area(val id: String?) : Sheet
+    /** Depois de concluir: o que foi feito, como no diário. */
+    data class Describe(val entryId: String) : Sheet
+    data class MissInfo(val id: String) : Sheet
+    data class Plant(val areaId: String) : Sheet
 }
 
 enum class CaptureTab { Task, Practice, Note, Project }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorSheet(sheet: Sheet, data: MerakiData, repo: MerakiRepository, today: LocalDate, onClose: () -> Unit, onProjectCreated: (String) -> Unit = {}) {
+fun EditorSheet(
+    sheet: Sheet,
+    data: MerakiData,
+    repo: MerakiRepository,
+    today: LocalDate,
+    onClose: () -> Unit,
+    onProjectCreated: (String) -> Unit = {},
+    onDescribe: (String) -> Unit = {},
+    onOpen: (Sheet) -> Unit = {},
+) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -83,7 +103,16 @@ fun EditorSheet(sheet: Sheet, data: MerakiData, repo: MerakiRepository, today: L
                 is Sheet.Area -> {
                     val area = sheet.id?.let { id -> data.liveAreas.firstOrNull { it.id == id } }
                     Heading(stringResource(if (area == null) R.string.sheet_new_area else R.string.sheet_edit_area))
-                    AreaForm(area, { name, color -> repo.saveArea(area?.id, name, color); onClose() }, area?.let { a -> { repo.deleteArea(a.id); onClose() } })
+                    AreaForm(area, { name, color, plant -> repo.saveArea(area?.id, name, color, plant); onClose() }, area?.let { a -> { repo.deleteArea(a.id); onClose() } })
+                }
+                is Sheet.Describe -> data.liveEntries.firstOrNull { it.id == sheet.entryId }?.let { entry ->
+                    DescribeContent(entry, repo, onClose)
+                }
+                is Sheet.MissInfo -> data.misses.firstOrNull { it.id == sheet.id && it.isOpen }?.let { miss ->
+                    MissContent(miss, data, repo, today, onClose, onDescribe)
+                }
+                is Sheet.Plant -> data.area(sheet.areaId)?.let { area ->
+                    PlantContent(area, data, today, repo, onClose, onEditArea = { onOpen(Sheet.Area(area.id)) })
                 }
             }
         }
@@ -131,5 +160,90 @@ private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiR
                 onProjectCreated(id)
             }, null)
         }
+    }
+}
+
+@Composable
+private fun DescribeContent(entry: Entry, repo: MerakiRepository, onClose: () -> Unit) {
+    var note by remember { mutableStateOf(entry.note) }
+    var minutes by remember { mutableStateOf(entry.minutes?.toString() ?: "") }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).pixelPanel(Meraki.colors.brand, darken(Meraki.colors.brand, 0.3f), darken(Meraki.colors.brand, 0.45f), radius = 10.dp, depth = 3.dp), contentAlignment = Alignment.Center) {
+            PixelIcon(PixelIcons.Check, Meraki.colors.onBrand, size = 20.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(stringResource(R.string.describe_title), style = Meraki.type.title, color = Meraki.colors.ink)
+            Text(entry.text, style = Meraki.type.support, color = Meraki.colors.ink2)
+        }
+    }
+    MerakiTextField(note, { note = it }, stringResource(R.string.describe_hint), style = Meraki.type.reading, minLines = 3)
+    FieldLabel(stringResource(R.string.field_minutes))
+    ChipRow {
+        listOf(15, 30, 45, 60, 90, 120).forEach { m -> Chip(app.meraki.ui.rows.formatMinutes(m), minutes == m.toString(), { minutes = if (minutes == m.toString()) "" else m.toString() }) }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PillButton(stringResource(R.string.describe_skip), onClose, primary = false)
+        Spacer(Modifier.weight(1f))
+        PillButton(stringResource(R.string.action_save), { repo.describeEntry(entry.id, note.trim(), minutes.toIntOrNull()); onClose() }, icon = PixelIcons.Check)
+    }
+}
+
+@Composable
+private fun MissContent(miss: Miss, data: MerakiData, repo: MerakiRepository, today: LocalDate, onClose: () -> Unit, onDescribe: (String) -> Unit) {
+    val title = data.practice(miss.practiceId)?.title ?: data.task(miss.taskId)?.title ?: ""
+    val due = MakeUp.dueOn(miss, data.settings)
+    Heading(stringResource(R.string.miss_sheet_title))
+    Text(title, style = Meraki.type.reading, color = Meraki.colors.ink)
+    Text(stringResource(R.string.miss_sheet_body, miss.day.weekdayName() + ", " + miss.day.dayMonth(), due.relative(today)), style = Meraki.type.support, color = Meraki.colors.ink2)
+    FieldLabel(stringResource(R.string.miss_choose_day))
+    val options = buildList {
+        add(today); add(today.plusDays(1))
+        var d = today
+        repeat(2) { d = MakeUp.nextDay(d, data.settings); add(d) }
+    }.distinct()
+    var pickedDate by remember { mutableStateOf<LocalDate?>(miss.makeUpOn) }
+    DateChooser(pickedDate ?: due, { it?.let { day -> pickedDate = day; repo.rescheduleMiss(miss.id, day) } }, today, null, quick = options)
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        var confirm by remember { mutableStateOf(false) }
+        PillButton(
+            stringResource(if (confirm) R.string.miss_dismiss_confirm else R.string.miss_dismiss),
+            { if (confirm) { repo.dismissMiss(miss.id); onClose() } else confirm = true },
+            primary = false, danger = true,
+        )
+        Spacer(Modifier.weight(1f))
+        PillButton(stringResource(R.string.miss_do_now), {
+            val id = repo.resolveMiss(miss.id)
+            onClose()
+            if (id != null) onDescribe(id)
+        }, icon = PixelIcons.Check)
+    }
+    Text(stringResource(R.string.miss_dismiss_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
+}
+
+@Composable
+private fun PlantContent(area: app.meraki.core.model.Area, data: MerakiData, today: LocalDate, repo: MerakiRepository, onClose: () -> Unit, onEditArea: () -> Unit) {
+    val plant = data.areaPlants(today)[area.id] ?: return
+    val look = plant.look()
+    Row(verticalAlignment = Alignment.Bottom) {
+        PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 110.dp, height = 128.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(area.name, style = Meraki.type.title, color = Meraki.colors.ink)
+            Text(speciesName(plant.species) + " · " + stageName(plant.stage, plant.species), style = Meraki.type.support, color = Meraki.colors.ink2)
+            HealthTag(plant)
+        }
+    }
+    FieldLabel(stringResource(R.string.plant_care))
+    ProgressBar(plant.care.toFloat(), ProjectPalette.byKey("salvia"), segments = 20)
+    Text(stringResource(R.string.plant_care_help, (plant.care * 100).toInt(), plant.week.percent?.let { "$it%" } ?: "–"), style = Meraki.type.support, color = Meraki.colors.ink2)
+    Text(
+        stringResource(if (plant.species.fruits) R.string.plant_peak_fruit else R.string.plant_peak_flower),
+        style = Meraki.type.support, color = Meraki.colors.ink2,
+    )
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PillButton(stringResource(R.string.plant_change), onEditArea, primary = false, icon = PixelIcons.Edit)
+        Spacer(Modifier.weight(1f))
+        if (plant.health == Health.Dead) PillButton(stringResource(R.string.plant_replant), { repo.replant(area.id); onClose() }, icon = PixelIcons.Flower)
     }
 }

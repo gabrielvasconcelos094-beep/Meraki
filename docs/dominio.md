@@ -202,6 +202,10 @@ Tipos de registro:
 
 O texto do registro é uma **cópia** (*snapshot*): renomear ou excluir a atividade depois não reescreve o diário. O diário é história.
 
+### 3.6b Falta — `Miss` (v0.3, D-016)
+
+Algo previsto que não foi feito num dia: uma sessão de prática ou uma atividade. Vai para a **reposição**. Tem o dia da falta, o dia escolhido para repor (ou o próximo dia de reposição dos Ajustes) e termina reposta (`resolvedOn`, com um registro marcado "reposição de…") ou descartada. Cada oportunidade de reposição que passa conta como uma *reposição perdida* (até 3), e isso pesa na saúde da planta da área.
+
 ### 3.7 Fora do MVP, mas previsto no modelo
 
 - `Note` (caderno do projeto/área), v1.

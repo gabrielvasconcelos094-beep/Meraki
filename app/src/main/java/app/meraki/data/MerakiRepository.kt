@@ -5,6 +5,8 @@ import app.meraki.core.model.Entry
 import app.meraki.core.model.EntryKind
 import app.meraki.core.model.LogicalDay
 import app.meraki.core.model.MerakiData
+import app.meraki.core.model.Miss
+import app.meraki.core.model.Settings
 import app.meraki.core.model.Practice
 import app.meraki.core.model.Project
 import app.meraki.core.model.Task
@@ -55,13 +57,18 @@ class MerakiRepository(
 
     // Áreas
 
-    fun saveArea(id: String?, name: String, colorKey: String) = edit { d, now ->
+    fun saveArea(id: String?, name: String, colorKey: String, plant: String = "") = edit { d, now ->
         if (id == null) {
             val order = (d.areas.maxOfOrNull { it.order } ?: -1) + 1
-            d.copy(areas = d.areas + Area(newId(), name, colorKey, order, now, now))
+            d.copy(areas = d.areas + Area(newId(), name, colorKey, order, plant = plant, plantedOn = LogicalDay.of(now, zone()), createdAt = now, updatedAt = now))
         } else {
-            d.copy(areas = d.areas.replace({ it.id == id }) { it.copy(name = name, colorKey = colorKey, updatedAt = now) })
+            d.copy(areas = d.areas.replace({ it.id == id }) { it.copy(name = name, colorKey = colorKey, plant = plant, updatedAt = now) })
         }
+    }
+
+    /** Replanta a planta de uma área: começa de novo hoje; as faltas antigas deixam de pesar. */
+    fun replant(areaId: String) = edit { d, now ->
+        d.copy(areas = d.areas.replace({ it.id == areaId }) { it.copy(plantedOn = LogicalDay.of(now, zone()), updatedAt = now) })
     }
 
     /** Os projetos da área ficam sem área; nada se perde. */
@@ -110,24 +117,42 @@ class MerakiRepository(
         d.copy(tasks = d.tasks.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) })
     }
 
-    /** Concluir gera um registro no diário; desfazer o remove. */
-    fun toggleTask(id: String) = edit { d, now ->
-        val task = d.tasks.first { it.id == id }
-        if (task.isDone) {
-            d.copy(
-                tasks = d.tasks.replace({ it.id == id }) { it.copy(doneAt = null, doneDay = null, updatedAt = now) },
-                entries = d.entries.replace({ it.taskId == id && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
-            )
-        } else {
-            val day = LogicalDay.of(now, zone())
-            d.copy(
-                tasks = d.tasks.replace({ it.id == id }) { it.copy(doneAt = now, doneDay = day, updatedAt = now) },
-                entries = d.entries + Entry(
-                    id = newId(), kind = EntryKind.Task, day = day, at = now, zone = zone().id,
-                    text = task.title, projectId = task.projectId, taskId = id, createdAt = now, updatedAt = now,
-                ),
-            )
+    /** Concluir gera um registro no diário (e repõe a falta, se houver); desfazer o remove. Devolve o registro criado. */
+    fun toggleTask(id: String): String? {
+        val entryId = newId()
+        var created: String? = null
+        edit { d, now ->
+            val task = d.tasks.first { it.id == id }
+            if (task.isDone) {
+                created = null
+                d.copy(
+                    tasks = d.tasks.replace({ it.id == id }) { it.copy(doneAt = null, doneDay = null, updatedAt = now) },
+                    entries = d.entries.replace({ it.taskId == id && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
+                    misses = d.misses.replace({ it.taskId == id && it.resolvedOn != null && !it.dismissed }) { it.copy(resolvedOn = null, updatedAt = now) },
+                )
+            } else {
+                created = entryId
+                val day = LogicalDay.of(now, zone())
+                d.copy(
+                    tasks = d.tasks.replace({ it.id == id }) { it.copy(doneAt = now, doneDay = day, updatedAt = now) },
+                    entries = d.entries + Entry(
+                        id = entryId, kind = EntryKind.Task, day = day, at = now, zone = zone().id,
+                        text = task.title, projectId = task.projectId, taskId = id, createdAt = now, updatedAt = now,
+                    ),
+                    misses = d.misses.replace({ it.taskId == id && it.isOpen }) { it.copy(resolvedOn = day, updatedAt = now) },
+                )
+            }
         }
+        return created
+    }
+
+    /** Marca uma atividade como não feita: ela vai para a reposição. */
+    fun missTask(id: String, day: LocalDate) = edit { d, now ->
+        if (d.misses.any { it.taskId == id && it.isOpen }) d
+        else d.copy(
+            misses = d.misses + Miss(id = newId(), day = day, taskId = id, createdAt = now, updatedAt = now),
+            tasks = d.tasks.replace({ it.id == id }) { it.copy(plannedDate = null, updatedAt = now) },
+        )
     }
 
     // Práticas
@@ -142,22 +167,116 @@ class MerakiRepository(
     }
 
     fun deletePractice(id: String) = edit { d, now ->
-        d.copy(practices = d.practices.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) })
+        d.copy(
+            practices = d.practices.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) },
+            misses = d.misses.replace({ it.practiceId == id && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
+        )
     }
 
-    /** Marca ou desmarca uma sessão da prática no dia indicado. */
-    fun togglePracticeOn(practiceId: String, day: LocalDate) = edit { d, now ->
-        val existing = d.entries.lastOrNull { it.practiceId == practiceId && it.day == day && it.deletedAt == null }
-        if (existing != null) {
-            d.copy(entries = d.entries.replace({ it.id == existing.id }) { it.copy(deletedAt = now, updatedAt = now) })
-        } else {
-            val practice = d.practices.first { it.id == practiceId }
+    /** Marca ou desmarca uma sessão da prática no dia indicado. Devolve o registro criado, se houver. */
+    fun togglePracticeOn(practiceId: String, day: LocalDate): String? {
+        val entryId = newId()
+        var created: String? = null
+        edit { d, now ->
+            val existing = d.entries.lastOrNull { it.practiceId == practiceId && it.countsOn == day && it.deletedAt == null }
+            if (existing != null) {
+                created = null
+                d.copy(entries = d.entries.replace({ it.id == existing.id }) { it.copy(deletedAt = now, updatedAt = now) })
+            } else {
+                created = entryId
+                d.copy(
+                    entries = d.entries + sessionEntry(d, entryId, practiceId, day, now, null),
+                    misses = d.misses.replace({ it.practiceId == practiceId && it.day == day && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
+                )
+            }
+        }
+        return created
+    }
+
+    /**
+     * Ciclo de um dia na grade da semana: vazio → feito → não feito (vai para a reposição) → vazio.
+     * Devolve o registro criado quando o dia passa a feito.
+     */
+    fun cyclePracticeDay(practiceId: String, day: LocalDate): String? {
+        val d0 = _data.value
+        val done = d0.liveEntries.any { it.practiceId == practiceId && it.countsOn == day }
+        val missed = d0.misses.any { it.practiceId == practiceId && it.day == day && it.deletedAt == null && !it.dismissed }
+        return when {
+            done -> {
+                edit { d, now ->
+                    d.copy(
+                        entries = d.entries.replace({ it.practiceId == practiceId && it.countsOn == day && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
+                        misses = d.misses + Miss(id = newId(), day = day, practiceId = practiceId, createdAt = now, updatedAt = now),
+                    )
+                }
+                null
+            }
+            missed -> {
+                edit { d, now -> d.copy(misses = d.misses.replace({ it.practiceId == practiceId && it.day == day && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) }) }
+                null
+            }
+            else -> togglePracticeOn(practiceId, day)
+        }
+    }
+
+    private fun sessionEntry(d: MerakiData, id: String, practiceId: String, day: LocalDate, now: Instant, makeUpFor: LocalDate?): Entry {
+        val practice = d.practices.first { it.id == practiceId }
+        val today = LogicalDay.of(now, zone())
+        val at = if (day == today) now else day.atTime(LocalTime.NOON).atZone(zone()).toInstant()
+        return Entry(
+            id = id, kind = EntryKind.Practice, day = day, at = at, zone = zone().id, text = practice.title,
+            projectId = practice.projectId, practiceId = practiceId, makeUpFor = makeUpFor, createdAt = now, updatedAt = now,
+        )
+    }
+
+    // Reposição
+
+    /** Repõe uma falta hoje. Devolve o registro criado. */
+    fun resolveMiss(missId: String): String? {
+        val miss = _data.value.misses.firstOrNull { it.id == missId && it.isOpen } ?: return null
+        if (miss.taskId != null) {
+            val task = _data.value.task(miss.taskId) ?: return null
+            return if (task.isDone) null else toggleTask(task.id)
+        }
+        val entryId = newId()
+        edit { d, now ->
             val today = LogicalDay.of(now, zone())
-            val at = if (day == today) now else day.atTime(LocalTime.NOON).atZone(zone()).toInstant()
             d.copy(
+                entries = d.entries + sessionEntry(d, entryId, miss.practiceId!!, today, now, miss.day),
+                misses = d.misses.replace({ it.id == missId }) { it.copy(resolvedOn = today, updatedAt = now) },
+            )
+        }
+        return entryId
+    }
+
+    fun rescheduleMiss(missId: String, day: LocalDate) = edit { d, now ->
+        d.copy(misses = d.misses.replace({ it.id == missId }) { it.copy(makeUpOn = day, updatedAt = now) })
+    }
+
+    fun dismissMiss(missId: String) = edit { d, now ->
+        d.copy(misses = d.misses.replace({ it.id == missId }) { it.copy(dismissed = true, updatedAt = now) })
+    }
+
+    // Preferências
+
+    fun updateSettings(change: (Settings) -> Settings) = edit { d, _ -> d.copy(settings = change(d.settings)) }
+
+    // Foco
+
+    /** Registra um período de foco: numa prática vira (ou soma a) a sessão de hoje; senão, um registro. */
+    fun logFocus(practiceId: String?, projectId: String?, minutes: Int, label: String) = edit { d, now ->
+        val today = LogicalDay.of(now, zone())
+        val existing = practiceId?.let { pid -> d.entries.lastOrNull { it.practiceId == pid && it.countsOn == today && it.deletedAt == null } }
+        when {
+            existing != null -> d.copy(entries = d.entries.replace({ it.id == existing.id }) { it.copy(minutes = (it.minutes ?: 0) + minutes, updatedAt = now) })
+            practiceId != null -> d.copy(
+                entries = d.entries + sessionEntry(d, newId(), practiceId, today, now, null).copy(minutes = minutes),
+                misses = d.misses.replace({ it.practiceId == practiceId && it.day == today && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
+            )
+            else -> d.copy(
                 entries = d.entries + Entry(
-                    id = newId(), kind = EntryKind.Practice, day = day, at = at, zone = zone().id,
-                    text = practice.title, projectId = practice.projectId, practiceId = practiceId, createdAt = now, updatedAt = now,
+                    id = newId(), kind = EntryKind.Note, day = today, at = now, zone = zone().id, text = label,
+                    projectId = projectId, minutes = minutes, createdAt = now, updatedAt = now,
                 ),
             )
         }
@@ -178,6 +297,11 @@ class MerakiRepository(
         } else {
             d.copy(entries = d.entries.replace({ it.id == entry.id }) { it.copy(text = text, projectId = projectId, minutes = minutes, day = day, updatedAt = now) })
         }
+    }
+
+    /** O que foi feito: a descrição do registro, no diário. */
+    fun describeEntry(id: String, note: String, minutes: Int?) = edit { d, now ->
+        d.copy(entries = d.entries.replace({ it.id == id }) { it.copy(note = note, minutes = minutes ?: it.minutes, updatedAt = now) })
     }
 
     fun deleteEntry(id: String) = edit { d, now ->

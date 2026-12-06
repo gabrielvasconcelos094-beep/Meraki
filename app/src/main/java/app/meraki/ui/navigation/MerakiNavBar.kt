@@ -22,6 +22,7 @@ import app.meraki.ui.common.pixelPanel
 
 enum class Destination(@StringRes val label: Int, val icon: PixelIconData) {
     Today(R.string.nav_today, PixelIcons.Today),
+    Week(R.string.nav_week, PixelIcons.Week),
     Projects(R.string.nav_projects, PixelIcons.Projects),
     Garden(R.string.nav_garden, PixelIcons.Garden),
     Journal(R.string.nav_journal, PixelIcons.Journal),
@@ -53,8 +54,8 @@ fun MerakiNavBar(current: Destination, onSelect: (Destination) -> Unit, modifier
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                PixelIcon(destination.icon, if (selected) colors.navActiveContent else colors.navContent, size = 22.dp, fill = if (selected) colors.accent else null)
-                Text(label, style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.8f, lineHeight = PixelLabel.lineHeight * 0.8f), color = if (selected) colors.navActiveContent else colors.navContent, maxLines = 1)
+                PixelIcon(destination.icon, if (selected) colors.navActiveContent else colors.navContent, size = 20.dp, fill = if (selected) colors.accent else null)
+                Text(label, style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.68f, lineHeight = PixelLabel.lineHeight * 0.7f), color = if (selected) colors.navActiveContent else colors.navContent, maxLines = 1)
             }
         }
     }

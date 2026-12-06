@@ -18,8 +18,9 @@ import androidx.compose.ui.unit.dp
 import app.meraki.R
 import app.meraki.core.model.*
 import app.meraki.designsystem.*
+import app.meraki.ui.art.areaPlants
 import app.meraki.ui.art.look
-import app.meraki.ui.art.plantLook
+import app.meraki.ui.art.planterLook
 import app.meraki.ui.common.*
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,6 +79,7 @@ fun TaskRow(
                 overflow = TextOverflow.Ellipsis,
             )
             val parts = buildList {
+                task.startMinute?.let { add(it.hhmm() + "–" + (it + task.durationMinutes).hhmm()) }
                 if (showProject && project != null) add(project.name)
                 if (showPlanned && task.plannedDate != null && !task.isDone) add(task.plannedDate!!.relative(today))
                 if (task.deadline != null && !task.isDone) add(stringResource(R.string.task_deadline_short, task.deadline!!.relative(today)))
@@ -127,19 +129,68 @@ fun PracticeRow(
     val color = data.colorOf(practice)
     val sessions = Constancy.sessionsInWeek(practice.id, data.liveEntries, day)
     val expected = practice.rhythm.expectedPerWeek
-    val doneToday = data.liveEntries.any { it.practiceId == practice.id && it.day == day }
-    val look = data.plantLook(practice, day)
+    val doneToday = data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day }
+    val areaId = data.areaIdOf(practice)
+    val plant = remember(data, day, areaId) { areaId?.let { data.areaPlants(day)[it] } }
+    val slot = practice.slots.firstOrNull { it.day == day.dayOfWeek.value }
     RowShell(onClick) {
-        PixelArt(look, PlantArt.W, PlantArt.H, Modifier.size(width = 52.dp, height = 70.dp), alignBottom = true) { PlantArt.draw(this, 0, PlantArt.H, look) }
+        Box(Modifier.size(width = 52.dp, height = 60.dp), contentAlignment = Alignment.BottomCenter) {
+            if (plant != null) {
+                val look = plant.look()
+                PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.fillMaxSize(), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+            } else {
+                Box(Modifier.padding(bottom = 10.dp).size(36.dp).pixelPanel(Meraki.colors.sunken, Meraki.colors.line, androidx.compose.ui.graphics.Color.Transparent, radius = 9.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+                    PixelIcon(PixelIcons.Flower, Meraki.colors.ink2, size = 20.dp, fill = color.accentColor())
+                }
+            }
+        }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(practice.title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             WeekDots(sessions, expected, color)
-            Text(stringResource(R.string.practice_week_progress, sessions, expected, rhythmText(practice)), style = Meraki.type.support, color = Meraki.colors.ink2)
+            val time = slot?.let { it.start.hhmm() + "–" + it.end.hhmm() + " · " }.orEmpty()
+            Text(time + stringResource(R.string.practice_week_progress, sessions, expected, rhythmText(practice)), style = Meraki.type.support, color = Meraki.colors.ink2)
         }
         CheckMark(doneToday, color, stringResource(R.string.a11y_session), onToggle)
     }
 }
+
+/** Uma falta na reposição: o que era, de quando, e o botão para repor agora. */
+@Composable
+fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: () -> Unit, onClick: () -> Unit) {
+    val practice = data.practice(miss.practiceId)
+    val task = data.task(miss.taskId)
+    val title = practice?.title ?: task?.title ?: return
+    val color = practice?.let { data.colorOf(it) } ?: data.colorOf(data.project(task?.projectId))
+    val strikes = MakeUp.strikes(miss, data.settings, today)
+    val due = MakeUp.dueOn(miss, data.settings)
+    RowShell(onClick) {
+        Box(Modifier.padding(start = 10.dp).size(30.dp).pixelPanel(Missed, darken(Missed, 0.3f), androidx.compose.ui.graphics.Color.Transparent, radius = 8.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+            PixelIcon(PixelIcons.Close, androidx.compose.ui.graphics.Color.White, size = 14.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ColorSwatch(color, 10.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.miss_meta, miss.day.weekdayShort() + " " + miss.day.short(), due.relative(today)), style = Meraki.type.support, color = Meraki.colors.ink2)
+            }
+            if (strikes > 0) {
+                Text(
+                    stringResource(when (strikes) { 1 -> R.string.miss_strike_1; 2 -> R.string.miss_strike_2; else -> R.string.miss_strike_3 }),
+                    style = Meraki.type.caption,
+                    color = Missed,
+                )
+            }
+        }
+        Chip(stringResource(R.string.miss_do_now), false, onResolve)
+    }
+}
+
+val Missed = androidx.compose.ui.graphics.Color(0xFFD9534A)
+
+fun Int.hhmm(): String = "%02d:%02d".format((this / 60) % 24, this % 60)
 
 /** Cartão de projeto: o canteiro do projeto à esquerda, florindo com as atividades concluídas. */
 @Composable
@@ -148,7 +199,7 @@ fun ProjectCard(project: Project, data: MerakiData, today: LocalDate, onClick: (
     val tasks = data.liveTasks.filter { it.projectId == project.id }
     val done = tasks.count { it.isDone }
     val practices = data.livePractices.count { it.projectId == project.id }
-    val stone = remember(data, today, project.id) { GardenBuilder.build(data, today).stones.firstOrNull { it.projectId == project.id } }
+    val planter = remember(data, today, project.id) { data.planterLook(project, today.minusDays(29)) }
     val bg = if (Meraki.colors.isDark) color.darkSurface else color.tint
     Row(
         Modifier
@@ -159,13 +210,10 @@ fun ProjectCard(project: Project, data: MerakiData, today: LocalDate, onClick: (
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (stone != null) {
-            val look = stone.look()
-            PixelArt(look, 32, 22, Modifier.size(width = 72.dp, height = 50.dp), alignBottom = true) { GardenScene.planter(this, 1, 21, look) }
-            Spacer(Modifier.width(12.dp))
-        }
+        PixelArt(planter, 32, 22, Modifier.size(width = 72.dp, height = 50.dp), alignBottom = true) { GardenScene.planter(this, 1, 21, planter) }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(project.name, style = Meraki.type.bodyStrong.copy(fontFamily = Pixelify, fontSize = Meraki.type.reading.fontSize), color = if (Meraki.colors.isDark) color.tint else color.deep, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (project.abbr.isNotBlank()) "${project.name} · ${project.abbr}" else project.name, style = Meraki.type.bodyStrong.copy(fontFamily = Pixelify, fontSize = Meraki.type.reading.fontSize), color = if (Meraki.colors.isDark) color.tint else color.deep, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val summary = buildList {
                 if (project.state != ProjectState.Active) add(project.state.label())
                 if (tasks.isNotEmpty()) add(stringResource(R.string.project_tasks_progress, done, tasks.size)) else add(stringResource(R.string.project_no_tasks))
@@ -202,11 +250,13 @@ fun EntryRow(entry: Entry, data: MerakiData, onClick: () -> Unit, showProject: B
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             val title = entry.text.ifBlank { stringResource(R.string.entry_untitled) }
             Text(title, style = Meraki.type.body, color = Meraki.colors.ink)
+            if (entry.note.isNotBlank()) Text(entry.note, style = Meraki.type.reading.copy(fontSize = Meraki.type.body.fontSize), color = Meraki.colors.ink2, modifier = Modifier.padding(vertical = 2.dp))
             val zone = runCatching { ZoneId.of(entry.zone) }.getOrDefault(ZoneId.systemDefault())
             val parts = buildList {
                 add(entry.at.atZone(zone).format(timeFormat))
                 if (showProject && project != null) add(project.name)
                 entry.minutes?.let { add(formatMinutes(it)) }
+                entry.makeUpFor?.let { add(stringResourceMakeUp(it)) }
             }
             Text(parts.joinToString(" · "), style = Meraki.type.support, color = Meraki.colors.ink2)
         }
@@ -218,3 +268,6 @@ fun formatMinutes(m: Int): String = when {
     m % 60 == 0 -> "${m / 60} h"
     else -> "${m / 60} h ${m % 60}"
 }
+
+@Composable
+private fun stringResourceMakeUp(day: LocalDate): String = stringResource(R.string.entry_make_up, day.short())

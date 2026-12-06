@@ -22,6 +22,39 @@ import org.robolectric.annotation.GraphicsMode
 class PixelPreviewTest {
     @get:Rule val compose = createComposeRule()
 
+    /** Cada espécie: estágios 1 a 4 saudável, depois doente, muito doente e morta (no estágio 3). */
+    @Test fun speciesSheet() {
+        compose.setContent {
+            val cols = 7; val rows = SpeciesArt.keys.size
+            PixelArt("species", SpeciesArt.W * cols, SpeciesArt.H * 8, Modifier.fillMaxSize().background(Color(0xFFFBF3DC))) {
+                SpeciesArt.keys.take(8).forEachIndexed { row, key ->
+                    for (col in 0 until cols) {
+                        val stage = if (col < 4) col + 1 else 3
+                        val health = if (col < 4) 0 else col - 3
+                        SpeciesArt.draw(this, col * SpeciesArt.W, (row + 1) * SpeciesArt.H, SpeciesLook(key, stage, health, 7L + row))
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/preview/species1.png")
+    }
+
+    @Test fun speciesSheet2() {
+        compose.setContent {
+            val cols = 7
+            PixelArt("species2", SpeciesArt.W * cols, SpeciesArt.H * 7, Modifier.fillMaxSize().background(Color(0xFFFBF3DC))) {
+                SpeciesArt.keys.drop(8).forEachIndexed { row, key ->
+                    for (col in 0 until cols) {
+                        val stage = if (col < 4) col + 1 else 3
+                        val health = if (col < 4) 0 else col - 3
+                        SpeciesArt.draw(this, col * SpeciesArt.W, (row + 1) * SpeciesArt.H, SpeciesLook(key, stage, health, 7L + row))
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/preview/species2.png")
+    }
+
     @Test fun plantSheet() {
         val colors = ProjectPalette.all
         compose.setContent {

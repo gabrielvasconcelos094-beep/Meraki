@@ -18,7 +18,7 @@ object Constancy {
     fun weekStart(day: LocalDate): LocalDate = day.with(DayOfWeek.MONDAY)
 
     fun sessionsBetween(practiceId: String, entries: List<Entry>, from: LocalDate, toInclusive: LocalDate): Int =
-        entries.count { it.deletedAt == null && it.practiceId == practiceId && !it.day.isBefore(from) && !it.day.isAfter(toInclusive) }
+        entries.count { it.deletedAt == null && it.practiceId == practiceId && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(toInclusive) }
 
     fun sessionsInWeek(practiceId: String, entries: List<Entry>, anyDayOfWeek: LocalDate): Int {
         val start = weekStart(anyDayOfWeek)

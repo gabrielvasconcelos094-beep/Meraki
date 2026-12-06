@@ -12,10 +12,12 @@ import app.meraki.R
 import app.meraki.core.model.MerakiData
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.*
-import app.meraki.ui.art.look
-import app.meraki.core.model.GardenBuilder
+import app.meraki.ui.art.planterLook
 import app.meraki.ui.common.*
 import app.meraki.ui.rows.*
+import app.meraki.ui.journal.DiaryDays
+import app.meraki.ui.journal.SearchField
+import app.meraki.ui.journal.matches
 import java.time.LocalDate
 
 interface ProjectActions {
@@ -53,7 +55,7 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
             Text(stringResource(R.string.inbox_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         } else {
             val color = data.colorOf(project)
-            val stone = remember(data, today, project.id) { GardenBuilder.build(data, today).stones.firstOrNull { it.projectId == project.id } }
+            val planter = remember(data, today, project.id) { data.planterLook(project, today.minusDays(29)) }
             val bg = if (Meraki.colors.isDark) color.darkSurface else color.tint
             Column(
                 Modifier.fillMaxWidth().pixelPanel(bg, darken(bg, 0.18f), darken(bg, 0.25f), radius = 18.dp).padding(18.dp),
@@ -61,14 +63,11 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        val sub = listOfNotNull(project.state.label(), data.area(project.areaId)?.name).joinToString(" · ")
+                        val sub = listOfNotNull(project.abbr.ifBlank { null }, project.state.label(), data.area(project.areaId)?.name).joinToString(" · ")
                         Text(sub.uppercase(), style = PixelLabel, color = if (Meraki.colors.isDark) color.tint else color.deep)
                         Text(project.name, style = Meraki.type.display.copy(fontSize = Meraki.type.display.fontSize * 0.82f, lineHeight = Meraki.type.display.lineHeight * 0.85f), color = Meraki.colors.ink)
                     }
-                    if (stone != null) {
-                        val look = stone.look()
-                        PixelArt(look, 32, 22, Modifier.size(width = 96.dp, height = 66.dp), alignBottom = true) { GardenScene.planter(this, 1, 21, look) }
-                    }
+                    PixelArt(planter, 32, 22, Modifier.size(width = 96.dp, height = 66.dp), alignBottom = true) { GardenScene.planter(this, 1, 21, planter) }
                 }
                 if (tasks.isNotEmpty()) {
                     ProgressBar(done.size.toFloat() / tasks.size, color)
@@ -115,18 +114,18 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
         }
 
         if (project != null) {
-            val entries = data.liveEntries.filter { it.projectId == project.id }.sortedByDescending { it.at }.take(8)
-            SectionLabel(stringResource(R.string.project_entries), icon = PixelIcons.Note)
-            SurfaceCard {
-                entries.forEachIndexed { i, e ->
-                    if (i > 0) Divider()
-                    Column {
-                        Text(e.day.relative(today), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 62.dp, top = 10.dp))
-                        EntryRow(e, data, { actions.openEntry(e.id) }, showProject = false)
-                    }
-                }
-                if (entries.isNotEmpty()) Divider()
-                AddRow(stringResource(R.string.action_add_note)) { actions.addNote(project.id) }
+            val all = data.liveEntries.filter { it.projectId == project.id || data.practice(it.practiceId)?.projectId == project.id }
+            SectionLabel(stringResource(R.string.project_diary), icon = PixelIcons.Note, trailing = {
+                Chip(stringResource(R.string.action_add_note), false, { actions.addNote(project.id) })
+            })
+            if (all.isEmpty()) {
+                Text(stringResource(R.string.project_diary_empty), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+            } else {
+                var query by rememberSaveable { mutableStateOf("") }
+                SearchField(query) { query = it }
+                val found = all.filter { it.matches(query, data) }
+                if (found.isEmpty()) Text(stringResource(R.string.search_nothing), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+                DiaryDays(found, data, today, showProject = false, onOpen = actions::openEntry)
             }
         }
     }

@@ -29,10 +29,14 @@ A pedido do usuário, as fases 1 e 2 foram entregues juntas como uma fatia verti
 - Backup e restauração em Ajustes (D-013).
 - Testes: domínio (constância, jardim, dia lógico), repositório, backup de ida e volta, fluxos pela interface e capturas de tela.
 
+## Versão 0.3 — semana, reposição e jardim por área ✅
+
+Ideias do usuário e de um amigo (D-016): aba Semana com círculos por dia e comparação semanal, falta e reposição com dias escolhidos, planta por área (15 espécies) que adoece e pode morrer pela média da área, provocações desligáveis (fantasma, beija-flor, chuva de flores, sino da vergonha), diário ao concluir com busca, abreviações, horários, Foco com silêncio pelo modo do Android, quadro semanal em PDF e widget Hoje.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.
-- Linha do tempo do dia (horários), lembretes, seções dentro de projetos, estatísticas e widget.
+- Lembretes, seções dentro de projetos.
 - Lembrete periódico de backup.
 
 ## Plano original (referência)

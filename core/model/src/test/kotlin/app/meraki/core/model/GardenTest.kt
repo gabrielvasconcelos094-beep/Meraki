@@ -3,35 +3,60 @@ package app.meraki.core.model
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class GardenTest {
     private val monday = LocalDate.of(2026, 11, 2)
+    private val daily = Rhythm(RhythmKind.Daily)
 
-    @Test fun constantPracticeBlooms() {
-        val entries = (0 until 6).flatMap { w -> (0 until 3).map { d -> session("p", monday.plusWeeks(w.toLong()).plusDays(d.toLong())) } }
-        val garden = GardenBuilder.build(MerakiData(practices = listOf(practice()), entries = entries), monday.plusWeeks(6))
-        assertEquals(PlantStage.FullBloom, garden.plants.single().stage)
-        assertEquals(Care.Flourishing, garden.care)
+    private fun inArea(id: String) = practice(id, daily).copy(areaId = "a")
+
+    @Test fun constantAreaReachesPeak() {
+        val entries = (0 until 42).map { session("p", monday.plusDays(it.toLong())) }
+        val garden = GardenBuilder.build(MerakiData(areas = listOf(area()), practices = listOf(inArea("p")), entries = entries), monday.plusWeeks(6))
+        assertEquals(PlantStage.Peak, garden.plants.single().stage)
+        assertEquals(Health.Healthy, garden.plants.single().health)
     }
 
-    @Test fun neglectedPracticeRestsInsteadOfDying() {
-        val garden = GardenBuilder.build(MerakiData(practices = listOf(practice())), monday.plusWeeks(6))
-        val plant = garden.plants.single()
-        assertTrue(plant.resting)
-        assertEquals(PlantStage.Sprout, plant.stage)
-    }
-
-    @Test fun newPracticeIsASeed() {
-        val garden = GardenBuilder.build(MerakiData(practices = listOf(practice(start = monday))), monday.plusDays(1))
+    @Test fun areaWithoutActivityIsASeed() {
+        val garden = GardenBuilder.build(MerakiData(areas = listOf(area()), practices = listOf(inArea("p"))), monday.plusWeeks(2))
         assertEquals(PlantStage.Seed, garden.plants.single().stage)
     }
 
-    @Test fun openPetalsFollowThisWeek() {
-        val today = monday.plusWeeks(3).plusDays(2)
-        val entries = listOf(session("p", today), session("p", today.minusDays(1)))
-        val plant = GardenBuilder.build(MerakiData(practices = listOf(practice()), entries = entries), today).plants.single()
-        assertEquals(3, plant.petals)
-        assertEquals(2, plant.openPetals)
+    @Test fun newPlantCannotJumpToPeak() {
+        val planted = monday
+        val entries = (0 until 3).map { session("p", monday.plusDays(it.toLong())) }
+        val data = MerakiData(areas = listOf(area(planted = planted)), practices = listOf(inArea("p")), entries = entries)
+        assertEquals(PlantStage.Young, GardenBuilder.build(data, monday.plusDays(2)).plants.single().stage)
+    }
+
+    @Test fun missNotMadeUpMakesThePlantSickThenDead() {
+        // Reposição aos sábados. Falta na terça 3/11; primeira reposição no sábado 7/11.
+        val data = MerakiData(areas = listOf(area()), practices = listOf(inArea("p")), misses = listOf(miss("m", monday.plusDays(1), practiceId = "p")))
+        fun health(day: LocalDate) = GardenBuilder.build(data, day).plants.single().health
+        assertEquals(Health.Healthy, health(monday.plusDays(5))) // sábado: ainda dá para repor
+        assertEquals(Health.Dead, health(monday.plusDays(20))) // três sábados perdidos e só uma coisa na área
+        assertEquals(1, MakeUp.strikes(data.misses.single(), data.settings, monday.plusDays(6)))
+        assertEquals(2, MakeUp.strikes(data.misses.single(), data.settings, monday.plusDays(13)))
+        assertEquals(3, MakeUp.strikes(data.misses.single(), data.settings, monday.plusDays(20)))
+    }
+
+    @Test fun oneFailingThingAmongThreeOnlyMakesThePlantSick() {
+        val data = MerakiData(
+            areas = listOf(area()),
+            practices = listOf(inArea("p1"), inArea("p2"), inArea("p3")),
+            misses = listOf(miss("m", monday.plusDays(1), practiceId = "p1")),
+        )
+        assertEquals(Health.Sick, GardenBuilder.build(data, monday.plusDays(30)).plants.single().health)
+    }
+
+    @Test fun madeUpMissHealsThePlant() {
+        val m = miss("m", monday.plusDays(1), practiceId = "p").copy(resolvedOn = monday.plusDays(12))
+        val data = MerakiData(areas = listOf(area()), practices = listOf(inArea("p")), misses = listOf(m))
+        assertEquals(Health.Healthy, GardenBuilder.build(data, monday.plusDays(30)).plants.single().health)
+    }
+
+    @Test fun replantedPlantIgnoresOldMisses() {
+        val data = MerakiData(areas = listOf(area(planted = monday.plusDays(25))), practices = listOf(inArea("p")), misses = listOf(miss("m", monday.plusDays(1), practiceId = "p")))
+        assertEquals(Health.Healthy, GardenBuilder.build(data, monday.plusDays(30)).plants.single().health)
     }
 }

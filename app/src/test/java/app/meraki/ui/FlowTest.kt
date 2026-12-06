@@ -37,6 +37,31 @@ class FlowTest {
         assertEquals(SampleData.today, repo.data.value.liveTasks.single().plannedDate)
         compose.onNodeWithContentDescription("Concluir").performClick()
         assertEquals(1, repo.data.value.liveEntries.size)
+        // Ao concluir, abre a caixinha do diário.
+        compose.onNodeWithText("O que você fez?").assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasText("Conte um pouco: o que avançou, o que aprendeu…")).performTextInput("Comprei sementes de manjericão.")
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        assertEquals("Comprei sementes de manjericão.", repo.data.value.liveEntries.single().note)
+    }
+
+    @Test fun weekCirclesCycleDoneMissedEmpty() {
+        val repo = start()
+        repo.updateSettings { it.copy(askOnDone = false) }
+        repo.savePractice(null) { it.copy(title = "Inglês", rhythm = app.meraki.core.model.Rhythm.weekdays(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.TUESDAY), startDate = SampleData.today.minusWeeks(1)) }
+        compose.onNodeWithContentDescription("Semana").performClick()
+        compose.onNodeWithText("Inglês").assertIsDisplayed()
+        // Quarta não é dia dessa prática: cinza e sem toque.
+        compose.onNodeWithContentDescription("quarta, não é dia").assertIsNotEnabled()
+        val monday = compose.onNodeWithContentDescription("segunda, em aberto")
+        monday.performClick()
+        assertEquals(1, repo.data.value.liveEntries.size)
+        compose.onNodeWithContentDescription("segunda, feito").performClick()
+        assertEquals(0, repo.data.value.liveEntries.size)
+        assertEquals(1, repo.data.value.openMisses.size)
+        // A falta vai para a reposição.
+        compose.onNodeWithText("Reposição").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("segunda, não feito").performClick()
+        assertEquals(0, repo.data.value.openMisses.size)
     }
 
     @Test fun createAreaAndProjectThenPractice() {

@@ -8,6 +8,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import app.meraki.ui.garden.SpeciesPicker
+import app.meraki.ui.rows.hhmm
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -88,18 +93,24 @@ fun TaskForm(data: MerakiData, initial: Task?, defaultProjectId: String?, defaul
     var projectId by remember { mutableStateOf(initial?.projectId ?: defaultProjectId) }
     var planned by remember { mutableStateOf(if (initial != null) initial.plannedDate else defaultDate) }
     var deadline by remember { mutableStateOf(initial?.deadline) }
+    var start by remember { mutableStateOf(initial?.startMinute) }
+    var duration by remember { mutableIntStateOf(initial?.durationMinutes ?: 60) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(title, { title = it }, stringResource(R.string.task_title_hint), style = Meraki.type.reading)
         FieldLabel(stringResource(R.string.field_project))
         ProjectChooser(data, projectId, { projectId = it }, stringResource(R.string.inbox_title))
         FieldLabel(stringResource(R.string.field_planned))
         DateChooser(planned, { planned = it }, today, stringResource(R.string.date_none))
+        if (planned != null) {
+            FieldLabel(stringResource(R.string.field_time))
+            TimeChooser(start, duration, { start = it }, { duration = it })
+        }
         FieldLabel(stringResource(R.string.field_deadline))
         DateChooser(deadline, { deadline = it }, today, stringResource(R.string.deadline_none), quick = emptyList())
         FieldLabel(stringResource(R.string.field_notes))
         MerakiTextField(notes, { notes = it }, stringResource(R.string.notes_hint), minLines = 2)
         FormButtons(title.isNotBlank(), {
-            onSave(Task(id = "", title = title.trim(), projectId = projectId, notes = notes.trim(), plannedDate = planned, deadline = deadline, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
+            onSave(Task(id = "", title = title.trim(), projectId = projectId, notes = notes.trim(), plannedDate = planned, deadline = deadline, startMinute = start.takeIf { planned != null }, durationMinutes = duration, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         }, onDelete)
     }
 }
@@ -112,8 +123,10 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, onS
     val suggested = remember { ProjectPalette.all[(data.projects.size * 5 + 1) % ProjectPalette.all.size].key }
     var colorKey by remember { mutableStateOf(initial?.colorKey ?: data.area(defaultAreaId)?.colorKey ?: suggested) }
     var state by remember { mutableStateOf(initial?.state ?: ProjectState.Active) }
+    var abbr by remember { mutableStateOf(initial?.abbr ?: "") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(name, { name = it }, stringResource(R.string.project_name_hint), style = Meraki.type.reading, singleLine = true)
+        AbbrField(abbr, { abbr = it }, name)
         FieldLabel(stringResource(R.string.field_area))
         ChipRow {
             Chip(stringResource(R.string.area_none), areaId == null, { areaId = null })
@@ -126,21 +139,26 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, onS
         FieldLabel(stringResource(R.string.field_description))
         MerakiTextField(description, { description = it }, stringResource(R.string.project_description_hint), minLines = 2)
         FormButtons(name.isNotBlank(), {
-            onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
+            onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), abbr = abbr.trim().ifBlank { suggestAbbr(name) }, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         }, onDelete)
     }
 }
 
 @Composable
-fun AreaForm(initial: Area?, onSave: (String, String) -> Unit, onDelete: (() -> Unit)?) {
+fun AreaForm(initial: Area?, onSave: (String, String, String) -> Unit, onDelete: (() -> Unit)?) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var colorKey by remember { mutableStateOf(initial?.colorKey ?: "salvia") }
+    val fallback = remember { Species.of(initial?.plant ?: "", initial?.id ?: java.util.UUID.randomUUID().toString()).key }
+    var plant by remember { mutableStateOf(initial?.plant?.ifBlank { null } ?: fallback) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(name, { name = it }, stringResource(R.string.area_name_hint), style = Meraki.type.reading, singleLine = true)
+        FieldLabel(stringResource(R.string.field_plant))
+        Text(stringResource(R.string.area_plant_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+        SpeciesPicker(plant) { plant = it }
         FieldLabel(stringResource(R.string.field_color))
         ColorPicker(colorKey) { colorKey = it }
         Text(stringResource(R.string.area_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
-        FormButtons(name.isNotBlank(), { onSave(name.trim(), colorKey) }, onDelete)
+        FormButtons(name.isNotBlank(), { onSave(name.trim(), colorKey, plant) }, onDelete)
     }
 }
 
@@ -153,8 +171,12 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
     var times by remember { mutableIntStateOf(initial?.rhythm?.timesPerWeek ?: 3) }
     var days by remember { mutableStateOf(initial?.rhythm?.days ?: setOf(1, 3, 5)) }
     var paused by remember { mutableStateOf(initial?.paused ?: false) }
+    var areaId by remember { mutableStateOf(initial?.areaId ?: data.project(defaultProjectId)?.areaId) }
+    var abbr by remember { mutableStateOf(initial?.abbr ?: "") }
+    var slots by remember { mutableStateOf(initial?.slots ?: emptyList()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(title, { title = it }, stringResource(R.string.practice_title_hint), style = Meraki.type.reading, singleLine = true)
+        AbbrField(abbr, { abbr = it }, title)
         FieldLabel(stringResource(R.string.field_rhythm))
         ChipRow {
             Chip(stringResource(R.string.rhythm_times), kind == RhythmKind.TimesPerWeek, { kind = RhythmKind.TimesPerWeek })
@@ -171,8 +193,21 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
             }
             RhythmKind.Daily -> {}
         }
+        FieldLabel(stringResource(R.string.field_times))
+        if (kind == RhythmKind.TimesPerWeek) {
+            Text(stringResource(R.string.slots_need_days), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+        } else {
+            SlotsEditor(if (kind == RhythmKind.Daily) (1..7).toSet() else days, slots) { slots = it }
+        }
         FieldLabel(stringResource(R.string.field_project))
         ProjectChooser(data, projectId, { projectId = it }, stringResource(R.string.project_none))
+        if (projectId == null && data.liveAreas.isNotEmpty()) {
+            FieldLabel(stringResource(R.string.field_area))
+            ChipRow {
+                Chip(stringResource(R.string.area_none), areaId == null, { areaId = null })
+                data.liveAreas.forEach { a -> Chip(a.name, areaId == a.id, { areaId = a.id }) }
+            }
+        }
         if (projectId == null) {
             FieldLabel(stringResource(R.string.field_color))
             ColorPicker(colorKey) { colorKey = it }
@@ -190,6 +225,13 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
                 Practice(
                     id = "", title = title.trim(), projectId = projectId, colorKey = colorKey,
                     rhythm = Rhythm(kind, times, days), startDate = LocalDate.MIN, paused = paused,
+                    areaId = if (projectId == null) areaId else null,
+                    abbr = abbr.trim().ifBlank { suggestAbbr(title) },
+                    slots = when (kind) {
+                        RhythmKind.TimesPerWeek -> emptyList()
+                        RhythmKind.Daily -> slots
+                        RhythmKind.Weekdays -> slots.filter { it.day in days }
+                    },
                     createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH,
                 ),
             )
@@ -217,5 +259,75 @@ fun NoteForm(data: MerakiData, initial: Entry?, defaultProjectId: String?, today
         }
         MerakiTextField(minutes, { v -> minutes = v.filter { it.isDigit() }.take(4) }, stringResource(R.string.minutes_hint), singleLine = true, number = true)
         FormButtons(text.isNotBlank(), { onSave(NoteValues(text.trim(), projectId, day, minutes.toIntOrNull()?.takeIf { it > 0 })) }, onDelete)
+    }
+}
+
+/** Sugestão de abreviação (regra em [app.meraki.core.model.Abbr]). */
+fun suggestAbbr(name: String): String = app.meraki.core.model.Abbr.suggest(name)
+
+@Composable
+private fun AbbrField(value: String, onChange: (String) -> Unit, name: String) {
+    FieldLabel(stringResource(R.string.field_abbr))
+    MerakiTextField(value, { onChange(it.take(8)) }, suggestAbbr(name).ifBlank { stringResource(R.string.abbr_hint) }, singleLine = true)
+    Text(stringResource(R.string.abbr_help), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
+}
+
+/** Horário opcional e duração. */
+@Composable
+fun TimeChooser(start: Int?, duration: Int, onStart: (Int?) -> Unit, onDuration: (Int) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    ChipRow {
+        Chip(stringResource(R.string.time_none), start == null, { onStart(null) })
+        Chip(start?.let { it.hhmm() + "–" + (it + duration).hhmm() } ?: stringResource(R.string.time_pick), start != null, { picking = true })
+    }
+    if (start != null) ChipRow { listOf(30, 45, 60, 90, 120).forEach { m -> Chip(app.meraki.ui.rows.formatMinutes(m), duration == m, { onDuration(m) }) } }
+    if (picking) TimeDialog(start ?: 9 * 60, { onStart(it); picking = false }, { picking = false })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTimePickerState(initialHour = initial / 60, initialMinute = initial % 60, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Meraki.colors.surface,
+        confirmButton = { TextButton(onClick = { onPick(state.hour * 60 + state.minute) }) { Text(stringResource(R.string.action_ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        text = { TimePicker(state = state) },
+    )
+}
+
+/** Horário de cada dia da prática: aparece no widget e no quadro semanal. */
+@Composable
+private fun SlotsEditor(days: Set<Int>, slots: List<Slot>, onChange: (List<Slot>) -> Unit) {
+    var picking by remember { mutableStateOf<Int?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        days.sorted().forEach { d ->
+            val slot = slots.firstOrNull { it.day == d }
+            val label = LocalDate.of(2026, 1, 5).plusDays((d - 1).toLong()).weekdayShort()
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, style = app.meraki.designsystem.PixelLabel, color = Meraki.colors.ink2, modifier = Modifier.width(44.dp))
+                Chip(slot?.let { it.start.hhmm() + "–" + it.end.hhmm() } ?: stringResource(R.string.time_none), slot != null, { picking = d })
+                if (slot != null) {
+                    Chip(app.meraki.ui.rows.formatMinutes(slot.minutes), false, {
+                        val next = listOf(30, 45, 60, 90, 120, 180).let { l -> l[(l.indexOf(slot.minutes) + 1).mod(l.size)] }
+                        onChange(slots.map { if (it.day == d) it.copy(minutes = next) else it })
+                    })
+                    Chip("×", false, { onChange(slots.filter { it.day != d }) })
+                }
+            }
+        }
+        val first = slots.firstOrNull { it.day in days }
+        if (first != null && days.size > 1 && days.any { d -> slots.none { it.day == d } }) {
+            Chip(stringResource(R.string.slots_copy_all), false, { onChange(days.map { d -> slots.firstOrNull { it.day == d } ?: first.copy(day = d) }) })
+        }
+    }
+    picking?.let { d ->
+        val current = slots.firstOrNull { it.day == d }
+        TimeDialog(current?.start ?: slots.firstOrNull()?.start ?: 9 * 60, { m ->
+            val minutes = current?.minutes ?: slots.firstOrNull()?.minutes ?: 60
+            onChange(slots.filter { it.day != d } + Slot(d, m, minutes))
+            picking = null
+        }, { picking = null })
     }
 }

@@ -15,8 +15,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import app.meraki.R
+import app.meraki.core.model.GardenBuilder
 import app.meraki.core.model.Task
+import app.meraki.core.model.Week
+import app.meraki.export.WeekPdf
+import app.meraki.ui.art.garden
+import app.meraki.ui.focus.FocusScreen
+import app.meraki.ui.garden.ShameOverlay
+import app.meraki.ui.week.WeekActions
+import app.meraki.ui.week.WeekScreen
 import app.meraki.data.MerakiRepository
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.PixelIcon
@@ -46,9 +58,13 @@ private const val ROUTE_TABS = "tabs"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_INBOX = "inbox"
 private const val ROUTE_PROJECT = "project:"
+const val ROUTE_FOCUS = "focus"
+
+/** Pedido externo para abrir uma tela (notificação, widget); o `nonce` torna cada pedido único. */
+data class OpenRequest(val route: String, val nonce: Long)
 
 @Composable
-fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: Destination = Destination.Today) {
+fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: Destination = Destination.Today, open: OpenRequest? = null) {
     val observed by repo.data.collectAsStateWithLifecycle()
     // O estado coletado chega um quadro depois; lendo o valor atual, um projeto recém-criado
     // já existe na mesma composição em que a rota muda para ele.
@@ -63,27 +79,62 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     val hour = remember(today) { if (fixedToday != null) 10 else java.time.LocalTime.now().hour }
     var tab by rememberSaveable { mutableStateOf(initial) }
     var route by rememberSaveable { mutableStateOf(ROUTE_TABS) }
+    LaunchedEffect(open) {
+        when (open?.route) {
+            ROUTE_FOCUS -> route = ROUTE_FOCUS
+            "today" -> { route = ROUTE_TABS; tab = Destination.Today }
+        }
+    }
+    var weekStart by remember(today) { mutableStateOf(Week.start(today)) }
+    val ctx = LocalContext.current
+    var pdfWeek by remember { mutableStateOf(today) }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) {
+            val ok = runCatching { WeekPdf.write(ctx, uri, repo.data.value, pdfWeek) }.isSuccess
+            Toast.makeText(ctx, if (ok) R.string.pdf_done else R.string.pdf_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
     var selectedDay by remember(today) { mutableStateOf(today) }
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    // Ao concluir algo, abre a caixinha do diário (se a pessoa quiser).
+    val describe: (String?) -> Unit = { id -> if (id != null && repo.data.value.settings.askOnDone) sheet = Sheet.Describe(id) }
+    val exportPdf: (LocalDate) -> Unit = { start ->
+        pdfWeek = start
+        pdfLauncher.launch(ctx.getString(R.string.pdf_file_name, start.toString()))
+    }
 
     BackHandler(enabled = route != ROUTE_TABS) { route = ROUTE_TABS }
     BackHandler(enabled = route == ROUTE_TABS && tab != Destination.Today) { tab = Destination.Today }
 
     val todayActions = object : TodayActions {
-        override fun toggleTask(id: String) = repo.toggleTask(id)
+        override fun toggleTask(id: String) = describe(repo.toggleTask(id))
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
         override fun moveTaskTo(task: Task, day: LocalDate) = repo.saveTask(task) { it.copy(plannedDate = day) }
-        override fun togglePractice(id: String, day: LocalDate) = repo.togglePracticeOn(id, day)
+        override fun togglePractice(id: String, day: LocalDate) = describe(repo.togglePracticeOn(id, day))
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openSettings() { route = ROUTE_SETTINGS }
         override fun addTask(day: LocalDate) { sheet = Sheet.Capture(CaptureTab.Task, date = day) }
+        override fun missTask(task: Task, day: LocalDate) = repo.missTask(task.id, day)
+        override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
+        override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
+        override fun openFocus() { route = ROUTE_FOCUS }
+    }
+    val weekActions = object : WeekActions {
+        override fun cycleDay(practiceId: String, day: LocalDate) = describe(repo.cyclePracticeDay(practiceId, day))
+        override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
+        override fun toggleTask(id: String) = describe(repo.toggleTask(id))
+        override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
+        override fun missTask(task: Task, day: LocalDate) = repo.missTask(task.id, day)
+        override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
+        override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
+        override fun exportPdf(weekStart: LocalDate) = exportPdf(weekStart)
     }
     val projectActions = object : ProjectActions {
         override fun back() { route = ROUTE_TABS }
         override fun editProject(id: String) { sheet = Sheet.EditProject(id) }
-        override fun toggleTask(id: String) = repo.toggleTask(id)
+        override fun toggleTask(id: String) = describe(repo.toggleTask(id))
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
-        override fun togglePractice(id: String, day: LocalDate) = repo.togglePracticeOn(id, day)
+        override fun togglePractice(id: String, day: LocalDate) = describe(repo.togglePracticeOn(id, day))
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openEntry(id: String) { sheet = Sheet.EditEntry(id) }
         override fun addTask(projectId: String?) { sheet = Sheet.Capture(CaptureTab.Task, projectId = projectId, date = null) }
@@ -93,7 +144,8 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
 
     Box(Modifier.fillMaxSize().background(Meraki.colors.ground)) {
         when {
-            route == ROUTE_SETTINGS -> SettingsScreen(data, repo) { route = ROUTE_TABS }
+            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onExportPdf = { exportPdf(Week.start(today)) }) { route = ROUTE_TABS }
+            route == ROUTE_FOCUS -> FocusScreen(data, repo, today, onBack = { route = ROUTE_TABS }, onDone = { route = ROUTE_TABS })
             route == ROUTE_INBOX -> ProjectScreen(data, null, today, projectActions)
             route.startsWith(ROUTE_PROJECT) -> ProjectScreen(data, route.removePrefix(ROUTE_PROJECT), today, projectActions)
             else -> when (tab) {
@@ -105,11 +157,11 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                     onEditArea = { sheet = Sheet.Area(it) },
                     onNewProject = { sheet = Sheet.Capture(CaptureTab.Project, areaId = it) },
                 )
+                Destination.Week -> WeekScreen(data, today, weekStart, { weekStart = it }, weekActions)
                 Destination.Garden -> GardenScreen(
                     data, today,
-                    onOpenPractice = { sheet = Sheet.EditPractice(it) },
-                    onOpenProject = { route = ROUTE_PROJECT + it },
-                    onNewPractice = { sheet = Sheet.Capture(CaptureTab.Practice) },
+                    onOpenPlant = { sheet = Sheet.Plant(it) },
+                    onNewArea = { sheet = Sheet.Area(null) },
                 )
                 Destination.Journal -> JournalScreen(data, today) { sheet = Sheet.EditEntry(it) }
             }
@@ -135,7 +187,8 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                         .clickable(role = Role.Button) {
                             sheet = when (tab) {
                                 Destination.Journal -> Sheet.Capture(CaptureTab.Note)
-                                Destination.Garden -> Sheet.Capture(CaptureTab.Practice)
+                                Destination.Garden -> Sheet.Area(null)
+                                Destination.Week -> Sheet.Capture(CaptureTab.Practice)
                                 Destination.Projects -> Sheet.Capture(CaptureTab.Project)
                                 Destination.Today -> Sheet.Capture(CaptureTab.Task, date = selectedDay)
                             }
@@ -150,6 +203,25 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     }
 
     sheet?.let { s ->
-        EditorSheet(s, data, repo, today, onClose = { sheet = null }, onProjectCreated = { id -> route = ROUTE_PROJECT + id })
+        EditorSheet(
+            s, data, repo, today,
+            onClose = { sheet = null },
+            onProjectCreated = { id -> route = ROUTE_PROJECT + id },
+            onDescribe = { id -> sheet = if (repo.data.value.settings.askOnDone) Sheet.Describe(id) else null },
+            onOpen = { sheet = it },
+        )
+    }
+
+    // Uma planta morreu: o sino toca uma vez (se as provocações estiverem ligadas).
+    if (data.settings.teasing && sheet == null) {
+        val dead = remember(data, today) { GardenBuilder.newlyDead(data, data.garden(today)).firstOrNull() }
+        dead?.let { plant ->
+            val key = GardenBuilder.shameKey(plant)
+            ShameOverlay(
+                plant,
+                onReplant = { repo.updateSettings { it.copy(shamed = it.shamed + key) }; repo.replant(plant.areaId) },
+                onDismiss = { repo.updateSettings { it.copy(shamed = it.shamed + key) } },
+            )
+        }
     }
 }

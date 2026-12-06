@@ -14,14 +14,16 @@ object SampleData {
     val now: Instant = today.atTime(LocalTime.of(9, 30)).atZone(zone).toInstant()
     private val t0 = today.minusWeeks(8).atStartOfDay(zone).toInstant()
 
-    private fun area(id: String, name: String, color: String, order: Int) = Area(id, name, color, order, t0, t0)
-    private fun project(id: String, name: String, area: String?, color: String, state: ProjectState = ProjectState.Active) =
-        Project(id = id, name = name, areaId = area, colorKey = color, state = state, createdAt = t0, updatedAt = t0)
-    private fun task(id: String, title: String, project: String?, planned: LocalDate? = null, deadline: LocalDate? = null, doneDay: LocalDate? = null) =
-        Task(id = id, title = title, projectId = project, plannedDate = planned, deadline = deadline,
+    private fun area(id: String, name: String, color: String, order: Int, plant: String) =
+        Area(id, name, color, order, plant = plant, plantedOn = today.minusWeeks(8), createdAt = t0, updatedAt = t0)
+    private fun project(id: String, name: String, area: String?, color: String, state: ProjectState = ProjectState.Active, abbr: String = "") =
+        Project(id = id, name = name, areaId = area, colorKey = color, state = state, abbr = abbr, createdAt = t0, updatedAt = t0)
+    private fun task(id: String, title: String, project: String?, planned: LocalDate? = null, deadline: LocalDate? = null, doneDay: LocalDate? = null, at: Int? = null, minutes: Int = 60) =
+        Task(id = id, title = title, projectId = project, plannedDate = planned, deadline = deadline, startMinute = at, durationMinutes = minutes,
             doneAt = doneDay?.atTime(10, 0)?.atZone(zone)?.toInstant(), doneDay = doneDay, createdAt = t0, updatedAt = t0)
-    private fun practice(id: String, title: String, project: String?, color: String, rhythm: Rhythm, weeksAgo: Long) =
-        Practice(id = id, title = title, projectId = project, colorKey = color, rhythm = rhythm, startDate = today.minusWeeks(weeksAgo), createdAt = t0, updatedAt = t0)
+    private fun practice(id: String, title: String, project: String?, color: String, rhythm: Rhythm, weeksAgo: Long, abbr: String = "", slots: List<Slot> = emptyList(), area: String? = null) =
+        Practice(id = id, title = title, projectId = project, colorKey = color, rhythm = rhythm, startDate = today.minusWeeks(weeksAgo), abbr = abbr, slots = slots, areaId = area, createdAt = t0, updatedAt = t0)
+    private fun slots(days: List<Int>, at: Int, minutes: Int) = days.map { Slot(it, at, minutes) }
     private fun entry(n: Int, kind: EntryKind, day: LocalDate, text: String, project: String? = null, practice: String? = null, task: String? = null, minutes: Int? = null) =
         Entry(id = "e$n", kind = kind, day = day, at = day.atTime(LocalTime.of(7 + n % 12, (n * 7) % 60)).atZone(zone).toInstant(), zone = zone.id,
             text = text, projectId = project, practiceId = practice, taskId = task, minutes = minutes, createdAt = t0, updatedAt = t0)
@@ -46,17 +48,17 @@ object SampleData {
             entry(++n, EntryKind.Note, today.minusDays(1), "Primeira vez tocando a peça inteira sem parar.", "piano"),
         )
         MerakiData(
-            areas = listOf(area("a1", "Estudos", "lavanda", 0), area("a2", "Saúde", "salvia", 1), area("a3", "Música", "rosa", 2)),
+            areas = listOf(area("a1", "Estudos", "lavanda", 0, "ipe_amarelo"), area("a2", "Saúde", "salvia", 1, "laranjeira"), area("a3", "Música", "rosa", 2, "girassol")),
             projects = listOf(
-                project("tcc", "Dissertação de mestrado", "a1", "lavanda"),
-                project("ingles", "Inglês para o intercâmbio", "a1", "ceu", ProjectState.Planned),
-                project("saude", "Meia maratona", "a2", "salvia"),
-                project("piano", "Recital de junho", "a3", "rosa"),
+                project("tcc", "Dissertação de mestrado", "a1", "lavanda", abbr = "DISS"),
+                project("ingles", "Inglês para o intercâmbio", "a1", "ceu", ProjectState.Planned, abbr = "ENG"),
+                project("saude", "Meia maratona", "a2", "salvia", abbr = "MM"),
+                project("piano", "Recital de junho", "a3", "rosa", abbr = "REC"),
                 project("horta", "Horta na varanda", null, "mostarda", ProjectState.Done),
             ),
             tasks = listOf(
-                task("t1", "Reescrever a introdução", "tcc", planned = today),
-                task("t2", "Marcar reunião com a orientadora", "tcc", planned = today, deadline = today.plusDays(2)),
+                task("t1", "Reescrever a introdução", "tcc", planned = today, at = 9 * 60, minutes = 120),
+                task("t2", "Marcar reunião com a orientadora", "tcc", planned = today, deadline = today.plusDays(2), at = 14 * 60, minutes = 30),
                 task("t3", "Comprar tênis novo", "saude", planned = today, doneDay = today),
                 task("t4", "Revisar referências do capítulo 1", "tcc", planned = today.minusDays(2)),
                 task("t5", "Enviar formulário de matrícula", "tcc", doneDay = today.minusDays(1)),
@@ -65,13 +67,22 @@ object SampleData {
                 task("t8", "Escolher a segunda peça do recital", "piano", planned = today.plusDays(2)),
             ),
             practices = listOf(
-                practice("corrida", "Corrida", "saude", "salvia", Rhythm(RhythmKind.TimesPerWeek, 3), 8),
-                practice("leitura", "Leitura antes de dormir", null, "damasco", Rhythm(RhythmKind.Daily), 6),
-                practice("piano", "Piano", "piano", "rosa", Rhythm.weekdays(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), 5),
+                practice("corrida", "Corrida", "saude", "salvia", Rhythm.weekdays(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), 8, abbr = "RUN", slots = slots(listOf(1, 3, 5), 6 * 60 + 30, 45)),
+                practice("leitura", "Leitura antes de dormir", null, "damasco", Rhythm(RhythmKind.Daily), 6, abbr = "LEIT", slots = slots((1..7).toList(), 22 * 60, 30), area = "a1"),
+                practice("piano", "Piano", "piano", "rosa", Rhythm.weekdays(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), 5, abbr = "PIA", slots = slots(listOf(2, 4), 19 * 60, 60)),
                 practice("along", "Alongamento", "saude", "menta", Rhythm(RhythmKind.TimesPerWeek, 2), 7),
                 practice("ingles-p", "Inglês com podcast", "ingles", "ceu", Rhythm(RhythmKind.TimesPerWeek, 4), 0),
             ),
             entries = sessions + notes,
+            // Piano na quinta passada ficou sem fazer e a reposição de sábado passou: Música adoece.
+            misses = listOf(Miss(id = "m1", day = monday.minusDays(4), practiceId = "piano", createdAt = t0, updatedAt = t0)),
         )
+    }
+
+    /** Música sem cuidado há semanas: três reposições perdidas, a planta morre. */
+    val dead: MerakiData by lazy {
+        val monday = today.with(DayOfWeek.MONDAY)
+        val misses = (1..4).map { w -> Miss(id = "d$w", day = monday.minusWeeks(w.toLong()).plusDays(1), practiceId = "piano", createdAt = t0, updatedAt = t0) }
+        data.copy(entries = data.entries.filter { it.practiceId != "piano" && it.projectId != "piano" }, tasks = data.tasks.filter { it.projectId != "piano" }, misses = misses)
     }
 }

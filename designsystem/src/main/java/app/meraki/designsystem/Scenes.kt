@@ -11,6 +11,7 @@ sealed interface SceneItem {
     val id: String
     data class Potted(override val id: String, val look: PlantLook) : SceneItem
     data class Bed(override val id: String, val look: PlanterLook) : SceneItem
+    data class Tree(override val id: String, val look: SpeciesLook) : SceneItem
 }
 
 /** Posição de um item na cena, em pixels da cena (para rótulos e toques por cima). */
@@ -52,7 +53,26 @@ object GardenScene {
     fun pathCenter(width: Int, y: Int): Int = width / 2 + (sin(y / 23.0) * 4).roundToInt()
 
     /** Calcula a altura da cena e onde fica cada item. */
+    /** Plantas das áreas: até três por fileira, espalhadas pelo gramado. */
+    fun layoutTrees(width: Int, items: List<SceneItem>): Pair<Int, List<SceneSlot>> {
+        val cols = if (width >= 150) 3 else 2
+        val slotW = width / cols
+        val rowH = SpeciesArt.H + 14
+        val slots = items.mapIndexed { index, item ->
+            val row = index / cols
+            val col = index % cols
+            val inRow = minOf(cols, items.size - row * cols)
+            val offset = (cols - inRow) * slotW / 2
+            val x = offset + col * slotW + (slotW - SpeciesArt.W) / 2
+            val y = LAWN_TOP - 16 + row * rowH + (if (col % 2 == 1) 6 else 0)
+            SceneSlot(item, x, y, SpeciesArt.W, SpeciesArt.H)
+        }
+        val rows = (items.size + cols - 1) / cols
+        return (LAWN_TOP - 16 + maxOf(rows, 1) * rowH + 12) to slots
+    }
+
     fun layout(width: Int, items: List<SceneItem>): Pair<Int, List<SceneSlot>> {
+        if (items.any { it is SceneItem.Tree }) return layoutTrees(width, items)
         val side = (width - 22) / 2
         val perSide = maxOf(1, side / SLOT_W)
         val perRow = perSide * 2
@@ -128,15 +148,16 @@ object GardenScene {
         bush(c, r, w - 10, LAWN_TOP - 3, night, spec.care >= 2)
         // cerca
         fence(c, r, w, spec.care, night)
-        // caminho de pedras até o portão
-        path(c, r, w, h, night)
+        // caminho de pedras até o portão (só no jardim de vasos; as árvores ocupam o gramado)
+        val trees = slots.any { it.item is SceneItem.Tree }
+        if (!trees) path(c, r, w, h, night)
         // flores silvestres: uma por atividade concluída na semana
         var placed = 0; var tries = 0
         while (placed < spec.wildflowers * 2 && tries < 600) {
             tries++
             val x = 2 + r.nextInt(w - 4); val y = LAWN_TOP + 3 + r.nextInt(h - LAWN_TOP - 5)
             if (slots.any { x >= it.x - 2 && x <= it.x + it.w + 1 && y >= it.y - 2 && y <= it.y + it.h + 1 }) continue
-            val pc = pathCenter(w, y); if (x in pc - 12..pc + 12) continue
+            val pc = pathCenter(w, y); if (!trees && x in pc - 12..pc + 12) continue
             val col = Pal.wild[r.nextInt(Pal.wild.size)]
             c[x, y] = col; c[x - 1, y] = col; c[x + 1, y] = col; c[x, y - 1] = col; c[x, y + 1] = gd; c[x, y] = Pal.wild[1].takeIf { col != Pal.wild[1] } ?: Pal.wild[4]
             placed++
@@ -146,6 +167,7 @@ object GardenScene {
             when (val item = s.item) {
                 is SceneItem.Potted -> PlantArt.draw(c, s.x, s.y + s.h, item.look)
                 is SceneItem.Bed -> planter(c, s.x, s.y + s.h, item.look)
+                is SceneItem.Tree -> SpeciesArt.draw(c, s.x, s.y + s.h, item.look)
             }
         }
         // borboletas de dia, vaga-lumes à noite
@@ -313,9 +335,9 @@ object GardenScene {
 
 /** Faixa ilustrada do topo da tela Hoje: céu conforme a hora, cerca e as plantas do usuário. */
 object TodayBanner {
-    const val H = 52
+    const val H = 68
 
-    fun draw(c: PixelCanvas, hour: Int, night: Boolean, plants: List<PlantLook>) {
+    fun draw(c: PixelCanvas, hour: Int, night: Boolean, plants: List<SpeciesLook>) {
         val w = c.width
         val r = Random(11)
         val (top, bottom) = when {
@@ -325,9 +347,9 @@ object TodayBanner {
             else -> px(0x9ED3EA) to px(0xDDF1F0)
         }
         val isNight = night || hour < 5 || hour >= 20
-        for (y in 0 until 34) c.hline(0, w - 1, y, mix(top, bottom, (y / 4) * 4f / 34))
+        for (y in 0 until 50) c.hline(0, w - 1, y, mix(top, bottom, (y / 4) * 4f / 50))
         if (isNight) {
-            repeat(w / 5) { c[r.nextInt(w), r.nextInt(22)] = px(0xFFF7D0) }
+            repeat(w / 5) { c[r.nextInt(w), r.nextInt(34)] = px(0xFFF7D0) }
             c.ellipse(w - 18f, 10f, 5f, 5f, px(0xF6EDC6)); c.ellipse(w - 16f, 8.5f, 4f, 4f, mix(top, bottom, 0.25f))
         } else {
             val sy = if (hour < 8 || hour >= 17) 18f else 10f
@@ -338,31 +360,32 @@ object TodayBanner {
             }
         }
         for (x in 0 until w) {
-            val hy = (24 + sin(x / 10.0) * 2 + sin(x / 5.1)).roundToInt()
-            c.vline(x, hy, 40, if (isNight) px(0x2F4A3A) else px(0x9CCB7E))
+            val hy = (38 + sin(x / 10.0) * 2 + sin(x / 5.1)).roundToInt()
+            c.vline(x, hy, 56, if (isNight) px(0x2F4A3A) else px(0x9CCB7E))
         }
         // cerca baixa
         val fence = PixelCanvas(w, c.height)
         val f = if (isNight) px(0x6E5038) else px(0xC48E5C)
         var x = 1
         while (x < w) {
-            fence.rect(x, 30, 3, 10, f); fence[x + 1, 29] = f
+            fence.rect(x, 44, 3, 12, f); fence[x + 1, 43] = f
             x += 5
         }
-        fence.hline(0, w - 1, 33, darker(f, 0.2f)); fence.hline(0, w - 1, 37, darker(f, 0.2f))
+        fence.hline(0, w - 1, 47, darker(f, 0.2f)); fence.hline(0, w - 1, 52, darker(f, 0.2f))
         c.draw(fence, darker(f, 0.5f))
         // grama
         val g = if (isNight) px(0x3D6A3D) else px(0x7DBD58)
-        c.rect(0, 40, w, H - 40, g)
-        for (y in 40 until H) for (xx in 0 until w) if (r.nextInt(100) < 7) c[xx, y] = if (isNight) px(0x325A35) else px(0x63A548)
-        // as plantas do usuário enfileiradas
-        val max = (w - 8) / (PlantArt.W + 2)
+        c.rect(0, 56, w, H - 56, g)
+        for (y in 56 until H) for (xx in 0 until w) if (r.nextInt(100) < 7) c[xx, y] = if (isNight) px(0x325A35) else px(0x63A548)
+        // as plantas das áreas, lado a lado
+        val step = 40
+        val max = maxOf(1, (w - 8) / step)
         val shown = plants.take(max)
-        val totalW = shown.size * (PlantArt.W + 2)
-        var px0 = (w - totalW) / 2
+        val totalW = (shown.size - 1) * step + SpeciesArt.W
+        var x0 = (w - totalW) / 2
         shown.forEach { look ->
-            PlantArt.draw(c, px0, H - 2, look)
-            px0 += PlantArt.W + 2
+            SpeciesArt.draw(c, x0, H - 3, look)
+            x0 += step
         }
     }
 }

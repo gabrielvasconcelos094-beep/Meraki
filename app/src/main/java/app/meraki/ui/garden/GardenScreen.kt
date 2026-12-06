@@ -1,109 +1,103 @@
 package app.meraki.ui.garden
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.meraki.R
 import app.meraki.core.model.*
 import app.meraki.designsystem.*
+import app.meraki.ui.art.garden
 import app.meraki.ui.art.look
 import app.meraki.ui.art.sceneScale
+import app.meraki.ui.art.speciesPreview
 import app.meraki.ui.common.*
 import java.time.LocalDate
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
-fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPractice: (String) -> Unit, onOpenProject: (String) -> Unit, onNewPractice: () -> Unit) {
-    val garden = remember(data, today) { GardenBuilder.build(data, today) }
+fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Unit, onNewArea: () -> Unit) {
+    val garden = data.garden(today)
     ScreenColumn {
         ScreenTitle(stringResource(R.string.garden_title))
-        Text(
-            stringResource(
-                when (garden.care) {
-                    Care.Flourishing -> R.string.garden_care_flourishing
-                    Care.Growing -> R.string.garden_care_growing
-                    Care.Sprouting -> R.string.garden_care_sprouting
-                    Care.Resting -> R.string.garden_care_resting
-                },
-            ),
-            style = Meraki.type.reading,
-            color = Meraki.colors.ink2,
-            modifier = Modifier.padding(horizontal = 2.dp),
-        )
+        Text(gardenSentence(garden), style = Meraki.type.reading, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 2.dp))
 
-        GardenView(garden, onOpenPractice, onOpenProject)
+        GardenView(garden, data.settings.teasing, onOpenPlant)
 
         if (garden.plants.isEmpty()) {
             EmptyCard(
                 stringResource(R.string.garden_empty_title),
                 stringResource(R.string.garden_empty_body),
-                action = { PillButton(stringResource(R.string.action_plant), onNewPractice, icon = PixelIcons.Add) },
+                action = { PillButton(stringResource(R.string.action_new_area), onNewArea, icon = PixelIcons.Add) },
             )
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat(pluralStringResource(R.plurals.garden_plants, garden.plants.size, garden.plants.size), PixelIcons.Flower, Modifier.weight(1f))
-            Stat(pluralStringResource(R.plurals.garden_beds, garden.stones.size, garden.stones.size), PixelIcons.Projects, Modifier.weight(1f))
-            Stat(pluralStringResource(R.plurals.garden_wildflowers, garden.tufts, garden.tufts), PixelIcons.Check, Modifier.weight(1f))
-        }
+        // as plantas, uma a uma
+        garden.plants.forEach { p -> PlantCard(p) { onOpenPlant(p.areaId) } }
 
         SectionLabel(stringResource(R.string.garden_how_title), icon = PixelIcons.Garden)
         SurfaceCard(padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                HowLine(stringResource(R.string.garden_how_plants)) {
-                    val look = PlantLook(seed = 21, stage = 3, blossoms = 3, open = 2, resting = false, flower = px(0xE06C8F), pot = px(0xC9693F))
-                    PixelArt(look, PlantArt.W, PlantArt.H, Modifier.fillMaxSize(), alignBottom = true) { PlantArt.draw(this, 0, PlantArt.H, look) }
-                }
-                HowLine(stringResource(R.string.garden_how_beds)) {
-                    val look = PlanterLook(seed = 5, flower = px(0x4FA3D9), done = 3, total = 5, finished = false, moss = 2)
-                    PixelArt(look, 32, 22, Modifier.fillMaxSize(), alignBottom = true) { GardenScene.planter(this, 1, 21, look) }
-                }
-                HowLine(stringResource(R.string.garden_how_wild)) {
-                    PixelArt("wild", 12, 12, Modifier.fillMaxSize()) {
-                        val g = px(0x63A548); val p = px(0xF29BB5); val y = px(0xF6D55C)
-                        vline(3, 6, 11, g); vline(8, 5, 11, g)
-                        set(2, 5, p); set(4, 5, p); set(3, 4, p); set(3, 6, p); set(3, 5, y)
-                        set(7, 4, px(0xFFFFFF)); set(9, 4, px(0xFFFFFF)); set(8, 3, px(0xFFFFFF)); set(8, 5, px(0xFFFFFF)); set(8, 4, y)
-                    }
-                }
-                HowLine(stringResource(R.string.garden_how_rest)) {
-                    val look = PlantLook(seed = 8, stage = 2, blossoms = 2, open = 0, resting = true, flower = px(0x8E7CD6), pot = px(0x6E7F8F))
-                    PixelArt(look, PlantArt.W, PlantArt.H, Modifier.fillMaxSize(), alignBottom = true) { PlantArt.draw(this, 0, PlantArt.H, look) }
-                }
+                HowLine(stringResource(R.string.garden_how_area), SpeciesLook("ipe_amarelo", 4, 0, 3))
+                HowLine(stringResource(R.string.garden_how_sick), SpeciesLook("laranjeira", 3, 1, 5))
+                HowLine(stringResource(R.string.garden_how_dead), SpeciesLook("mangueira", 3, 3, 8))
+                HowLine(stringResource(R.string.garden_how_week), SpeciesLook("girassol", 4, 0, 2))
             }
         }
     }
 }
 
-/** A cena inteira do jardim, com áreas tocáveis sobre cada vaso e canteiro. */
 @Composable
-private fun GardenView(garden: Garden, onOpenPractice: (String) -> Unit, onOpenProject: (String) -> Unit) {
+private fun gardenSentence(g: Garden): String = when {
+    g.plants.isEmpty() -> stringResource(R.string.garden_sentence_empty)
+    g.plants.any { it.health == Health.Dead } -> stringResource(R.string.garden_sentence_dead)
+    g.plants.any { it.health != Health.Healthy } -> stringResource(R.string.garden_sentence_sick)
+    g.mood == Mood.FlowerRain -> stringResource(R.string.mood_rain)
+    g.mood == Mood.Hummingbird -> stringResource(R.string.mood_hummingbird)
+    g.plants.any { it.stage == PlantStage.Peak } -> stringResource(R.string.garden_care_flourishing)
+    else -> stringResource(R.string.garden_care_growing)
+}
+
+/** A cena do jardim com cada planta tocável e os bichos da semana por cima. */
+@Composable
+private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -> Unit) {
     val night = Meraki.colors.isDark
-    val items = remember(garden) {
-        garden.plants.map { SceneItem.Potted(it.practiceId, it.look()) } + garden.stones.map { SceneItem.Bed(it.projectId, it.look()) }
+    val items = remember(garden) { garden.plants.map { SceneItem.Tree(it.areaId, it.look()) } }
+    val names = remember(garden) { garden.plants.associate { it.areaId to it.name } }
+    val care = when {
+        garden.plants.isEmpty() -> 1
+        garden.plants.any { it.health == Health.Dead } -> 0
+        garden.mood == Mood.FlowerRain || garden.mood == Mood.Hummingbird -> 3
+        garden.plants.any { it.health != Health.Healthy } -> 1
+        else -> 2
     }
-    val names = remember(garden) { (garden.plants.map { it.practiceId to it.title } + garden.stones.map { it.projectId to it.name }).toMap() }
-    val care = garden.care.ordinal
     val scale = sceneScale()
     val density = LocalDensity.current
     BoxWithConstraints(
@@ -115,8 +109,8 @@ private fun GardenView(garden: Garden, onOpenPractice: (String) -> Unit, onOpenP
     ) {
         val w = maxOf(60, constraints.maxWidth / scale)
         val (h, slots) = remember(items, w) { GardenScene.layout(w, items) }
-        val image = remember(items, w, h, care, night) {
-            PixelCanvas(w, h).apply { GardenScene.draw(this, GardenSpec(items, garden.tufts * 2, care, night), slots) }.toImageBitmap()
+        val image = remember(items, w, h, care, night, garden.wildflowers) {
+            PixelCanvas(w, h).apply { GardenScene.draw(this, GardenSpec(items, garden.wildflowers, care, night), slots) }.toImageBitmap()
         }
         val unit: Dp = with(density) { scale.toDp() }
         val left = (constraints.maxWidth - w * scale) / 2
@@ -129,56 +123,244 @@ private fun GardenView(garden: Garden, onOpenPractice: (String) -> Unit, onOpenP
             val name = names[id].orEmpty()
             Box(
                 Modifier
-                    .offset(x = leftDp + unit * (slot.x - 3), y = unit * (slot.y - 2))
-                    .size(unit * (slot.w + 6), unit * (slot.h + 4))
+                    .offset(x = leftDp + unit * slot.x, y = unit * slot.y)
+                    .size(unit * slot.w, unit * slot.h)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button) {
-                        when (slot.item) {
-                            is SceneItem.Potted -> onOpenPractice(id)
-                            is SceneItem.Bed -> onOpenProject(id)
-                        }
-                    }
+                    .clickable(role = Role.Button) { onOpenPlant(id) }
                     .semantics { contentDescription = name },
             )
-        }
-        // plaquinhas com os nomes, embaixo de cada item
-        slots.forEach { slot ->
-            val name = names[slot.item.id].orEmpty()
             Text(
                 name,
                 style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.66f, lineHeight = PixelLabel.lineHeight * 0.68f),
                 color = Color(0xFF3A2E26),
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .offset(x = leftDp + unit * (slot.x + slot.w / 2 - (GardenScene.SLOT_W - 3) / 2), y = unit * (slot.y + slot.h + 1))
-                    .width(unit * (GardenScene.SLOT_W - 3))
+                    .offset(x = leftDp + unit * (slot.x + 4), y = unit * (slot.y + slot.h + 1))
+                    .width(unit * (slot.w - 8))
                     .pixelPanel(Color(0xFFFFF4D6), Color(0xFF8A6A48), Color.Transparent, radius = 4.dp, depth = 0.dp, borderWidth = 1.5.dp)
                     .padding(horizontal = 3.dp, vertical = 1.dp),
+            )
+        }
+        val sceneH = unit * h
+        when (garden.mood) {
+            Mood.FlowerRain -> { FlowerRain(maxWidth, sceneH, unit); Hummingbird(maxWidth, sceneH, unit) }
+            Mood.Hummingbird -> Hummingbird(maxWidth, sceneH, unit)
+            Mood.Ghost -> if (teasing) Ghost(maxWidth, sceneH, unit)
+            Mood.None -> {}
+        }
+    }
+}
+
+@Composable
+private fun rememberSprite(key: String, make: () -> PixelCanvas): ImageBitmap = remember(key) { make().toImageBitmap() }
+
+@Composable
+private fun SpriteImage(image: ImageBitmap, unit: Dp, modifier: Modifier = Modifier) {
+    val w = unit * image.width; val h = unit * image.height
+    Canvas(modifier.size(w, h)) {
+        drawImage(image, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.None)
+    }
+}
+
+/** Beija-flor: passeia pelo jardim batendo as asas. */
+@Composable
+private fun Hummingbird(width: Dp, height: Dp, unit: Dp) {
+    val f0 = rememberSprite("hb0") { Sprites.hummingbird(0) }
+    val f1 = rememberSprite("hb1") { Sprites.hummingbird(1) }
+    val t = rememberInfiniteTransition(label = "hb")
+    val flap by t.animateFloat(0f, 1f, infiniteRepeatable(tween(220, easing = LinearEasing)), label = "flap")
+    val path by t.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "path")
+    val x = (width - unit * 16) * path
+    val y = height * 0.18f + unit * (6 * sin(path * 6 * PI)).toFloat()
+    SpriteImage(if (flap < 0.5f) f0 else f1, unit, Modifier.offset(x, y).graphicsLayer { scaleX = if (path > 0.5f) -1f else 1f })
+}
+
+/** Fantasma com a plaquinha "Shame on you", flutuando. */
+@Composable
+private fun Ghost(width: Dp, height: Dp, unit: Dp) {
+    val ghost = rememberSprite("ghost") { Sprites.ghost() }
+    val sign = rememberSprite("sign") { Sprites.sign(44) }
+    val t = rememberInfiniteTransition(label = "ghost")
+    val bob by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
+    val drift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
+    Box(Modifier.offset(x = (width - unit * 50) * drift, y = height * 0.12f + unit * (4 * bob))) {
+        SpriteImage(ghost, unit, Modifier.graphicsLayer { alpha = 0.92f })
+        Box(Modifier.offset(x = unit * 14, y = unit * 12)) {
+            SpriteImage(sign, unit)
+            Text(
+                "SHAME ON YOU",
+                style = PixelLabel.copy(fontSize = (unit.value * 3.4f).sp, lineHeight = (unit.value * 3.6f).sp, fontWeight = FontWeight.Bold),
+                color = Color(0xFFB0302A),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.width(unit * 44).padding(top = unit * 3),
             )
         }
     }
 }
 
-
+/** Chuva de flores amarelas: a semana foi completa. */
 @Composable
-private fun Stat(text: String, icon: PixelIconData, modifier: Modifier) {
-    Column(
-        modifier.panel(radius = 12.dp).padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+private fun FlowerRain(width: Dp, height: Dp, unit: Dp) {
+    val flower = rememberSprite("yflower") { Sprites.yellowFlower() }
+    val t = rememberInfiniteTransition(label = "rain")
+    val fall by t.animateFloat(0f, 1f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "fall")
+    val flakes = remember { List(16) { i -> Triple((i * 37 % 100) / 100f, (i * 53 % 100) / 100f, 0.7f + (i % 4) * 0.15f) } }
+    flakes.forEach { (x0, phase, speed) ->
+        val p = (fall * speed + phase) % 1f
+        val x = (width - unit * 7) * ((x0 + 0.04f * sin(p * 2 * PI * 2).toFloat() + 1f) % 1f)
+        val y = (height + unit * 8) * p - unit * 8
+        SpriteImage(flower, unit, Modifier.offset(x, y).rotate(p * 360f))
+    }
+}
+
+/** Uma planta com o que ela precisa: estágio, saúde e a semana da área. */
+@Composable
+private fun PlantCard(p: AreaPlant, onClick: () -> Unit) {
+    val look = p.look()
+    Row(
+        Modifier.fillMaxWidth().panel().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelIcon(icon, Meraki.colors.ink2, size = 20.dp, fill = Meraki.colors.accent)
-        Text(text, style = Meraki.type.caption, color = Meraki.colors.ink2, textAlign = TextAlign.Center)
+        PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 64.dp, height = 74.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(p.name, style = Meraki.type.bodyStrong.copy(fontFamily = Pixelify, fontSize = Meraki.type.reading.fontSize), color = Meraki.colors.ink)
+            Text(speciesName(p.species) + " · " + stageName(p.stage, p.species), style = Meraki.type.support, color = Meraki.colors.ink2)
+            HealthTag(p)
+            p.week.percent?.let { ProgressBar(it / 100f, ProjectPalette.byKey(if (it <= 30) "argila" else "salvia"), segments = 10) }
+        }
+        PixelIcon(PixelIcons.Next, Meraki.colors.ink3, size = 16.dp)
     }
 }
 
 @Composable
-private fun HowLine(text: String, art: @Composable BoxScope.() -> Unit) {
+fun HealthTag(p: AreaPlant) {
+    val (text, color) = when (p.health) {
+        Health.Healthy -> stringResource(R.string.health_ok) to Meraki.colors.brand
+        Health.Sick -> stringResource(R.string.health_sick, p.failing, p.items) to Color(0xFFC9962A)
+        Health.VerySick -> stringResource(R.string.health_very_sick, p.failing, p.items) to Color(0xFFC0683A)
+        Health.Dead -> stringResource(R.string.health_dead) to Color(0xFF8C3A34)
+    }
+    Text(text, style = Meraki.type.caption, color = color)
+}
+
+@Composable
+fun speciesName(s: Species): String = stringResource(
+    when (s) {
+        Species.Cacto -> R.string.sp_cacto
+        Species.Goiabeira -> R.string.sp_goiabeira
+        Species.Mangueira -> R.string.sp_mangueira
+        Species.Roseira -> R.string.sp_roseira
+        Species.Begonia -> R.string.sp_begonia
+        Species.Girassol -> R.string.sp_girassol
+        Species.Margarida -> R.string.sp_margarida
+        Species.Lirio -> R.string.sp_lirio
+        Species.Cajueiro -> R.string.sp_cajueiro
+        Species.IpeAmarelo -> R.string.sp_ipe_amarelo
+        Species.IpeRosa -> R.string.sp_ipe_rosa
+        Species.Flamboyant -> R.string.sp_flamboyant
+        Species.AlecrimDourado -> R.string.sp_alecrim
+        Species.Jaqueira -> R.string.sp_jaqueira
+        Species.Laranjeira -> R.string.sp_laranjeira
+    },
+)
+
+@Composable
+fun stageName(stage: PlantStage, s: Species): String = stringResource(
+    when (stage) {
+        PlantStage.Seed -> R.string.stage_seed
+        PlantStage.Sprout -> R.string.stage_sprout
+        PlantStage.Young -> R.string.stage_young
+        PlantStage.Adult -> R.string.stage_adult
+        PlantStage.Peak -> if (s.fruits) R.string.stage_fruit else R.string.stage_bloom
+    },
+)
+
+@Composable
+private fun HowLine(text: String, look: SpeciesLook) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 52.dp, height = 52.dp), contentAlignment = Alignment.BottomCenter, content = art)
+        PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 52.dp, height = 60.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
         Spacer(Modifier.width(14.dp))
         Text(text, style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Seletor de espécie: as 15 plantas no auge, para escolher a da área. */
+@Composable
+fun SpeciesPicker(selected: String, onSelect: (String) -> Unit) {
+    val rows = Species.entries.chunked(3)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { sp ->
+                    val isSel = sp.key == selected
+                    val look = speciesPreview(sp)
+                    val name = speciesName(sp)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .pixelPanel(
+                                if (isSel) Meraki.colors.brand.copy(alpha = 0.18f) else Meraki.colors.sunken,
+                                if (isSel) Meraki.colors.brand else Meraki.colors.line,
+                                Color.Transparent, radius = 10.dp, depth = 0.dp, borderWidth = if (isSel) 3.dp else 2.dp,
+                            )
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(role = Role.RadioButton) { onSelect(sp.key) }
+                            .semantics { contentDescription = name }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 56.dp, height = 64.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+                        Text(name, style = Meraki.type.caption, color = Meraki.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/**
+ * A vergonha: quando uma planta morre, o sino toca e o jardim inteiro repete "SHAME! SHAME! SHAME!".
+ * Aparece uma vez por morte; dá para replantar na hora.
+ */
+@Composable
+fun ShameOverlay(plant: AreaPlant, onReplant: () -> Unit, onDismiss: () -> Unit) {
+    val bell = rememberSprite("bell") { Sprites.bell() }
+    val look = plant.look()
+    val t = rememberInfiniteTransition(label = "shame")
+    val swing by t.animateFloat(-18f, 18f, infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "swing")
+    var shown by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { repeat(3) { kotlinx.coroutines.delay(650); shown++ } }
+    val shake by t.animateFloat(-1f, 1f, infiniteRepeatable(tween(70), RepeatMode.Reverse), label = "shake")
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xEE14100E))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SpriteImage(bell, 5.dp, Modifier.rotate(swing))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                repeat(shown) {
+                    Text(
+                        "SHAME!",
+                        style = Meraki.type.display.copy(fontSize = 44.sp, lineHeight = 48.sp),
+                        color = Color(0xFFE5483C),
+                        modifier = Modifier.offset(x = (shake * 4).dp),
+                    )
+                }
+            }
+            PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 120.dp, height = 140.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+            Text(stringResource(R.string.shame_body, plant.name), style = Meraki.type.reading, color = Color(0xFFF6EDD6), textAlign = TextAlign.Center)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton(stringResource(R.string.shame_later), onDismiss, primary = false)
+                PillButton(stringResource(R.string.plant_replant), onReplant, icon = PixelIcons.Flower)
+            }
+        }
     }
 }

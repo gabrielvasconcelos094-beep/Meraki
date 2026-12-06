@@ -22,12 +22,16 @@ import app.meraki.data.MerakiRepository
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.PixelIcons
 import app.meraki.ui.common.*
+import app.meraki.ui.focus.ToggleRow
+import app.meraki.focus.Focus
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onBack: () -> Unit) {
+fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onExportPdf: () -> Unit = {}, onBack: () -> Unit) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<BackupFile?>(null) }
@@ -60,6 +64,57 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onBack: () -> Unit)
     ScreenColumn(bottomSpace = 48.dp) {
         TopBar(onBack, stringResource(R.string.action_back))
         ScreenTitle(stringResource(R.string.settings_title))
+
+        val st = data.settings
+        SectionLabel(stringResource(R.string.settings_makeup_title), icon = PixelIcons.Week)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.settings_makeup_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                ChipRow {
+                    DayOfWeek.entries.forEach { d ->
+                        val name = d.getDisplayName(TextStyle.SHORT, PtBr).removeSuffix(".").replaceFirstChar { it.uppercase() }
+                        Chip(name, d.value in st.makeUpDays, {
+                            repo.updateSettings { s -> s.copy(makeUpDays = if (d.value in s.makeUpDays) s.makeUpDays - d.value else s.makeUpDays + d.value) }
+                        })
+                    }
+                }
+                if (st.makeUpDays.isEmpty()) Text(stringResource(R.string.settings_makeup_none), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            }
+        }
+
+        SectionLabel(stringResource(R.string.settings_habits_title), icon = PixelIcons.Journal)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ToggleRow(stringResource(R.string.settings_ask_on_done), stringResource(R.string.settings_ask_on_done_body), st.askOnDone) { on ->
+                    repo.updateSettings { it.copy(askOnDone = on) }
+                }
+                ToggleRow(stringResource(R.string.settings_teasing), stringResource(R.string.settings_teasing_body), st.teasing) { on ->
+                    repo.updateSettings { it.copy(teasing = on) }
+                }
+            }
+        }
+
+        SectionLabel(stringResource(R.string.focus_title), icon = PixelIcons.Timer)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FieldLabel(stringResource(R.string.settings_break))
+                ChipRow { listOf(3, 5, 10, 15).forEach { m -> Chip("$m min", st.breakMinutes == m, { repo.updateSettings { it.copy(breakMinutes = m) } }) } }
+                ToggleRow(stringResource(R.string.focus_silence_toggle), stringResource(R.string.focus_silence_help), st.silenceOnFocus) { on ->
+                    repo.updateSettings { it.copy(silenceOnFocus = on) }
+                }
+                if (st.silenceOnFocus && !Focus.canSilence(context)) {
+                    PillButton(stringResource(R.string.focus_allow), { context.startActivity(Focus.permissionIntent()) }, primary = false)
+                }
+            }
+        }
+
+        SectionLabel(stringResource(R.string.pdf_title), icon = PixelIcons.Print)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.pdf_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                PillButton(stringResource(R.string.pdf_export), onExportPdf, icon = PixelIcons.Print)
+            }
+        }
 
         SectionLabel(stringResource(R.string.backup_title), icon = PixelIcons.Inbox)
         SurfaceCard(padding = PaddingValues(20.dp)) {

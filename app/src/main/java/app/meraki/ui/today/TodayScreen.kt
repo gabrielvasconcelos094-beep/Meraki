@@ -21,7 +21,10 @@ import app.meraki.core.model.Task
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.*
 import app.meraki.ui.art.PixelScene
-import app.meraki.ui.art.plantLooks
+import app.meraki.ui.art.areaPlants
+import app.meraki.ui.art.look
+import app.meraki.core.model.MakeUp
+import app.meraki.ui.rows.MissRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import app.meraki.ui.common.*
@@ -38,14 +41,21 @@ interface TodayActions {
     fun openPractice(id: String)
     fun openSettings()
     fun addTask(day: LocalDate)
+    fun missTask(task: Task, day: LocalDate)
+    fun resolveMiss(id: String)
+    fun openMiss(id: String)
+    fun openFocus()
 }
 
 @Composable
 fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit, actions: TodayActions, hour: Int = 10) {
     val isToday = selected == today
     val tasks = data.liveTasks
-    val planned = tasks.filter { it.plannedDate == selected }.sortedWith(compareBy({ it.isDone }, { it.createdAt }))
-    val practices = data.livePractices.filter { !it.paused && it.rhythm.isScheduledOn(selected) && !it.startDate.isAfter(selected) }
+    val planned = tasks.filter { it.plannedDate == selected }.sortedWith(compareBy({ it.isDone }, { it.startMinute ?: Int.MAX_VALUE }, { it.createdAt }))
+    val practices = data.livePractices
+        .filter { !it.paused && it.rhythm.isScheduledOn(selected) && !it.startDate.isAfter(selected) }
+        .sortedBy { p -> p.slots.firstOrNull { it.day == selected.dayOfWeek.value }?.start ?: Int.MAX_VALUE }
+    val makeUps = if (isToday) MakeUp.dueToday(data, today) else emptyList()
     val earlier = if (isToday) tasks.filter { !it.isDone && it.plannedDate?.isBefore(today) == true }.sortedBy { it.plannedDate } else emptyList()
     val deadlines = if (isToday) {
         tasks.filter { t -> !t.isDone && t.plannedDate != today && t.plannedDate?.isBefore(today) != true && t.deadline?.let { !it.isAfter(today.plusDays(7)) } == true }
@@ -62,6 +72,8 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
                 )
                 Text(selected.dayMonth(), style = Meraki.type.display, color = Meraki.colors.ink)
             }
+            IconTile(PixelIcons.Timer, stringResource(R.string.focus_title), actions::openFocus, background = Meraki.colors.brand, tint = Meraki.colors.onBrand)
+            Spacer(Modifier.width(8.dp))
             IconTile(PixelIcons.Settings, stringResource(R.string.settings_title), actions::openSettings)
         }
         TodayBannerCard(data, today, hour)
@@ -73,7 +85,18 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             }
         }
 
-        if (planned.isEmpty() && practices.isEmpty() && earlier.isEmpty() && deadlines.isEmpty()) {
+        if (makeUps.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.makeup_title), icon = PixelIcons.Close)
+            Text(stringResource(R.string.makeup_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+            SurfaceCard {
+                makeUps.forEachIndexed { i, m ->
+                    if (i > 0) Divider()
+                    MissRow(m, data, today, { actions.resolveMiss(m.id) }, { actions.openMiss(m.id) })
+                }
+            }
+        }
+
+        if (planned.isEmpty() && practices.isEmpty() && earlier.isEmpty() && deadlines.isEmpty() && makeUps.isEmpty()) {
             EmptyCard(
                 stringResource(if (isToday) R.string.today_empty_title else R.string.day_empty_title),
                 stringResource(R.string.today_empty_body),
@@ -109,7 +132,10 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
                 earlier.forEachIndexed { i, t ->
                     if (i > 0) Divider()
                     TaskRow(t, data, today, { actions.toggleTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true, trailing = {
-                        Chip(stringResource(R.string.day_today), false, { actions.moveTaskTo(t, today) })
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Chip(stringResource(R.string.day_today), false, { actions.moveTaskTo(t, today) })
+                            Chip(stringResource(R.string.miss_not_done), false, { actions.missTask(t, t.plannedDate ?: today) })
+                        }
                     })
                 }
             }
@@ -130,7 +156,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
 /** Faixa ilustrada: o céu acompanha a hora e as plantas são as práticas do usuário. */
 @Composable
 private fun TodayBannerCard(data: MerakiData, today: LocalDate, hour: Int) {
-    val looks = remember(data, today) { data.plantLooks(today).values.toList() }
+    val looks = remember(data, today) { data.areaPlants(today).values.map { it.look() } }
     val night = Meraki.colors.isDark
     Box(
         Modifier
