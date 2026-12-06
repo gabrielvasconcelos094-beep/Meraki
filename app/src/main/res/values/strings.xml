@@ -58,6 +58,7 @@
     <string name="projects_empty_body">Crie áreas (como Saúde ou Estudos) para agrupar seus projetos, ou comece direto por um projeto.</string>
     <string name="projects_closed">Concluídos e arquivados (%1$d)</string>
     <string name="project_tasks_progress">%1$d de %2$d atividades</string>
+    <string name="project_no_tasks">nenhuma atividade ainda</string>
     <string name="project_tasks_done_long">%1$d de %2$d atividades concluídas</string>
     <string name="project_done_count">Concluídas (%1$d)</string>
     <string name="project_entries">Registros</string>
@@ -79,6 +80,8 @@
     <string name="state_done">Concluído</string>
     <string name="state_archived">Arquivado</string>
     <string name="area_none">Sem área</string>
+    <string name="action_new_project_in">Novo projeto em %1$s</string>
+    <string name="area_empty_add">Criar o primeiro projeto desta área</string>
 
     <!-- Jardim -->
     <string name="garden_title">Jardim</string>
@@ -90,8 +93,8 @@
     <string name="garden_empty_body">Cada prática que você cultiva vira uma planta aqui.</string>
     <string name="garden_how_title">Como o jardim funciona</string>
     <string name="garden_how_plants">Cada prática é uma planta. Ela cresce com a constância das últimas semanas, e as pétalas coloridas são as sessões desta semana.</string>
-    <string name="garden_how_stones">Cada projeto é um seixo no caminho. Ele ganha musgo com os registros do último mês; concluído, ganha uma flor.</string>
-    <string name="garden_how_tufts">Cada atividade concluída nesta semana vira um tufo de grama.</string>
+    <string name="garden_how_beds">Cada projeto é um canteiro de madeira. As flores abrem conforme as atividades do projeto são concluídas, e o musgo vem dos registros do último mês.</string>
+    <string name="garden_how_wild">Cada atividade concluída nesta semana espalha flores do campo pelo gramado.</string>
     <string name="garden_how_rest">Sem cuidado, uma planta fecha e descansa. Ela nunca morre: volta a abrir quando você retoma.</string>
     <string name="stage_seed">semente</string>
     <string name="stage_sprout">broto</string>
@@ -103,13 +106,13 @@
         <item quantity="one">%d planta</item>
         <item quantity="other">%d plantas</item>
     </plurals>
-    <plurals name="garden_stones">
-        <item quantity="one">%d seixo</item>
-        <item quantity="other">%d seixos</item>
+    <plurals name="garden_beds">
+        <item quantity="one">%d canteiro</item>
+        <item quantity="other">%d canteiros</item>
     </plurals>
-    <plurals name="garden_tufts">
-        <item quantity="one">%d tufo de grama</item>
-        <item quantity="other">%d tufos de grama</item>
+    <plurals name="garden_wildflowers">
+        <item quantity="one">%d atividade na semana</item>
+        <item quantity="other">%d atividades na semana</item>
     </plurals>
 
     <!-- Diário -->

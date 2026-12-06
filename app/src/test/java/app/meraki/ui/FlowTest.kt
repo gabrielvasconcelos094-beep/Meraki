@@ -46,7 +46,7 @@ class FlowTest {
         compose.onNode(hasSetTextAction()).performTextInput("Saúde")
         compose.onNodeWithText("Salvar").performClick()
         compose.onNodeWithText("Saúde").assertIsDisplayed()
-        compose.onAllNodesWithText("Novo projeto").onFirst().performClick()
+        compose.onNodeWithContentDescription("Novo projeto em Saúde").performClick()
         compose.onNode(hasSetTextAction() and hasText("Nome do projeto")).performTextInput("Meia maratona")
         compose.onNodeWithText("Salvar").performClick()
         // Depois de criar, o app abre o projeto.

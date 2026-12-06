@@ -20,7 +20,7 @@ import app.meraki.data.BackupFile
 import app.meraki.data.BackupResult
 import app.meraki.data.MerakiRepository
 import app.meraki.designsystem.Meraki
-import app.meraki.designsystem.MerakiIcons
+import app.meraki.designsystem.PixelIcons
 import app.meraki.ui.common.*
 import java.time.Instant
 import java.time.ZoneId
@@ -61,7 +61,7 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onBack: () -> Unit)
         TopBar(onBack, stringResource(R.string.action_back))
         ScreenTitle(stringResource(R.string.settings_title))
 
-        SectionLabel(stringResource(R.string.backup_title))
+        SectionLabel(stringResource(R.string.backup_title), icon = PixelIcons.Inbox)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.backup_body), style = Meraki.type.support, color = Meraki.colors.ink2)
@@ -81,7 +81,7 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onBack: () -> Unit)
             }
         }
 
-        SectionLabel(stringResource(R.string.about_title))
+        SectionLabel(stringResource(R.string.about_title), icon = PixelIcons.Flower)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Text(stringResource(R.string.about_body), style = Meraki.type.support, color = Meraki.colors.ink2)
             Spacer(Modifier.height(8.dp))

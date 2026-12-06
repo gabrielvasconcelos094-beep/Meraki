@@ -1,8 +1,13 @@
 package app.meraki.ui.projects
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,15 +20,17 @@ import app.meraki.R
 import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Project
 import app.meraki.designsystem.Meraki
-import app.meraki.designsystem.MerakiIcons
-import app.meraki.designsystem.Pebble
-import app.meraki.designsystem.ProjectPalette
+import app.meraki.designsystem.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import java.time.LocalDate
 import app.meraki.ui.common.*
-import app.meraki.ui.rows.ProjectRow
+import app.meraki.ui.rows.ProjectCard
 
 @Composable
 fun ProjectsScreen(
     data: MerakiData,
+    today: LocalDate,
     onOpenProject: (String) -> Unit,
     onOpenInbox: () -> Unit,
     onEditArea: (String?) -> Unit,
@@ -37,22 +44,27 @@ fun ProjectsScreen(
     ScreenColumn {
         ScreenTitle(stringResource(R.string.projects_title))
 
-        SurfaceCard {
-            Row(
-                Modifier.fillMaxWidth().clickable(onClick = onOpenInbox).padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(MerakiIcons.Inbox, null, tint = Meraki.colors.ink2, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.inbox_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
-                    Text(
-                        if (inboxCount == 0) stringResource(R.string.inbox_empty_short) else pluralStringResource(R.plurals.inbox_count, inboxCount, inboxCount),
-                        style = Meraki.type.support, color = Meraki.colors.ink2,
-                    )
-                }
-                Icon(MerakiIcons.ChevronRight, null, tint = Meraki.colors.ink3, modifier = Modifier.size(18.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .panel()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onOpenInbox)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(40.dp).pixelPanel(Meraki.colors.sunken, Meraki.colors.line, Meraki.colors.shadow.copy(alpha = 0f), radius = 10.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+                PixelIcon(PixelIcons.Inbox, Meraki.colors.ink2, size = 22.dp, fill = Meraki.colors.accent)
             }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.inbox_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                Text(
+                    if (inboxCount == 0) stringResource(R.string.inbox_empty_short) else pluralStringResource(R.plurals.inbox_count, inboxCount, inboxCount),
+                    style = Meraki.type.support, color = Meraki.colors.ink2,
+                )
+            }
+            PixelIcon(PixelIcons.Next, Meraki.colors.ink3, size = 16.dp)
         }
 
         if (data.liveAreas.isEmpty() && data.liveProjects.isEmpty()) {
@@ -61,50 +73,87 @@ fun ProjectsScreen(
 
         data.liveAreas.forEach { area ->
             val projects = open.filter { it.areaId == area.id }
-            AreaHeader(area.name, area.id, area.colorKey, onEdit = { onEditArea(area.id) })
-            ProjectList(projects, data, onOpenProject) { onNewProject(area.id) }
+            AreaHeader(area.name, area.colorKey, onEdit = { onEditArea(area.id) }, onAdd = { onNewProject(area.id) })
+            ProjectList(projects, data, today, onOpenProject) { onNewProject(area.id) }
         }
 
         val loose = open.filter { p -> data.area(p.areaId) == null }
         if (loose.isNotEmpty()) {
-            if (data.liveAreas.isNotEmpty()) SectionLabel(stringResource(R.string.area_none))
-            ProjectList(loose, data, onOpenProject) { onNewProject(null) }
+            if (data.liveAreas.isNotEmpty()) SectionLabel(stringResource(R.string.area_none), icon = PixelIcons.Projects)
+            ProjectList(loose, data, today, onOpenProject, null)
         }
 
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(stringResource(R.string.action_new_area), { onEditArea(null) }, primary = false, icon = MerakiIcons.Add)
-            PillButton(stringResource(R.string.action_new_project), { onNewProject(null) }, primary = false, icon = MerakiIcons.Add)
+            PillButton(stringResource(R.string.action_new_area), { onEditArea(null) }, primary = false, icon = PixelIcons.Add)
+            PillButton(stringResource(R.string.action_new_project), { onNewProject(null) }, primary = false, icon = PixelIcons.Add)
         }
 
         if (closed.isNotEmpty()) {
             SectionLabel(stringResource(R.string.projects_closed, closed.size), trailing = {
                 Chip(stringResource(if (showClosed) R.string.action_hide else R.string.action_show), false, { showClosed = !showClosed })
             })
-            if (showClosed) ProjectList(closed, data, onOpenProject, null)
+            if (showClosed) ProjectList(closed, data, today, onOpenProject, null)
         }
     }
 }
 
+/** Cabeçalho de área: uma placa de madeira com o nome, o botão de editar e o de criar projeto nela. */
 @Composable
-private fun AreaHeader(name: String, id: String, colorKey: String, onEdit: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Pebble(id, ProjectPalette.byKey(colorKey), size = 14.dp)
+private fun AreaHeader(name: String, colorKey: String, onEdit: () -> Unit, onAdd: () -> Unit) {
+    val color = ProjectPalette.byKey(colorKey)
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Row(
+            Modifier
+                .pixelPanel(Meraki.colors.navBackground, darken(Meraki.colors.navBackground, 0.35f), darken(Meraki.colors.navBackground, 0.45f), radius = 10.dp, depth = 4.dp, borderWidth = 2.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onEdit)
+                .padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(12.dp).clip(RoundedCornerShape(2.dp)).background(color.accent))
+            Spacer(Modifier.width(10.dp))
+            Text(name, style = Meraki.type.title.copy(fontSize = Meraki.type.title.fontSize * 0.9f), color = Meraki.colors.navContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } }
         Spacer(Modifier.width(10.dp))
-        Text(name, style = Meraki.type.title, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
-        RoundIconButton(MerakiIcons.Edit, stringResource(R.string.sheet_edit_area), onEdit, Modifier.size(36.dp), background = Meraki.colors.ground, tint = Meraki.colors.ink3)
+        IconTile(PixelIcons.Edit, stringResource(R.string.sheet_edit_area), onEdit, size = 38.dp, tint = Meraki.colors.ink2)
+        Spacer(Modifier.width(8.dp))
+        IconTile(PixelIcons.Add, stringResource(R.string.action_new_project_in, name), onAdd, size = 38.dp, background = Meraki.colors.brand, tint = Meraki.colors.onBrand)
     }
 }
 
 @Composable
-private fun ProjectList(projects: List<Project>, data: MerakiData, onOpen: (String) -> Unit, onAdd: (() -> Unit)?) {
-    SurfaceCard {
-        projects.forEachIndexed { i, p ->
-            if (i > 0) Divider()
-            ProjectRow(p, data) { onOpen(p.id) }
-        }
+private fun ProjectList(projects: List<Project>, data: MerakiData, today: LocalDate, onOpen: (String) -> Unit, onAdd: (() -> Unit)?) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        projects.forEach { p -> ProjectCard(p, data, today) { onOpen(p.id) } }
         if (onAdd != null) {
-            if (projects.isNotEmpty()) Divider()
-            AddRow(stringResource(R.string.action_new_project), onAdd)
+            if (projects.isEmpty()) {
+                EmptySlot(stringResource(R.string.area_empty_add), onAdd)
+            } else {
+                AddRow(stringResource(R.string.action_new_project), onAdd)
+            }
         }
+    }
+}
+
+/** Canteiro vazio, tracejado: tocar cria um projeto nesta área. */
+@Composable
+private fun EmptySlot(text: String, onClick: () -> Unit) {
+    val line = Meraki.colors.line
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .drawBehind {
+                val dash = 8.dp.toPx(); val sw = 2.dp.toPx()
+                drawRoundRect(line, cornerRadius = CornerRadius(14.dp.toPx()), style = Stroke(sw, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash * 0.7f))))
+            }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        PixelIcon(PixelIcons.Add, Meraki.colors.ink2, size = 18.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = Meraki.type.bodyStrong, color = Meraki.colors.ink2)
     }
 }

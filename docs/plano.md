@@ -11,6 +11,12 @@ Cada etapa é pequena, testável e termina em algo verificável. Do fim da Fase 
 - [x] **Aprovação:** direção B escolhida; demais decisões delegadas e registradas (D-010 a D-012)
 - [x] Refinamento da direção escolhida ("Jardim refinado", D-011): Hoje claro e escuro, Projeto, Projetos, Diário, captura, tempo e sistema; *tokens* em `design.md`
 
+## Versão 0.2 — visual em pixel art ✅
+
+- [x] Redesenho completo (D-015): plantas em vasos, canteiros, cena do jardim, faixa do Hoje, ícones e navegação em pixels
+- [x] Correção: criar projeto dentro de uma área (a tela do projeto recém-criado voltava sozinha); botão "+" em cada área e canteiro vazio tocável
+- [x] Testes de fluxo cobrindo o botão "+" da área
+
 ## Versão 0.1 — app utilizável ✅
 
 A pedido do usuário, as fases 1 e 2 foram entregues juntas como uma fatia vertical completa:

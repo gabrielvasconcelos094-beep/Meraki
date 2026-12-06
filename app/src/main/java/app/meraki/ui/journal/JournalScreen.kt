@@ -12,7 +12,8 @@ import androidx.compose.ui.unit.dp
 import app.meraki.R
 import app.meraki.core.model.Constancy
 import app.meraki.core.model.MerakiData
-import app.meraki.designsystem.Meraki
+import app.meraki.designsystem.*
+import androidx.compose.ui.Alignment
 import app.meraki.designsystem.Spacing
 import app.meraki.ui.common.*
 import app.meraki.ui.rows.EntryRow
@@ -46,13 +47,16 @@ fun JournalScreen(data: MerakiData, today: LocalDate, onOpenEntry: (String) -> U
         byDay.forEach { (day, entries) ->
             item(key = day.toString()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.Calendar, Meraki.colors.accent, size = 16.dp)
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        if (day == today || day == today.minusDays(1)) day.relative(today).replaceFirstChar { it.uppercase() } + " · " + day.dayMonth()
-                        else day.weekdayName().replaceFirstChar { it.uppercase() } + ", " + day.dayMonth(),
-                        style = Meraki.type.label,
+                        (if (day == today || day == today.minusDays(1)) day.relative(today).replaceFirstChar { it.uppercase() } + " · " + day.dayMonth()
+                        else day.weekdayName().replaceFirstChar { it.uppercase() } + ", " + day.dayMonth()).uppercase(PtBr),
+                        style = PixelLabel,
                         color = Meraki.colors.ink2,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                     )
+                    }
                     SurfaceCard {
                         entries.forEachIndexed { i, e ->
                             if (i > 0) Divider()

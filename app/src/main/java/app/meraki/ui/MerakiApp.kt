@@ -4,8 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -20,7 +19,12 @@ import app.meraki.R
 import app.meraki.core.model.Task
 import app.meraki.data.MerakiRepository
 import app.meraki.designsystem.Meraki
-import app.meraki.designsystem.MerakiIcons
+import app.meraki.designsystem.PixelIcon
+import app.meraki.designsystem.PixelIcons
+import app.meraki.ui.common.darken
+import app.meraki.ui.common.pixelPanel
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.meraki.designsystem.Spacing
 import app.meraki.ui.editors.CaptureTab
 import app.meraki.ui.editors.EditorSheet
@@ -45,7 +49,10 @@ private const val ROUTE_PROJECT = "project:"
 
 @Composable
 fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: Destination = Destination.Today) {
-    val data by repo.data.collectAsStateWithLifecycle()
+    val observed by repo.data.collectAsStateWithLifecycle()
+    // O estado coletado chega um quadro depois; lendo o valor atual, um projeto recém-criado
+    // já existe na mesma composição em que a rota muda para ele.
+    val data = observed.let { repo.data.value }
     var today by remember { mutableStateOf(fixedToday ?: repo.today()) }
     if (fixedToday == null) {
         LifecycleResumeEffect(Unit) {
@@ -53,6 +60,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             onPauseOrDispose { }
         }
     }
+    val hour = remember(today) { if (fixedToday != null) 10 else java.time.LocalTime.now().hour }
     var tab by rememberSaveable { mutableStateOf(initial) }
     var route by rememberSaveable { mutableStateOf(ROUTE_TABS) }
     var selectedDay by remember(today) { mutableStateOf(today) }
@@ -89,9 +97,9 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             route == ROUTE_INBOX -> ProjectScreen(data, null, today, projectActions)
             route.startsWith(ROUTE_PROJECT) -> ProjectScreen(data, route.removePrefix(ROUTE_PROJECT), today, projectActions)
             else -> when (tab) {
-                Destination.Today -> TodayScreen(data, today, selectedDay, { selectedDay = it }, todayActions)
+                Destination.Today -> TodayScreen(data, today, selectedDay, { selectedDay = it }, todayActions, hour)
                 Destination.Projects -> ProjectsScreen(
-                    data,
+                    data, today,
                     onOpenProject = { route = ROUTE_PROJECT + it },
                     onOpenInbox = { route = ROUTE_INBOX },
                     onEditArea = { sheet = Sheet.Area(it) },
@@ -118,22 +126,24 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                 MerakiNavBar(tab, { tab = it }, Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
                 val addLabel = stringResource(R.string.action_add)
+                val brand = Meraki.colors.brand
                 Box(
                     Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(Meraki.colors.brand)
-                        .clickable(role = Role.Button, onClickLabel = addLabel) {
+                        .size(66.dp)
+                        .pixelPanel(brand, darken(brand, 0.4f), darken(brand, 0.5f), radius = 16.dp, depth = 5.dp, borderWidth = 3.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button) {
                             sheet = when (tab) {
                                 Destination.Journal -> Sheet.Capture(CaptureTab.Note)
                                 Destination.Garden -> Sheet.Capture(CaptureTab.Practice)
                                 Destination.Projects -> Sheet.Capture(CaptureTab.Project)
                                 Destination.Today -> Sheet.Capture(CaptureTab.Task, date = selectedDay)
                             }
-                        },
+                        }
+                        .semantics { contentDescription = addLabel },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(MerakiIcons.Add, addLabel, tint = Meraki.colors.onBrand, modifier = Modifier.size(24.dp))
+                    PixelIcon(PixelIcons.Add, Meraki.colors.onBrand, size = 26.dp)
                 }
             }
         }

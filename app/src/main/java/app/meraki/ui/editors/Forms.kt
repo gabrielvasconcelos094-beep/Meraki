@@ -15,8 +15,8 @@ import androidx.compose.ui.unit.dp
 import app.meraki.R
 import app.meraki.core.model.*
 import app.meraki.designsystem.Meraki
-import app.meraki.designsystem.MerakiIcons
-import app.meraki.designsystem.Pebble
+import app.meraki.designsystem.PixelIcon
+import app.meraki.designsystem.PixelIcons
 import app.meraki.designsystem.ProjectPalette
 import app.meraki.ui.common.*
 import app.meraki.ui.rows.colorOf
@@ -33,11 +33,11 @@ private fun FormButtons(saveEnabled: Boolean, onSave: () -> Unit, onDelete: (() 
             PillButton(
                 stringResource(if (confirm) R.string.action_confirm_delete else R.string.action_delete),
                 onClick = { if (confirm) onDelete() else confirm = true },
-                primary = false, danger = true, icon = MerakiIcons.Delete,
+                primary = false, danger = true, icon = PixelIcons.Delete,
             )
         }
         Spacer(Modifier.weight(1f))
-        PillButton(stringResource(R.string.action_save), onSave, enabled = saveEnabled, icon = MerakiIcons.Check)
+        PillButton(stringResource(R.string.action_save), onSave, enabled = saveEnabled, icon = PixelIcons.Check)
     }
 }
 
@@ -51,7 +51,7 @@ fun DateChooser(value: LocalDate?, onChange: (LocalDate?) -> Unit, today: LocalD
         quick.forEach { d -> Chip(d.relative(today), value == d, { onChange(d) }) }
         val custom = value != null && value !in quick
         Chip(if (custom) value!!.relative(today) else stringResource(R.string.date_pick), custom, { picking = true }, leading = {
-            androidx.compose.material3.Icon(MerakiIcons.Calendar, null, tint = if (custom) Meraki.colors.ground else Meraki.colors.ink2, modifier = Modifier.size(16.dp))
+            PixelIcon(PixelIcons.Calendar, if (custom) Meraki.colors.onBrand else Meraki.colors.ink2, size = 16.dp)
         })
     }
     if (picking) {
@@ -76,7 +76,7 @@ fun ProjectChooser(data: MerakiData, value: String?, onChange: (String?) -> Unit
     ChipRow {
         Chip(noneLabel, value == null, { onChange(null) })
         data.liveProjects.filter { it.isOpen || it.id == value }.sortedBy { it.name.lowercase() }.forEach { p ->
-            Chip(p.name, value == p.id, { onChange(p.id) }, leading = { Pebble(p.id, data.colorOf(p), size = 12.dp) })
+            Chip(p.name, value == p.id, { onChange(p.id) }, leading = { ColorSwatch(data.colorOf(p), 12.dp) })
         }
     }
 }

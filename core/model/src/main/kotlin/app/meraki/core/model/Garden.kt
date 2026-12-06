@@ -3,9 +3,10 @@ package app.meraki.core.model
 import java.time.LocalDate
 
 /**
- * O jardim: um retrato do cuidado. Cada prática é uma planta que cresce com a constância;
- * cada projeto aberto é um seixo que ganha musgo com os registros recentes; cada atividade
- * concluída na semana é um tufo de grama. Plantas sem cuidado descansam, nunca morrem.
+ * O jardim: um retrato do cuidado. Cada prática é uma planta em vaso que cresce com a
+ * constância; cada projeto é um canteiro que floresce conforme as atividades são concluídas
+ * e ganha musgo com os registros recentes; cada atividade concluída na semana é uma flor
+ * silvestre no gramado. Plantas sem cuidado descansam, nunca morrem.
  */
 data class Garden(
     val plants: List<Plant>,
@@ -37,6 +38,8 @@ data class Stone(
     val state: ProjectState,
     /** Registros nos últimos 30 dias, até 8. */
     val moss: Int,
+    val tasksDone: Int = 0,
+    val tasksTotal: Int = 0,
 )
 
 enum class Care { Resting, Sprouting, Growing, Flourishing }
@@ -78,6 +81,8 @@ object GardenBuilder {
                     colorKey = pr.colorKey,
                     state = pr.state,
                     moss = entries.count { it.projectId == pr.id && !it.day.isBefore(monthAgo) && !it.day.isAfter(today) }.coerceAtMost(8),
+                    tasksDone = data.liveTasks.count { it.projectId == pr.id && it.isDone },
+                    tasksTotal = data.liveTasks.count { it.projectId == pr.id },
                 )
             }
         val weekStart = Constancy.weekStart(today)

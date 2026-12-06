@@ -3,9 +3,9 @@ package app.meraki.ui.today
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -14,14 +14,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.meraki.R
 import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Task
 import app.meraki.designsystem.Meraki
-import app.meraki.designsystem.MerakiIcons
-import app.meraki.designsystem.MerakiShapes
+import app.meraki.designsystem.*
+import app.meraki.ui.art.PixelScene
+import app.meraki.ui.art.plantLooks
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import app.meraki.ui.common.*
 import app.meraki.ui.rows.PracticeRow
 import app.meraki.ui.rows.TaskRow
@@ -39,7 +41,7 @@ interface TodayActions {
 }
 
 @Composable
-fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit, actions: TodayActions) {
+fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit, actions: TodayActions, hour: Int = 10) {
     val isToday = selected == today
     val tasks = data.liveTasks
     val planned = tasks.filter { it.plannedDate == selected }.sortedWith(compareBy({ it.isDone }, { it.createdAt }))
@@ -51,17 +53,18 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
     } else emptyList()
 
     ScreenColumn {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Text(
-                    if (isToday) selected.weekdayName() else selected.relative(today).replaceFirstChar { it.uppercase() },
-                    style = Meraki.type.label.copy(fontWeight = FontWeight.SemiBold),
-                    color = Meraki.colors.ink2,
+                    (if (isToday) selected.weekdayName() else selected.relative(today)).uppercase(PtBr),
+                    style = PixelLabel,
+                    color = Meraki.colors.accent,
                 )
                 Text(selected.dayMonth(), style = Meraki.type.display, color = Meraki.colors.ink)
             }
-            RoundIconButton(MerakiIcons.Settings, stringResource(R.string.settings_title), actions::openSettings)
+            IconTile(PixelIcons.Settings, stringResource(R.string.settings_title), actions::openSettings)
         }
+        TodayBannerCard(data, today, hour)
         WeekStrip(today, selected, data, onSelect)
         if (!isToday) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -78,7 +81,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
         }
 
         if (practices.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.today_practices))
+            SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
             SurfaceCard {
                 practices.forEachIndexed { i, p ->
                     if (i > 0) Divider()
@@ -88,7 +91,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
         }
 
         if (planned.isNotEmpty() || practices.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.today_tasks))
+            SectionLabel(stringResource(R.string.today_tasks), icon = PixelIcons.Check)
             SurfaceCard {
                 planned.forEachIndexed { i, t ->
                     if (i > 0) Divider()
@@ -100,7 +103,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
         }
 
         if (earlier.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.today_earlier))
+            SectionLabel(stringResource(R.string.today_earlier), icon = PixelIcons.Previous)
             Text(stringResource(R.string.today_earlier_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
             SurfaceCard {
                 earlier.forEachIndexed { i, t ->
@@ -113,7 +116,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
         }
 
         if (deadlines.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.today_deadlines))
+            SectionLabel(stringResource(R.string.today_deadlines), icon = PixelIcons.Calendar)
             SurfaceCard {
                 deadlines.forEachIndexed { i, t ->
                     if (i > 0) Divider()
@@ -124,12 +127,31 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
     }
 }
 
+/** Faixa ilustrada: o céu acompanha a hora e as plantas são as práticas do usuário. */
+@Composable
+private fun TodayBannerCard(data: MerakiData, today: LocalDate, hour: Int) {
+    val looks = remember(data, today) { data.plantLooks(today).values.toList() }
+    val night = Meraki.colors.isDark
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .pixelPanel(Meraki.colors.sunken, Meraki.colors.ink, Meraki.colors.shadow, radius = 14.dp, depth = 4.dp, borderWidth = 3.dp)
+            .padding(3.dp)
+            .clip(RoundedCornerShape(11.dp)),
+    ) {
+        PixelScene(key = Triple(looks, hour, night), height = { TodayBanner.H }, draw = { TodayBanner.draw(this, hour, night, looks) })
+    }
+}
+
 /** A semana do dia escolhido, de segunda a domingo. Um ponto marca dias com atividades planejadas. */
 @Composable
 private fun WeekStrip(today: LocalDate, selected: LocalDate, data: MerakiData, onSelect: (LocalDate) -> Unit) {
     val monday = selected.with(DayOfWeek.MONDAY)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton(MerakiIcons.Back, stringResource(R.string.a11y_previous_week), { onSelect(selected.minusWeeks(1)) }, Modifier.size(32.dp), background = Meraki.colors.ground, tint = Meraki.colors.ink3)
+        Box(
+            Modifier.size(28.dp, 44.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onSelect(selected.minusWeeks(1)) },
+            contentAlignment = Alignment.Center,
+        ) { PixelIcon(PixelIcons.Previous, Meraki.colors.ink2, size = 16.dp, description = stringResource(R.string.a11y_previous_week)) }
         for (offset in 0L..6L) {
             val day = monday.plusDays(offset)
             val isSel = day == selected
@@ -137,22 +159,26 @@ private fun WeekStrip(today: LocalDate, selected: LocalDate, data: MerakiData, o
             val hasTasks = data.liveTasks.any { it.plannedDate == day && !it.isDone }
             val c = Meraki.colors
             val description = day.weekdayName() + ", " + day.dayMonth()
+            val bg = when { isSel -> c.brand; isToday -> c.surface; else -> c.ground }
+            val ink = if (isSel) c.onBrand else c.ink
             Column(
                 Modifier
                     .width(40.dp)
-                    .clip(MerakiShapes.row)
-                    .background(if (isSel) c.ink else c.ground)
+                    .then(if (isSel || isToday) Modifier.pixelPanel(bg, if (isSel) darken(c.brand, 0.3f) else c.line, if (isSel) darken(c.brand, 0.45f) else c.shadow, radius = 10.dp, depth = 3.dp) else Modifier.padding(bottom = 3.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Tab) { onSelect(day) }
                     .semantics { contentDescription = description; this.selected = isSel }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val ink = if (isSel) c.ground else c.ink
-                Text(day.weekdayShort().take(1).uppercase(PtBr), style = Meraki.type.caption, color = ink.copy(alpha = 0.75f))
-                Text(day.dayOfMonth.toString(), style = Meraki.type.bodyStrong, color = ink, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium)
-                Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(if (hasTasks) (if (isSel) c.ground else c.ink2) else c.ground.copy(alpha = 0f)))
+                Text(day.weekdayShort().take(3).uppercase(PtBr), style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.85f), color = ink.copy(alpha = 0.8f))
+                Text(day.dayOfMonth.toString(), style = Meraki.type.title.copy(fontSize = Meraki.type.title.fontSize * 0.9f), color = ink)
+                Box(Modifier.padding(top = 2.dp).size(5.dp).background(if (hasTasks) (if (isSel) c.onBrand else c.accent) else Color.Transparent))
             }
         }
-        RoundIconButton(MerakiIcons.ChevronRight, stringResource(R.string.a11y_next_week), { onSelect(selected.plusWeeks(1)) }, Modifier.size(32.dp), background = Meraki.colors.ground, tint = Meraki.colors.ink3)
+        Box(
+            Modifier.size(28.dp, 44.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onSelect(selected.plusWeeks(1)) },
+            contentAlignment = Alignment.Center,
+        ) { PixelIcon(PixelIcons.Next, Meraki.colors.ink2, size = 16.dp, description = stringResource(R.string.a11y_next_week)) }
     }
 }

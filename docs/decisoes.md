@@ -123,7 +123,7 @@ Substitui D-004. Versões verificadas em 06/12/2026.
 
 **Nota para publicação futura:** "Meraki" também é o nome de uma marca de produtos de rede de outra empresa. Para uso pessoal não há problema; antes de publicar numa loja, vale checar o registro de marca.
 
-## D-011 · Direção visual: Jardim refinado ✅
+## D-011 · Direção visual: Jardim refinado 🔁 (substituída por D-015)
 
 Substitui D-009. O usuário escolheu a direção B (Jardim) e pediu uma melhora visual significativa. Na versão refinada, as formas orgânicas carregam significado em vez de decorar:
 
@@ -155,9 +155,20 @@ Revê a linha "Persistência" de D-010 e o formato de D-006. O usuário pediu um
 Meraki é cuidar de algo. O Jardim mostra esse cuidado sem números nem cobrança:
 
 - **Cada prática é uma planta.** Ela cresce com a constância (semente → broto → botão → em flor → florida) e mostra as sessões da semana como pétalas na cor plena.
-- **Cada projeto é um seixo** no caminho; ganha musgo com os registros dos últimos 30 dias. Concluído, ganha uma pequena flor.
-- **Cada atividade concluída na semana vira um tufo de grama.**
+- **Cada projeto é um canteiro de madeira** (antes, um seixo; ver D-015): as flores abrem conforme as atividades do projeto são concluídas; ganha musgo com os registros dos últimos 30 dias.
+- **Cada atividade concluída na semana espalha flores do campo** pelo gramado (antes, tufos de grama).
 - **Plantas sem cuidado descansam, nunca morrem.** Sem sessões por duas semanas (ou pausada), a planta fecha e fica acinzentada; volta a abrir quando a prática é retomada.
 - Uma frase no topo resume o estado geral (florido, crescendo, brotando, descansando).
 
 O jardim é um retrato, não um jogo: não há pontos, conquistas, perdas ou sequências quebradas.
+
+## D-015 · Direção visual: jardim em pixel art ✅ (pedido do usuário, desenho por delegação)
+
+Substitui D-011. O usuário achou a v0.1 "pobre e pouco criativa" e mandou como referência duas ilustrações em pixel art: um jardim de casa de campo e uma prancha de plantas em vasos. Pediu para corrigir sem propor alternativas.
+
+- **Arte em pixels gerada por código** (`:designsystem`, `PixelCanvas`): cada planta, canteiro e cena é desenhado numa tela de baixa resolução e ampliado sem suavização. Nada de imagens fixas: a arte reflete os dados.
+- **Prática = planta num vaso.** Cinco espécies (arbusto, tulipa, samambaia, suculenta, lavanda), escolhidas pelo identificador; o estágio vem da constância; as flores abertas são as sessões da semana; vaso e espécie variam.
+- **Projeto = canteiro de madeira** com a plaquinha na cor do projeto, florindo com as atividades concluídas.
+- **Jardim**: cena completa com céu (dia, noite no tema escuro, nublado quando o jardim descansa), árvore, cerca com portão, caminho de pedras, vasos e canteiros tocáveis com plaquinhas de nome, flores do campo, borboletas ou vaga-lumes conforme o cuidado.
+- **Hoje** abre com uma faixa ilustrada: o céu acompanha a hora e as plantas do usuário ficam enfileiradas na cerca.
+- **Interface**: papel creme, painéis com borda e sombra dura deslocada (sem desfoque), ícones de pixels próprios, barra de navegação de madeira. Títulos em Pixelify Sans (OFL); texto corrido continua em Figtree, para leitura confortável.

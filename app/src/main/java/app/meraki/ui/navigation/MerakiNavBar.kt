@@ -1,67 +1,60 @@
 package app.meraki.ui.navigation
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.meraki.R
-import app.meraki.designsystem.Meraki
-import app.meraki.designsystem.MerakiIcons
-import app.meraki.designsystem.MerakiShapes
+import app.meraki.designsystem.*
+import app.meraki.ui.common.darken
+import app.meraki.ui.common.pixelPanel
 
-enum class Destination(@StringRes val label: Int, val icon: ImageVector) {
-    Today(R.string.nav_today, MerakiIcons.Today),
-    Projects(R.string.nav_projects, MerakiIcons.Projects),
-    Garden(R.string.nav_garden, MerakiIcons.Garden),
-    Journal(R.string.nav_journal, MerakiIcons.Journal),
+enum class Destination(@StringRes val label: Int, val icon: PixelIconData) {
+    Today(R.string.nav_today, PixelIcons.Today),
+    Projects(R.string.nav_projects, PixelIcons.Projects),
+    Garden(R.string.nav_garden, PixelIcons.Garden),
+    Journal(R.string.nav_journal, PixelIcons.Journal),
 }
 
-/** Barra flutuante em pílula (docs/design.md, "Navegação"). O destino ativo vira uma cápsula com rótulo. */
+/** Barra de madeira flutuante: cada destino é um ícone de pixels; o ativo vira uma plaquinha clara. */
 @Composable
 fun MerakiNavBar(current: Destination, onSelect: (Destination) -> Unit, modifier: Modifier = Modifier) {
     val colors = Meraki.colors
     Row(
         modifier = modifier
-            .height(60.dp)
-            .clip(MerakiShapes.pill)
-            .background(colors.navBackground)
-            .padding(6.dp)
+            .height(66.dp)
+            .pixelPanel(colors.navBackground, darken(colors.navBackground, 0.35f), darken(colors.navBackground, 0.45f), radius = 16.dp, depth = 5.dp, borderWidth = 3.dp)
+            .padding(5.dp)
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Destination.entries.forEach { destination ->
             val selected = destination == current
             val label = stringResource(destination.label)
-            Row(
+            Column(
                 modifier = Modifier
-                    .then(if (selected) Modifier else Modifier.weight(1f))
-                    .height(48.dp)
-                    .clip(MerakiShapes.pill)
-                    .background(if (selected) colors.navActiveBackground else colors.navBackground)
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .then(if (selected) Modifier.pixelPanel(colors.navActiveBackground, darken(colors.navActiveBackground, 0.3f), darken(colors.navBackground, 0.3f), radius = 11.dp, depth = 3.dp) else Modifier.padding(bottom = 3.dp))
+                    .clip(RoundedCornerShape(11.dp))
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(destination) })
-                    .padding(horizontal = 14.dp)
-                    .animateContentSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+                    .semantics { contentDescription = label },
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(destination.icon, contentDescription = if (selected) null else label, tint = if (selected) colors.navActiveContent else colors.navContent, modifier = Modifier.size(20.dp))
-                if (selected) {
-                    Spacer(Modifier.width(7.dp))
-                    Text(label, style = Meraki.type.label, color = colors.navActiveContent, maxLines = 1)
-                }
+                PixelIcon(destination.icon, if (selected) colors.navActiveContent else colors.navContent, size = 22.dp, fill = if (selected) colors.accent else null)
+                Text(label, style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.8f, lineHeight = PixelLabel.lineHeight * 0.8f), color = if (selected) colors.navActiveContent else colors.navContent, maxLines = 1)
             }
         }
     }
