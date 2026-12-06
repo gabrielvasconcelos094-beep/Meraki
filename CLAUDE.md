@@ -25,6 +25,13 @@ App Android de organização pessoal para projetos de longa duração: um cadern
 - Android SDK em `/opt/android-sdk` (`local.properties`, fora do git); JDK 21.
 - `./gradlew test assembleRelease`: testes e APK otimizado em `app/build/outputs/apk/release/`.
 - No ambiente de nuvem, o Maven Central responde 429 pelo proxy; um *init script* em `~/.gradle/init.d/` usa o espelho do Google antes dele. Não é configuração do projeto.
+- `./gradlew test` roda domínio, repositório, backup, fluxos de interface (`FlowTest`) e capturas.
 - `./gradlew :app:recordRoborazziDebug` regrava as capturas de tela das telas (Robolectric, sem emulador) em `app/screenshots/`; confira as imagens antes de commitar mudanças visuais.
 - Cada push roda `.github/workflows/android.yml`, que publica o APK como pré-lançamento (`v<versão>-b<nº de commits>`).
 - Exceção documentada à regra de credenciais: `app/debug.keystore` é uma chave de teste pública por design (D-012).
+
+## Arquitetura (v0.1)
+
+- `:core:model`: entidades, constância, jardim (Kotlin puro, testado).
+- `:app/data`: `MerakiStore` (JSON atômico), `MerakiRepository` (estado único em `StateFlow`), `Backup`.
+- `:app/ui`: telas em Compose; navegação manual em `MerakiApp`; editores em folhas inferiores (`ui/editors`).

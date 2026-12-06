@@ -140,3 +140,24 @@ Telas no quadro "Meraki — Direções visuais", página "Jardim refinado". *Tok
 Uma chave de *debug* fixa fica no repositório (`app/debug.keystore`). Ela não protege nada: serve só para que cada APK novo atualize o anterior **sem desinstalar e sem perder dados**. A versão de publicação, se houver, usará outra chave, guardada fora do repositório.
 
 O APK distribuído pelo CI é a variante `release` **otimizada com R8** (cerca de 1,7 MB, contra 33 MB da variante de *debug*), assinada com essa mesma chave de teste. Um app Compose em modo *debug* fica visivelmente mais lento; testar a variante otimizada mostra a fluidez real. Os dois tipos de build compartilham identificador e chave, então qualquer um atualiza o outro.
+
+## D-013 · Persistência em JSON local no MVP ✅ (por delegação)
+
+Revê a linha "Persistência" de D-010 e o formato de D-006. O usuário pediu um app utilizável de uma vez; a forma mais rápida e segura de chegar lá foi:
+
+- Todo o conteúdo fica num único arquivo `meraki.json` na pasta privada do app, gravado com **escrita atômica** (`AtomicFile`): ou o arquivo novo fica completo, ou o anterior continua intacto. Um arquivo ilegível é guardado à parte, nunca sobrescrito.
+- O estado vive em memória (`StateFlow`) e cada mudança é gravada em segundo plano.
+- **Backup = o mesmo JSON**, com cabeçalho (`format`, versão, data, contagens), exportado e importado pelo seletor de arquivos do sistema. A restauração mostra uma prévia, substitui tudo e antes guarda uma cópia do estado anterior no aparelho. Teste de ida e volta incluído.
+- Por que não Room agora: para o volume de um caderno pessoal (milhares de registros, poucos MB), o arquivo único é mais simples, mais fácil de inspecionar e de migrar. Room volta à mesa se o volume crescer ou se forem necessárias consultas pesadas; a migração é ler o JSON uma vez.
+
+## D-014 · Aba Jardim ✅ (ideia do usuário, desenho por delegação)
+
+Meraki é cuidar de algo. O Jardim mostra esse cuidado sem números nem cobrança:
+
+- **Cada prática é uma planta.** Ela cresce com a constância (semente → broto → botão → em flor → florida) e mostra as sessões da semana como pétalas na cor plena.
+- **Cada projeto é um seixo** no caminho; ganha musgo com os registros dos últimos 30 dias. Concluído, ganha uma pequena flor.
+- **Cada atividade concluída na semana vira um tufo de grama.**
+- **Plantas sem cuidado descansam, nunca morrem.** Sem sessões por duas semanas (ou pausada), a planta fecha e fica acinzentada; volta a abrir quando a prática é retomada.
+- Uma frase no topo resume o estado geral (florido, crescendo, brotando, descansando).
+
+O jardim é um retrato, não um jogo: não há pontos, conquistas, perdas ou sequências quebradas.

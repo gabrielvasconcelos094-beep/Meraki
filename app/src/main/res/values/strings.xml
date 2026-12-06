@@ -2,22 +2,189 @@
 <resources>
     <string name="app_name">Meraki</string>
 
+    <!-- Navegação -->
     <string name="nav_today">Hoje</string>
     <string name="nav_projects">Projetos</string>
+    <string name="nav_garden">Jardim</string>
     <string name="nav_journal">Diário</string>
 
-    <string name="today_plan">Plano</string>
-    <string name="today_empty_title">Nada planejado para hoje.</string>
-    <string name="today_empty_body">Em breve, aqui ficarão as atividades do dia e as práticas da semana.</string>
-    <string name="today_week_label">Semana de %1$s</string>
+    <!-- Ações -->
+    <string name="action_add">Adicionar</string>
+    <string name="action_add_task">Adicionar atividade</string>
+    <string name="action_add_practice">Adicionar prática</string>
+    <string name="action_add_note">Adicionar registro</string>
+    <string name="action_new_area">Nova área</string>
+    <string name="action_new_project">Novo projeto</string>
+    <string name="action_plant">Plantar uma prática</string>
+    <string name="action_save">Salvar</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_confirm_delete">Confirmar exclusão</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_ok">OK</string>
+    <string name="action_back">Voltar</string>
+    <string name="action_show">Mostrar</string>
+    <string name="action_hide">Ocultar</string>
 
+    <!-- Datas -->
+    <string name="day_today">hoje</string>
+    <string name="day_tomorrow">amanhã</string>
+    <string name="day_yesterday">ontem</string>
+    <string name="date_none">Sem data</string>
+    <string name="deadline_none">Sem prazo</string>
+    <string name="date_pick">Escolher</string>
+
+    <!-- Hoje -->
+    <string name="today_practices">Práticas</string>
+    <string name="today_tasks">Atividades</string>
+    <string name="today_earlier">De dias anteriores</string>
+    <string name="today_earlier_help">Nada passa sozinho para hoje. Conclua, traga para hoje ou replaneje.</string>
+    <string name="today_deadlines">Prazos próximos</string>
+    <string name="today_empty_title">Nada planejado para hoje.</string>
+    <string name="day_empty_title">Nada planejado para este dia.</string>
+    <string name="today_empty_body">Toque em + para anotar uma atividade ou começar uma prática.</string>
+    <string name="today_planning_other">Você está vendo outro dia.</string>
+    <string name="today_back">Voltar para hoje</string>
+    <string name="task_deadline_short">prazo %1$s</string>
+    <string name="practice_week_progress">%1$d de %2$d nesta semana · %3$s</string>
+    <string name="rhythm_daily_short">todo dia</string>
+    <plurals name="rhythm_times_short">
+        <item quantity="one">%d× por semana</item>
+        <item quantity="other">%d× por semana</item>
+    </plurals>
+
+    <!-- Projetos -->
     <string name="projects_title">Projetos</string>
     <string name="projects_empty_title">Nenhum projeto ainda.</string>
-    <string name="projects_empty_body">Áreas e projetos chegam na próxima versão.</string>
+    <string name="projects_empty_body">Crie áreas (como Saúde ou Estudos) para agrupar seus projetos, ou comece direto por um projeto.</string>
+    <string name="projects_closed">Concluídos e arquivados (%1$d)</string>
+    <string name="project_tasks_progress">%1$d de %2$d atividades</string>
+    <string name="project_tasks_done_long">%1$d de %2$d atividades concluídas</string>
+    <string name="project_done_count">Concluídas (%1$d)</string>
+    <string name="project_entries">Registros</string>
+    <plurals name="project_practices">
+        <item quantity="one">%d prática</item>
+        <item quantity="other">%d práticas</item>
+    </plurals>
+    <string name="inbox_title">A organizar</string>
+    <string name="inbox_help">Atividades que ainda não pertencem a um projeto. Organize quando puder.</string>
+    <string name="inbox_empty">Tudo organizado.</string>
+    <string name="inbox_empty_short">Nada para organizar</string>
+    <plurals name="inbox_count">
+        <item quantity="one">%d atividade sem projeto</item>
+        <item quantity="other">%d atividades sem projeto</item>
+    </plurals>
+    <string name="state_planned">Planejado</string>
+    <string name="state_active">Ativo</string>
+    <string name="state_paused">Em pausa</string>
+    <string name="state_done">Concluído</string>
+    <string name="state_archived">Arquivado</string>
+    <string name="area_none">Sem área</string>
 
+    <!-- Jardim -->
+    <string name="garden_title">Jardim</string>
+    <string name="garden_care_flourishing">O jardim está florido. Seu cuidado aparece em cada canteiro.</string>
+    <string name="garden_care_growing">O jardim está crescendo, semana após semana.</string>
+    <string name="garden_care_sprouting">Os primeiros brotos estão aparecendo.</string>
+    <string name="garden_care_resting">O jardim está descansando, esperando por você.</string>
+    <string name="garden_empty_title">Um canteiro pronto para plantar.</string>
+    <string name="garden_empty_body">Cada prática que você cultiva vira uma planta aqui.</string>
+    <string name="garden_how_title">Como o jardim funciona</string>
+    <string name="garden_how_plants">Cada prática é uma planta. Ela cresce com a constância das últimas semanas, e as pétalas coloridas são as sessões desta semana.</string>
+    <string name="garden_how_stones">Cada projeto é um seixo no caminho. Ele ganha musgo com os registros do último mês; concluído, ganha uma flor.</string>
+    <string name="garden_how_tufts">Cada atividade concluída nesta semana vira um tufo de grama.</string>
+    <string name="garden_how_rest">Sem cuidado, uma planta fecha e descansa. Ela nunca morre: volta a abrir quando você retoma.</string>
+    <string name="stage_seed">semente</string>
+    <string name="stage_sprout">broto</string>
+    <string name="stage_bud">botão</string>
+    <string name="stage_flower">em flor</string>
+    <string name="stage_full">florida</string>
+    <string name="stage_resting">descansando</string>
+    <plurals name="garden_plants">
+        <item quantity="one">%d planta</item>
+        <item quantity="other">%d plantas</item>
+    </plurals>
+    <plurals name="garden_stones">
+        <item quantity="one">%d seixo</item>
+        <item quantity="other">%d seixos</item>
+    </plurals>
+    <plurals name="garden_tufts">
+        <item quantity="one">%d tufo de grama</item>
+        <item quantity="other">%d tufos de grama</item>
+    </plurals>
+
+    <!-- Diário -->
     <string name="journal_title">Diário</string>
     <string name="journal_empty_title">O diário começa no primeiro registro.</string>
-    <string name="journal_empty_body">Tudo o que você concluir ou registrar aparecerá aqui, dia a dia.</string>
+    <string name="journal_empty_body">Atividades concluídas, sessões de prática e anotações aparecem aqui, dia a dia.</string>
+    <plurals name="journal_week_entries">
+        <item quantity="one">%d registro nesta semana</item>
+        <item quantity="other">%d registros nesta semana</item>
+    </plurals>
+    <string name="entry_untitled">Registro</string>
 
-    <string name="build_info">Meraki %1$s · fundação</string>
+    <!-- Captura e editores -->
+    <string name="capture_task">Atividade</string>
+    <string name="capture_practice">Prática</string>
+    <string name="capture_note">Registro</string>
+    <string name="capture_project">Projeto</string>
+    <string name="sheet_edit_task">Atividade</string>
+    <string name="sheet_edit_project">Editar projeto</string>
+    <string name="sheet_edit_practice">Prática</string>
+    <string name="sheet_edit_entry">Registro</string>
+    <string name="sheet_new_area">Nova área</string>
+    <string name="sheet_edit_area">Editar área</string>
+    <string name="field_project">Projeto</string>
+    <string name="field_planned">Quando fazer</string>
+    <string name="field_deadline">Prazo</string>
+    <string name="field_notes">Notas</string>
+    <string name="field_area">Área</string>
+    <string name="field_color">Cor</string>
+    <string name="field_state">Estado</string>
+    <string name="field_description">Descrição</string>
+    <string name="field_rhythm">Ritmo</string>
+    <string name="field_status">Situação</string>
+    <string name="field_day">Dia</string>
+    <string name="field_minutes">Tempo dedicado</string>
+    <string name="task_title_hint">O que precisa ser feito?</string>
+    <string name="notes_hint">Detalhes, links, ideias…</string>
+    <string name="project_name_hint">Nome do projeto</string>
+    <string name="project_description_hint">Por que este projeto importa?</string>
+    <string name="project_none">Nenhum</string>
+    <string name="area_name_hint">Nome da área (ex.: Saúde, Estudos)</string>
+    <string name="area_help">Áreas agrupam projetos. Excluir uma área não exclui seus projetos.</string>
+    <string name="practice_title_hint">O que você quer cultivar?</string>
+    <string name="practice_help">Uma prática é algo que se repete: ler, correr, estudar piano. Marque cada sessão no dia em que acontecer.</string>
+    <string name="practice_running">Em andamento</string>
+    <string name="practice_paused">Pausada</string>
+    <string name="rhythm_times">Vezes por semana</string>
+    <string name="rhythm_weekdays">Dias fixos</string>
+    <string name="rhythm_daily">Todo dia</string>
+    <string name="note_hint">O que aconteceu? Como foi?</string>
+    <string name="minutes_hint">Minutos (opcional)</string>
+
+    <!-- Acessibilidade -->
+    <string name="a11y_complete">Concluir</string>
+    <string name="a11y_reopen">Reabrir</string>
+    <string name="a11y_session">Marcar ou desmarcar a sessão do dia</string>
+    <string name="a11y_previous_week">Semana anterior</string>
+    <string name="a11y_next_week">Próxima semana</string>
+
+    <!-- Configurações -->
+    <string name="settings_title">Ajustes</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_body">Seus dados ficam só neste aparelho. Exporte um backup de vez em quando e guarde onde preferir (Drive, e-mail, computador). Para restaurar, escolha um arquivo de backup: ele substitui todo o conteúdo atual.</string>
+    <string name="backup_counts">%1$d áreas · %2$d projetos · %3$d atividades · %4$d práticas · %5$d registros</string>
+    <string name="backup_export">Exportar</string>
+    <string name="backup_import">Restaurar</string>
+    <string name="backup_exported">Backup exportado.</string>
+    <string name="backup_failed">Não foi possível gravar o backup.</string>
+    <string name="backup_not_a_backup">Este arquivo não é um backup do Meraki.</string>
+    <string name="backup_newer">Este backup é de uma versão mais nova do Meraki. Atualize o app antes de restaurar.</string>
+    <string name="backup_restored">Backup restaurado. Uma cópia do conteúdo anterior foi guardada no aparelho.</string>
+    <string name="restore_title">Restaurar este backup?</string>
+    <string name="restore_body">Backup de %1$s (versão %2$s): %3$d áreas, %4$d projetos, %5$d atividades, %6$d práticas e %7$d registros.\n\nTodo o conteúdo atual será substituído.</string>
+    <string name="restore_confirm">Substituir tudo</string>
+    <string name="about_title">Sobre</string>
+    <string name="about_body">Meraki: fazer com cuidado. O app funciona sem internet e não envia nada para lugar nenhum.</string>
+    <string name="about_version">Versão %1$s (build %2$d)</string>
 </resources>

@@ -11,7 +11,27 @@ Cada etapa é pequena, testável e termina em algo verificável. Do fim da Fase 
 - [x] **Aprovação:** direção B escolhida; demais decisões delegadas e registradas (D-010 a D-012)
 - [x] Refinamento da direção escolhida ("Jardim refinado", D-011): Hoje claro e escuro, Projeto, Projetos, Diário, captura, tempo e sistema; *tokens* em `design.md`
 
-## Fase 1 — Fundação
+## Versão 0.1 — app utilizável ✅
+
+A pedido do usuário, as fases 1 e 2 foram entregues juntas como uma fatia vertical completa:
+
+- Áreas, projetos (estados, cores, descrição), atividades (data planejada, prazo, notas), práticas (ritmo semanal, dias fixos ou diário) e registros.
+- Hoje: semana navegável, práticas do dia com flor, atividades do dia, "De dias anteriores" (sem arrastar sozinho) e prazos próximos.
+- Projetos por área, "A organizar", detalhe do projeto com progresso, práticas, atividades e registros.
+- **Jardim** (D-014) e Diário.
+- Captura rápida pelo botão + (atividade, prática, registro, projeto).
+- Backup e restauração em Ajustes (D-013).
+- Testes: domínio (constância, jardim, dia lógico), repositório, backup de ida e volta, fluxos pela interface e capturas de tela.
+
+## Próximos passos
+
+- Uso real e ajustes a partir da experiência do usuário.
+- Linha do tempo do dia (horários), lembretes, seções dentro de projetos, estatísticas e widget.
+- Lembrete periódico de backup.
+
+## Plano original (referência)
+
+### Fase 1 — Fundação
 
 O objetivo é um app que abre, com o sistema de design, o banco e o backup prontos e testados.
 
@@ -21,7 +41,7 @@ O objetivo é um app que abre, com o sistema de design, o banco e o backup pront
 4. **Persistência:** esquema Room v1, DAOs, repositórios, esquema exportado, testes de DAO.
 5. **Backup e restauração:** exportação e importação ZIP/JSON, prévia, teste de ida e volta.
 
-## Fase 2 — Ciclo principal (início do uso real)
+### Fase 2 — Ciclo principal (início do uso real)
 
 1. Áreas e projetos: criar, editar, cores, estados.
 2. Seções e atividades: criar, ordenar, checklist.
@@ -29,14 +49,14 @@ O objetivo é um app que abre, com o sistema de design, o banco e o backup pront
 4. Captura rápida ("A organizar").
 5. **APK 0.1**: primeira versão para uso diário, com backup.
 
-## Fase 3 — Práticas e Diário
+### Fase 3 — Práticas e Diário
 
 Práticas com ritmo e constância; registro manual; o Diário; o detalhe do projeto com progresso e trama.
 
-## Fase 4 — Tempo
+### Fase 4 — Tempo
 
 Linha do tempo, prazos próximos, lembretes, dia lógico configurável, revisão de pendências.
 
-## Fase 5 — Refinamento
+### Fase 5 — Refinamento
 
 Estatísticas, movimento, widget, acessibilidade, polimento visual.

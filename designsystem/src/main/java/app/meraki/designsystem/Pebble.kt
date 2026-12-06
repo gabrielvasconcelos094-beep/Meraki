@@ -27,7 +27,7 @@ import kotlin.math.abs
  */
 class PebbleShape(seed: Long) : Shape {
 
-    // Percentuais em [0,38 ; 0,62]. Pares complementares fazem cada lado ser uma curva contínua.
+    // Percentuais em [0,28 ; 0,72]. Pares complementares fazem cada lado ser uma curva contínua.
     private val a: Float
     private val b: Float
     private val c: Float
@@ -38,7 +38,7 @@ class PebbleShape(seed: Long) : Shape {
         fun next(): Float {
             s = (s * 6364136223846793005L + 1442695040888963407L)
             val unit = ((s ushr 33) and 0xFFFF).toFloat() / 0xFFFF
-            return 0.38f + unit * 0.24f
+            return 0.28f + unit * 0.44f
         }
         a = next(); b = next(); c = next(); d = next()
     }

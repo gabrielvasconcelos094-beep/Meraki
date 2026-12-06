@@ -11,10 +11,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent {
-            MerakiTheme {
-                MerakiApp()
-            }
-        }
+        val repository = (application as MerakiApplication).repository
+        setContent { MerakiTheme { MerakiApp(repository) } }
     }
 }

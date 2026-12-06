@@ -1,52 +1,145 @@
 package app.meraki.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import app.meraki.core.model.LogicalDay
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.meraki.R
+import app.meraki.core.model.Task
+import app.meraki.data.MerakiRepository
 import app.meraki.designsystem.Meraki
+import app.meraki.designsystem.MerakiIcons
 import app.meraki.designsystem.Spacing
+import app.meraki.ui.editors.CaptureTab
+import app.meraki.ui.editors.EditorSheet
+import app.meraki.ui.editors.Sheet
+import app.meraki.ui.garden.GardenScreen
 import app.meraki.ui.journal.JournalScreen
 import app.meraki.ui.navigation.Destination
 import app.meraki.ui.navigation.MerakiNavBar
+import app.meraki.ui.projects.ProjectActions
+import app.meraki.ui.projects.ProjectScreen
 import app.meraki.ui.projects.ProjectsScreen
+import app.meraki.ui.settings.SettingsScreen
+import app.meraki.ui.today.TodayActions
 import app.meraki.ui.today.TodayScreen
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+
+/** Telas fora das abas, guardadas como texto para sobreviver à rotação. */
+private const val ROUTE_TABS = "tabs"
+private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_INBOX = "inbox"
+private const val ROUTE_PROJECT = "project:"
 
 @Composable
-fun MerakiApp(
-    today: LocalDate = LogicalDay.of(Instant.now(), ZoneId.systemDefault()),
-    initial: Destination = Destination.Today,
-) {
-    var current by rememberSaveable { mutableStateOf(initial) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Meraki.colors.ground),
-    ) {
-        when (current) {
-            Destination.Today -> TodayScreen(today)
-            Destination.Projects -> ProjectsScreen()
-            Destination.Journal -> JournalScreen()
+fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: Destination = Destination.Today) {
+    val data by repo.data.collectAsStateWithLifecycle()
+    var today by remember { mutableStateOf(fixedToday ?: repo.today()) }
+    if (fixedToday == null) {
+        LifecycleResumeEffect(Unit) {
+            today = repo.today()
+            onPauseOrDispose { }
         }
-        MerakiNavBar(
-            current = current,
-            onSelect = { current = it },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xl),
-        )
+    }
+    var tab by rememberSaveable { mutableStateOf(initial) }
+    var route by rememberSaveable { mutableStateOf(ROUTE_TABS) }
+    var selectedDay by remember(today) { mutableStateOf(today) }
+    var sheet by remember { mutableStateOf<Sheet?>(null) }
+
+    BackHandler(enabled = route != ROUTE_TABS) { route = ROUTE_TABS }
+    BackHandler(enabled = route == ROUTE_TABS && tab != Destination.Today) { tab = Destination.Today }
+
+    val todayActions = object : TodayActions {
+        override fun toggleTask(id: String) = repo.toggleTask(id)
+        override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
+        override fun moveTaskTo(task: Task, day: LocalDate) = repo.saveTask(task) { it.copy(plannedDate = day) }
+        override fun togglePractice(id: String, day: LocalDate) = repo.togglePracticeOn(id, day)
+        override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
+        override fun openSettings() { route = ROUTE_SETTINGS }
+        override fun addTask(day: LocalDate) { sheet = Sheet.Capture(CaptureTab.Task, date = day) }
+    }
+    val projectActions = object : ProjectActions {
+        override fun back() { route = ROUTE_TABS }
+        override fun editProject(id: String) { sheet = Sheet.EditProject(id) }
+        override fun toggleTask(id: String) = repo.toggleTask(id)
+        override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
+        override fun togglePractice(id: String, day: LocalDate) = repo.togglePracticeOn(id, day)
+        override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
+        override fun openEntry(id: String) { sheet = Sheet.EditEntry(id) }
+        override fun addTask(projectId: String?) { sheet = Sheet.Capture(CaptureTab.Task, projectId = projectId, date = null) }
+        override fun addPractice(projectId: String) { sheet = Sheet.Capture(CaptureTab.Practice, projectId = projectId) }
+        override fun addNote(projectId: String) { sheet = Sheet.Capture(CaptureTab.Note, projectId = projectId) }
+    }
+
+    Box(Modifier.fillMaxSize().background(Meraki.colors.ground)) {
+        when {
+            route == ROUTE_SETTINGS -> SettingsScreen(data, repo) { route = ROUTE_TABS }
+            route == ROUTE_INBOX -> ProjectScreen(data, null, today, projectActions)
+            route.startsWith(ROUTE_PROJECT) -> ProjectScreen(data, route.removePrefix(ROUTE_PROJECT), today, projectActions)
+            else -> when (tab) {
+                Destination.Today -> TodayScreen(data, today, selectedDay, { selectedDay = it }, todayActions)
+                Destination.Projects -> ProjectsScreen(
+                    data,
+                    onOpenProject = { route = ROUTE_PROJECT + it },
+                    onOpenInbox = { route = ROUTE_INBOX },
+                    onEditArea = { sheet = Sheet.Area(it) },
+                    onNewProject = { sheet = Sheet.Capture(CaptureTab.Project, areaId = it) },
+                )
+                Destination.Garden -> GardenScreen(
+                    data, today,
+                    onOpenPractice = { sheet = Sheet.EditPractice(it) },
+                    onOpenProject = { route = ROUTE_PROJECT + it },
+                    onNewPractice = { sheet = Sheet.Capture(CaptureTab.Practice) },
+                )
+                Destination.Journal -> JournalScreen(data, today) { sheet = Sheet.EditEntry(it) }
+            }
+        }
+
+        if (route == ROUTE_TABS) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.l),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MerakiNavBar(tab, { tab = it }, Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                val addLabel = stringResource(R.string.action_add)
+                Box(
+                    Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .background(Meraki.colors.brand)
+                        .clickable(role = Role.Button, onClickLabel = addLabel) {
+                            sheet = when (tab) {
+                                Destination.Journal -> Sheet.Capture(CaptureTab.Note)
+                                Destination.Garden -> Sheet.Capture(CaptureTab.Practice)
+                                Destination.Projects -> Sheet.Capture(CaptureTab.Project)
+                                Destination.Today -> Sheet.Capture(CaptureTab.Task, date = selectedDay)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(MerakiIcons.Add, addLabel, tint = Meraki.colors.onBrand, modifier = Modifier.size(24.dp))
+                }
+            }
+        }
+    }
+
+    sheet?.let { s ->
+        EditorSheet(s, data, repo, today, onClose = { sheet = null }, onProjectCreated = { id -> route = ROUTE_PROJECT + id })
     }
 }

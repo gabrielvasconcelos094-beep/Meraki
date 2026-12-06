@@ -4,6 +4,7 @@
     <!-- Sem permissão de internet (decisão D-007). -->
 
     <application
+        android:name=".MerakiApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

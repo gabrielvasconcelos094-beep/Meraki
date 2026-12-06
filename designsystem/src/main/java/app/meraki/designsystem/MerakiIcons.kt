@@ -45,4 +45,35 @@ object MerakiIcons {
     val Add: ImageVector = stroke("Add", 2.4f, "M12 5v14M5 12h14")
 
     val Check: ImageVector = stroke("Check", 3.2f, "M5 12.5l4.5 4.5L19 7.5")
+
+    val Garden: ImageVector = stroke(
+        "Garden", 2f,
+        "M12 21v-8",
+        "M12 13c-3.5 0-5.5-2.2-5.5-5 2.8 0 5.5 1.8 5.5 5z",
+        "M12 11c0-3.6 2-6.5 5.5-6.5 0 3.3-2.2 6.5-5.5 6.5z",
+        "M5 21h14",
+    )
+
+    val Settings: ImageVector = stroke(
+        "Settings", 2f,
+        "M4 7h9M17 7h3M4 17h3M11 17h9",
+        "M17 7a2 2 0 1 1-4 0a2 2 0 1 1 4 0z",
+        "M11 17a2 2 0 1 1-4 0a2 2 0 1 1 4 0z",
+    )
+
+    val Back: ImageVector = stroke("Back", 2.2f, "M15 5l-7 7 7 7")
+
+    val Edit: ImageVector = stroke("Edit", 2f, "M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4")
+
+    val Delete: ImageVector = stroke("Delete", 2f, "M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13")
+
+    val Calendar: ImageVector = stroke("Calendar", 2f, "M5 6h14v14H5z", "M5 10h14M9 4v4M15 4v4")
+
+    val Close: ImageVector = stroke("Close", 2.2f, "M6 6l12 12M18 6L6 18")
+
+    val ChevronRight: ImageVector = stroke("ChevronRight", 2.2f, "M9 5l7 7-7 7")
+
+    val Note: ImageVector = stroke("Note", 2f, "M6 4h9l3 3v13H6z", "M9 11h6M9 15h4")
+
+    val Inbox: ImageVector = stroke("Inbox", 2f, "M4 13l2.5-8h11l2.5 8v6H4z", "M4 13h5l1 2h4l1-2h5")
 }
