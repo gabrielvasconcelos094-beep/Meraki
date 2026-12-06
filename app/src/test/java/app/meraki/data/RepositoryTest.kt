@@ -1,6 +1,7 @@
 package app.meraki.data
 
 import app.meraki.core.model.EntryKind
+import app.meraki.ui.editors.fromForm
 import app.meraki.ui.SampleData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,4 +79,50 @@ class RepositoryTest {
         assertTrue(repo(dir).data.value.areas.isEmpty())
         assertTrue(dir.listFiles()!!.any { it.name.startsWith("meraki-ilegivel") })
     }
+
+    @Test fun editingKeepsTimesAbbreviationsAndSlots() {
+        val r = repo(folder.newFolder())
+        r.saveTask(null) { it.fromForm(form(title = "Reunião", start = 9 * 60, minutes = 30)) }
+        val task = r.data.value.liveTasks.single()
+        assertEquals(9 * 60, task.startMinute)
+        assertEquals(30, task.durationMinutes)
+        r.saveTask(task) { it.fromForm(form(title = "Reunião longa", start = 10 * 60, minutes = 90)) }
+        assertEquals(10 * 60, r.data.value.liveTasks.single().startMinute)
+        val slots = listOf(app.meraki.core.model.Slot(1, 19 * 60, 60))
+        r.savePractice(null) { it.fromForm(it.copy(title = "Inglês", abbr = "ENG", slots = slots, areaId = "a")) }
+        val p = r.data.value.livePractices.single()
+        assertEquals("ENG", p.abbr); assertEquals(slots, p.slots); assertEquals("a", p.areaId)
+    }
+
+    @Test fun undoingAMakeUpReopensTheMiss() {
+        val r = repo(folder.newFolder())
+        r.savePractice(null) { it.copy(title = "Piano", startDate = SampleData.today.minusWeeks(1)) }
+        val pid = r.data.value.livePractices.single().id
+        val missed = SampleData.today.minusDays(3)
+        r.cyclePracticeDay(pid, missed) // feito
+        r.cyclePracticeDay(pid, missed) // não feito
+        val missId = r.data.value.openMisses.single().id
+        val entryId = r.resolveMiss(missId)!!
+        assertTrue(r.data.value.openMisses.isEmpty())
+        // Apagar o registro da reposição devolve a falta.
+        r.deleteEntry(entryId)
+        assertEquals(missId, r.data.value.openMisses.single().id)
+        // Na grade, desfazer a reposição também devolve a mesma falta (não cria outra).
+        r.resolveMiss(missId)
+        r.cyclePracticeDay(pid, missed)
+        assertEquals(listOf(missId), r.data.value.openMisses.map { it.id })
+    }
+
+    @Test fun noSessionOnAFutureDay() {
+        val r = repo(folder.newFolder())
+        r.savePractice(null) { it.copy(title = "Piano") }
+        val pid = r.data.value.livePractices.single().id
+        assertNull(r.togglePracticeOn(pid, SampleData.today.plusDays(1)))
+        assertTrue(r.data.value.liveEntries.isEmpty())
+    }
+
+    private fun form(title: String, start: Int?, minutes: Int) = app.meraki.core.model.Task(
+        id = "", title = title, plannedDate = SampleData.today, startMinute = start, durationMinutes = minutes,
+        createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH,
+    )
 }

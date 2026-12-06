@@ -59,11 +59,10 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
             now = System.currentTimeMillis()
             val s = state!!
             if (now >= s.endsAt) {
-                Focus.complete(ctx)?.let { done ->
-                    repo.logFocus(done.practiceId, done.projectId, done.totalMinutes, done.label)
-                    Focus.takeLastDone(ctx)
-                    justDone = done.label to done.totalMinutes
-                }
+                val done = Focus.complete(ctx)
+                if (done != null && !done.isBreak) repo.logFocus(done.practiceId, done.projectId, done.totalMinutes, done.label)
+                // Se o alarme chegou antes e já concluiu, o resultado está guardado para a tela.
+                Focus.takeLastDone(ctx)?.let { justDone = it }
                 state = Focus.state(ctx)
                 break
             }
@@ -129,7 +128,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton(stringResource(R.string.focus_break, data.settings.breakMinutes), {
-                        Focus.start(ctx, data.settings.breakMinutes, null, null, ctx.getString(R.string.focus_break_label), false)
+                        Focus.start(ctx, data.settings.breakMinutes, null, null, ctx.getString(R.string.focus_break_label), false, isBreak = true)
                         state = Focus.state(ctx); justDone = null
                     }, primary = false)
                     PillButton(stringResource(R.string.focus_finish), { justDone = null; onDone() })
@@ -156,9 +155,9 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
                     if (data.settings.silenceOnFocus) {
                         if (!canSilence) {
                             Text(stringResource(R.string.focus_need_permission), style = Meraki.type.support, color = Meraki.colors.ink2)
-                            PillButton(stringResource(R.string.focus_allow), { ctx.startActivity(Focus.permissionIntent()) }, primary = false)
+                            PillButton(stringResource(R.string.focus_allow), { runCatching { ctx.startActivity(Focus.permissionIntent()) } }, primary = false)
                         } else {
-                            PillButton(stringResource(R.string.focus_choose_apps), { ctx.startActivity(Focus.appsSettingsIntent(ctx)) }, primary = false, icon = PixelIcons.Settings)
+                            PillButton(stringResource(R.string.focus_choose_apps), { Focus.openAppsSettings(ctx) }, primary = false, icon = PixelIcons.Settings)
                             Text(stringResource(R.string.focus_choose_apps_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
                         }
                     }
@@ -186,7 +185,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
                     // tempo parcial também conta, se passou de um minuto
                     if (s != null) {
                         val spent = ((s.totalMinutes * 60_000L - (s.pausedLeft ?: (s.endsAt - System.currentTimeMillis()).coerceAtLeast(0))) / 60_000).toInt()
-                        if (spent >= 1 && s.label != ctx.getString(R.string.focus_break_label)) repo.logFocus(s.practiceId, s.projectId, spent, s.label)
+                        if (spent >= 1 && !s.isBreak) repo.logFocus(s.practiceId, s.projectId, spent, s.label)
                     }
                     state = null
                 }, primary = false, danger = true, icon = PixelIcons.Stop)

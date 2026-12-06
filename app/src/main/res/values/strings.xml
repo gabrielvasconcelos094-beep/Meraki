@@ -226,7 +226,10 @@
     <string name="miss_not_done">Não fiz</string>
     <string name="miss_sheet_title">Reposição</string>
     <string name="miss_sheet_body">Não foi feito em %1$s. Reposição prevista: %2$s.</string>
-    <string name="miss_choose_day">Escolher o dia da reposição</string>
+    <string name="miss_choose_day">Repor em qual dia?</string>
+    <string name="miss_star_help">★ = dia de reposição da semana (escolha os dias na aba Semana ou em Ajustes).</string>
+    <string name="makeup_choose_days">Dias da semana para repor</string>
+    <string name="makeup_nothing">Nenhuma falta para repor. Marque "não fiz" tocando duas vezes num dia da prática.</string>
     <string name="miss_do_now">Repor agora</string>
     <string name="miss_dismiss">Descartar</string>
     <string name="miss_dismiss_help">Descartar tira a falta da reposição (ex.: foi feriado). A planta não é afetada.</string>
@@ -318,6 +321,7 @@
     <string name="focus_channel_done">Fim do foco</string>
     <string name="focus_running_title">Foco em andamento</string>
     <string name="focus_done_title">Foco concluído</string>
+    <string name="focus_break_done_title">Pausa terminada</string>
 
     <string name="settings_makeup_title">Dias de reposição</string>
     <string name="settings_makeup_body">Escolha os dias da semana reservados para repor o que ficou para trás.</string>
@@ -337,6 +341,7 @@
     <string name="pdf_subtitle">Meraki · quadro da semana</string>
     <string name="pdf_empty">Nada com horário nesta semana. Dê horários às práticas (dias fixos) ou às atividades.</string>
     <string name="pdf_no_area">Sem área</string>
+    <string name="pdf_no_time">sem hora</string>
     <string name="pdf_footer">feito com cuidado · Meraki</string>
     <string name="pdf_done">PDF salvo.</string>
     <string name="pdf_failed">Não foi possível salvar o PDF.</string>

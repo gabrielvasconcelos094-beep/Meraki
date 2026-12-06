@@ -106,7 +106,7 @@ object GardenBuilder {
     fun areaWeek(data: MerakiData, areaId: String, weekStart: LocalDate, today: LocalDate): Execution {
         var e = Execution.Zero
         data.livePractices.filter { data.areaIdOf(it) == areaId }.forEach { e += Week.practice(data, it, weekStart, today) }
-        data.liveTasks.filter { data.areaIdOf(it) == areaId }.forEach { e += Week.task(it, weekStart, today) }
+        data.liveTasks.filter { data.areaIdOf(it) == areaId }.forEach { e += Week.task(data, it, weekStart, today) }
         return e
     }
 

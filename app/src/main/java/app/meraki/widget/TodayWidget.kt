@@ -50,7 +50,7 @@ class TodayWidget : AppWidgetProvider() {
             val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1)
             var n = 0L
             val timed = Timetable.day(data, today)
-            val untimed = Timetable.untimed(data, today)
+            val untimed = Timetable.untimed(data, today, flexible = true)
             fun row(time: String, abbr: String, title: String, sub: String, colorKey: String, done: Boolean): RemoteViews =
                 RemoteViews(context.packageName, R.layout.widget_row).apply {
                     val pc = color(colorKey)
@@ -63,7 +63,7 @@ class TodayWidget : AppWidgetProvider() {
                     setTextViewText(R.id.row_sub, sub)
                     setViewVisibility(R.id.row_sub, if (sub.isBlank()) View.GONE else View.VISIBLE)
                     setViewVisibility(R.id.row_done, if (done) View.VISIBLE else View.GONE)
-                    setFloat(R.id.row_title, "setAlpha", if (done) 0.55f else 1f)
+                    setTextColor(R.id.row_title, if (done) 0xFFA89584.toInt() else 0xFF3B2A20.toInt())
                     setOnClickFillInIntent(R.id.row_root, Intent().putExtra(MainActivity.EXTRA_OPEN, "today"))
                 }
             timed.forEach { b ->

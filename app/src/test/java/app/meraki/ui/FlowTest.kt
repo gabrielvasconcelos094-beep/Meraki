@@ -44,6 +44,28 @@ class FlowTest {
         assertEquals("Comprei sementes de manjericão.", repo.data.value.liveEntries.single().note)
     }
 
+    @Test fun taskTimeIsSavedAndEditable() {
+        val repo = start()
+        compose.onNodeWithContentDescription("Adicionar").performClick()
+        compose.onNode(hasSetTextAction() and hasText("O que precisa ser feito?")).performTextInput("Reunião")
+        compose.onNodeWithText("Escolher horário").performScrollTo().performClick()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        assertEquals(9 * 60, repo.data.value.liveTasks.single().startMinute)
+        // Ao editar e salvar de novo, o horário continua.
+        compose.onNodeWithText("Reunião").performClick()
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        assertEquals(9 * 60, repo.data.value.liveTasks.single().startMinute)
+    }
+
+    @Test fun makeUpDaysCanBeChosenInTheWeekTab() {
+        val repo = start()
+        compose.onNodeWithContentDescription("Semana").performClick()
+        compose.onNodeWithText("Dias da semana para repor").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("qua").performScrollTo().performClick()
+        assertEquals(setOf(3, 6), repo.data.value.settings.makeUpDays)
+    }
+
     @Test fun weekCirclesCycleDoneMissedEmpty() {
         val repo = start()
         repo.updateSettings { it.copy(askOnDone = false) }

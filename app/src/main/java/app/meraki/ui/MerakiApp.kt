@@ -90,8 +90,19 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     var pdfWeek by remember { mutableStateOf(today) }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
-            val ok = runCatching { WeekPdf.write(ctx, uri, repo.data.value, pdfWeek) }.isSuccess
-            Toast.makeText(ctx, if (ok) R.string.pdf_done else R.string.pdf_failed, Toast.LENGTH_SHORT).show()
+            val result = runCatching { WeekPdf.write(ctx, uri, repo.data.value, pdfWeek, repo.today()) }
+            if (result.isSuccess) {
+                Toast.makeText(ctx, R.string.pdf_done, Toast.LENGTH_SHORT).show()
+                // Abre o PDF recém-salvo, se houver um leitor instalado.
+                runCatching {
+                    ctx.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
+                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                    )
+                }
+            } else {
+                Toast.makeText(ctx, ctx.getString(R.string.pdf_failed) + " " + (result.exceptionOrNull()?.message ?: ""), Toast.LENGTH_LONG).show()
+            }
         }
     }
     var selectedDay by remember(today) { mutableStateOf(today) }
@@ -128,6 +139,9 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
         override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
         override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
         override fun exportPdf(weekStart: LocalDate) = exportPdf(weekStart)
+        override fun toggleMakeUpDay(day: Int) = repo.updateSettings { s ->
+            s.copy(makeUpDays = if (day in s.makeUpDays) s.makeUpDays - day else s.makeUpDays + day)
+        }
     }
     val projectActions = object : ProjectActions {
         override fun back() { route = ROUTE_TABS }

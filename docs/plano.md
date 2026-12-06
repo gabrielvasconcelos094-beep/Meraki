@@ -33,6 +33,15 @@ A pedido do usuário, as fases 1 e 2 foram entregues juntas como uma fatia verti
 
 Ideias do usuário e de um amigo (D-016): aba Semana com círculos por dia e comparação semanal, falta e reposição com dias escolhidos, planta por área (15 espécies) que adoece e pode morrer pela média da área, provocações desligáveis (fantasma, beija-flor, chuva de flores, sino da vergonha), diário ao concluir com busca, abreviações, horários, Foco com silêncio pelo modo do Android, quadro semanal em PDF e widget Hoje.
 
+### 0.3.1 — auditoria e correções
+
+- Horário, duração, abreviação, horários por dia e área se perdiam ao salvar (as folhas copiavam só os campos antigos); por isso o PDF saía vazio. Agora o formulário passa inteiro (`fromForm`), com teste de interface.
+- PDF: desenhado por inteiro antes de gravar; faixa "sem hora" por dia e práticas "N× por semana" na legenda; abre ao salvar.
+- Dias de reposição à vista na aba Semana; na falta, escolha entre os próximos 7 dias (★ = dia de reposição).
+- Desfazer ou apagar uma reposição devolve a falta; não se marca sessão em dia futuro; atividade marcada "não fiz" continua contando na execução da semana.
+- Foco: a pausa não vira registro; abrir as configurações do modo funciona em mais aparelhos; fim pelo alarme aparece na tela.
+- Widget: práticas "N× por semana" aparecem como "livre" até fechar a cota.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

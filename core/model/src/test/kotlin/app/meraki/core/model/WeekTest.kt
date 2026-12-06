@@ -34,4 +34,24 @@ class WeekTest {
         val poor = MerakiData(practices = listOf(p), entries = listOf(session("p", monday)))
         assertEquals(Mood.Ghost, Week.mood(Week.summary(poor, sunday, sunday), sunday))
     }
+
+    @Test fun aTaskMarkedNotDoneStillCountsAsExpected() {
+        val t = Task(id = "t", title = "Ligar", createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH)
+        val data = MerakiData(tasks = listOf(t), misses = listOf(miss("m", monday, taskId = "t")))
+        // "Não fiz" tira a data planejada, mas a atividade continua devendo na semana.
+        assertEquals(Execution(1.0, 0.0), Week.task(data, t, monday, monday.plusDays(2)))
+        val dismissed = data.copy(misses = data.misses.map { it.copy(dismissed = true) })
+        assertEquals(Execution.Zero, Week.task(dismissed, t, monday, monday.plusDays(2)))
+    }
+
+    @Test fun timetableHasTimedTasksSlotsAndUntimedItems() {
+        val p = practice("p", mwf).copy(abbr = "ENG", slots = listOf(Slot(1, 19 * 60, 60)))
+        val free = practice("q", Rhythm(RhythmKind.Weekdays, days = setOf(1))).copy(title = "Leitura")
+        val t = Task(id = "t", title = "Reunião", plannedDate = monday, startMinute = 9 * 60, durationMinutes = 30, createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH)
+        val data = MerakiData(practices = listOf(p, free), tasks = listOf(t))
+        val blocks = Timetable.day(data, monday)
+        assertEquals(listOf(9 * 60, 19 * 60), blocks.map { it.start })
+        assertEquals("ENG", blocks.last().abbr)
+        assertEquals(listOf("Leitura"), Timetable.untimed(data, monday).map { it.title })
+    }
 }

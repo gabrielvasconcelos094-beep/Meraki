@@ -20,7 +20,7 @@ data class TimeBlock(
 }
 
 /** Um item do dia sem horário (aparece no widget abaixo dos que têm hora). */
-data class DayItem(val abbr: String, val title: String, val colorKey: String, val areaId: String?, val done: Boolean, val makeUp: Boolean = false)
+data class DayItem(val abbr: String, val title: String, val colorKey: String, val areaId: String?, val done: Boolean, val makeUp: Boolean = false, val taskId: String? = null)
 
 object Abbr {
     private val small = setOf("de", "da", "do", "das", "dos", "para", "pra", "o", "a", "os", "as", "e", "com", "em", "no", "na", "nos", "nas", "um", "uma")
@@ -68,8 +68,11 @@ object Timetable {
 
     fun week(data: MerakiData, weekStart: LocalDate): List<TimeBlock> = (0L..6L).flatMap { day(data, weekStart.plusDays(it)) }
 
-    /** O que é do dia mas não tem hora: práticas previstas, tarefas planejadas e reposições. */
-    fun untimed(data: MerakiData, day: LocalDate): List<DayItem> {
+    /**
+     * O que é do dia mas não tem hora: práticas previstas, tarefas planejadas e reposições. Com
+     * [flexible], também as práticas "N vezes por semana" que ainda não fecharam a cota da semana.
+     */
+    fun untimed(data: MerakiData, day: LocalDate, flexible: Boolean = false): List<DayItem> {
         val practices = data.livePractices.filter { p ->
             !p.paused && !day.isBefore(p.startDate) && p.rhythm.kind != RhythmKind.TimesPerWeek &&
                 p.rhythm.isScheduledOn(day) && p.slots.none { it.day == day.dayOfWeek.value }
@@ -77,16 +80,25 @@ object Timetable {
             DayItem(Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), data.liveEntries.any { it.practiceId == p.id && it.countsOn == day })
         }
         val tasks = data.liveTasks.filter { it.startMinute == null && it.plannedDate == day }.map { t ->
-            DayItem(Abbr.of(data, t), t.title, data.project(t.projectId)?.colorKey ?: "neutro", data.areaIdOf(t), t.doneAt != null)
+            DayItem(Abbr.of(data, t), t.title, data.project(t.projectId)?.colorKey ?: "neutro", data.areaIdOf(t), t.doneAt != null, taskId = t.id)
         }
         val makeUps = MakeUp.dueToday(data, day).mapNotNull { m ->
             val p = m.practiceId?.let(data::practice); val t = m.taskId?.let(data::task)
             when {
                 p != null -> DayItem(Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), false, makeUp = true)
-                t != null -> DayItem(Abbr.of(data, t), t.title, data.project(t.projectId)?.colorKey ?: "neutro", data.areaIdOf(t), false, makeUp = true)
+                t != null -> DayItem(Abbr.of(data, t), t.title, data.project(t.projectId)?.colorKey ?: "neutro", data.areaIdOf(t), false, makeUp = true, taskId = t.id)
                 else -> null
             }
         }
-        return makeUps + practices + tasks
+        val free = if (!flexible) emptyList() else {
+            val ws = Week.start(day)
+            data.livePractices.filter { p -> !p.paused && !day.isBefore(p.startDate) && p.rhythm.kind == RhythmKind.TimesPerWeek }.mapNotNull { p ->
+                val week = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(ws.plusDays(6)) }
+                val doneToday = week.any { it.countsOn == day }
+                if (!doneToday && week.map { it.countsOn }.distinct().size >= p.rhythm.timesPerWeek) null
+                else DayItem(Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), doneToday)
+            }
+        }
+        return makeUps + practices + tasks + free
     }
 }

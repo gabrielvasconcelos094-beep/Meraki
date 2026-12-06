@@ -75,21 +75,21 @@ fun EditorSheet(
                 is Sheet.EditTask -> data.liveTasks.firstOrNull { it.id == sheet.id }?.let { task ->
                     Heading(stringResource(R.string.sheet_edit_task))
                     TaskForm(data, task, null, null, today, { v ->
-                        repo.saveTask(task) { it.copy(title = v.title, projectId = v.projectId, notes = v.notes, plannedDate = v.plannedDate, deadline = v.deadline) }
+                        repo.saveTask(task) { it.fromForm(v) }
                         onClose()
                     }, { repo.deleteTask(task.id); onClose() })
                 }
                 is Sheet.EditProject -> data.liveProjects.firstOrNull { it.id == sheet.id }?.let { project ->
                     Heading(stringResource(R.string.sheet_edit_project))
                     ProjectForm(data, project, null, { v ->
-                        repo.saveProject(project) { it.copy(name = v.name, areaId = v.areaId, colorKey = v.colorKey, state = v.state, description = v.description) }
+                        repo.saveProject(project) { it.fromForm(v) }
                         onClose()
                     }, { repo.deleteProject(project.id); onClose() })
                 }
                 is Sheet.EditPractice -> data.livePractices.firstOrNull { it.id == sheet.id }?.let { practice ->
                     Heading(stringResource(R.string.sheet_edit_practice))
                     PracticeForm(data, practice, null, { v ->
-                        repo.savePractice(practice) { it.copy(title = v.title, projectId = v.projectId, colorKey = v.colorKey, rhythm = v.rhythm, paused = v.paused) }
+                        repo.savePractice(practice) { it.fromForm(v) }
                         onClose()
                     }, { repo.deletePractice(practice.id); onClose() })
                 }
@@ -119,6 +119,24 @@ fun EditorSheet(
     }
 }
 
+/*
+ * O que o formulário edita passa inteiro para o item salvo (id, datas de criação, conclusão e início
+ * ficam como estão). Copiar campo a campo à mão fez horários, abreviações e áreas se perderem.
+ */
+internal fun Task.fromForm(v: Task) = copy(
+    title = v.title, projectId = v.projectId, notes = v.notes, plannedDate = v.plannedDate, deadline = v.deadline,
+    startMinute = v.startMinute, durationMinutes = v.durationMinutes,
+)
+
+internal fun Project.fromForm(v: Project) = copy(
+    name = v.name, areaId = v.areaId, colorKey = v.colorKey, state = v.state, description = v.description, abbr = v.abbr,
+)
+
+internal fun Practice.fromForm(v: Practice) = copy(
+    title = v.title, projectId = v.projectId, colorKey = v.colorKey, rhythm = v.rhythm, paused = v.paused,
+    areaId = v.areaId, abbr = v.abbr, slots = v.slots,
+)
+
 @Composable
 private fun Heading(text: String) {
     Text(text, style = Meraki.type.title, color = Meraki.colors.ink, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
@@ -137,13 +155,13 @@ private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiR
     when (tab) {
         CaptureTab.Task -> key("task") {
             TaskForm(data, null, sheet.projectId, sheet.date ?: today, today, { v ->
-                repo.saveTask(null) { it.copy(title = v.title, projectId = v.projectId, notes = v.notes, plannedDate = v.plannedDate, deadline = v.deadline) }
+                repo.saveTask(null) { it.fromForm(v) }
                 onClose()
             }, null)
         }
         CaptureTab.Practice -> key("practice") {
             PracticeForm(data, null, sheet.projectId, { v ->
-                repo.savePractice(null) { it.copy(title = v.title, projectId = v.projectId, colorKey = v.colorKey, rhythm = v.rhythm) }
+                repo.savePractice(null) { it.fromForm(v).copy(paused = false) }
                 onClose()
             }, null)
         }
@@ -155,7 +173,7 @@ private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiR
         }
         CaptureTab.Project -> key("project") {
             ProjectForm(data, null, sheet.areaId, { v ->
-                val id = repo.saveProject(null) { it.copy(name = v.name, areaId = v.areaId, colorKey = v.colorKey, state = v.state, description = v.description) }
+                val id = repo.saveProject(null) { it.fromForm(v) }
                 onClose()
                 onProjectCreated(id)
             }, null)
@@ -197,13 +215,20 @@ private fun MissContent(miss: Miss, data: MerakiData, repo: MerakiRepository, to
     Text(title, style = Meraki.type.reading, color = Meraki.colors.ink)
     Text(stringResource(R.string.miss_sheet_body, miss.day.weekdayName() + ", " + miss.day.dayMonth(), due.relative(today)), style = Meraki.type.support, color = Meraki.colors.ink2)
     FieldLabel(stringResource(R.string.miss_choose_day))
-    val options = buildList {
-        add(today); add(today.plusDays(1))
-        var d = today
-        repeat(2) { d = MakeUp.nextDay(d, data.settings); add(d) }
-    }.distinct()
-    var pickedDate by remember { mutableStateOf<LocalDate?>(miss.makeUpOn) }
-    DateChooser(pickedDate ?: due, { it?.let { day -> pickedDate = day; repo.rescheduleMiss(miss.id, day) } }, today, null, quick = options)
+    var picked by remember { mutableStateOf(due) }
+    val next = (0L..7L).map { today.plusDays(it) }
+    ChipRow {
+        next.forEach { d ->
+            val isMakeUpDay = d.dayOfWeek.value in data.settings.makeUpDays
+            Chip(
+                (if (d == today) stringResource(R.string.day_today) else d.weekdayShort()) + " " + d.dayOfMonth + (if (isMakeUpDay) " ★" else ""),
+                d == picked,
+                { picked = d; repo.rescheduleMiss(miss.id, d) },
+            )
+        }
+    }
+    DateChooser(picked.takeIf { it !in next }, { it?.let { d -> picked = d; repo.rescheduleMiss(miss.id, d) } }, today, null, quick = emptyList())
+    Text(stringResource(R.string.miss_star_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         var confirm by remember { mutableStateOf(false) }
         PillButton(

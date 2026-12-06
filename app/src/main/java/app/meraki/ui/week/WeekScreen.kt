@@ -40,6 +40,7 @@ interface WeekActions {
     fun resolveMiss(id: String)
     fun openMiss(id: String)
     fun exportPdf(weekStart: LocalDate)
+    fun toggleMakeUpDay(day: Int)
 }
 
 @Composable
@@ -89,15 +90,24 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
             }
         }
 
+        // Reposição: sempre à vista, com a escolha dos dias da semana reservados para repor.
+        SectionLabel(stringResource(R.string.makeup_title), icon = PixelIcons.Close)
+        SurfaceCard(padding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.makeup_choose_days), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                MakeUpDaysChips(data.settings.makeUpDays, actions::toggleMakeUpDay)
+                Text(makeUpDaysText(data.settings), style = Meraki.type.support, color = Meraki.colors.ink2)
+            }
+        }
         if (misses.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.makeup_title), icon = PixelIcons.Close)
-            Text(makeUpDaysText(data.settings), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
             SurfaceCard {
                 misses.forEachIndexed { i, m ->
                     if (i > 0) Divider()
                     MissRow(m, data, today, { actions.resolveMiss(m.id) }, { actions.openMiss(m.id) })
                 }
             }
+        } else {
+            Text(stringResource(R.string.makeup_nothing), style = Meraki.type.support, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
         }
 
         Review(data, summary, weekStart, today)
@@ -109,6 +119,16 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
 fun weekRange(weekStart: LocalDate): String {
     val end = weekStart.plusDays(6)
     return if (weekStart.month == end.month) "${weekStart.dayOfMonth}–${end.dayMonth()}" else "${weekStart.dayMonth()} – ${end.dayMonth()}"
+}
+
+/** Os dias da semana (seg…dom) reservados para repor; toque marca ou desmarca. */
+@Composable
+fun MakeUpDaysChips(selected: Set<Int>, onToggle: (Int) -> Unit) {
+    ChipRow {
+        (1..7).forEach { d ->
+            Chip(LocalDate.of(2026, 1, 4).plusDays(d.toLong()).weekdayShort(), d in selected, { onToggle(d) })
+        }
+    }
 }
 
 @Composable

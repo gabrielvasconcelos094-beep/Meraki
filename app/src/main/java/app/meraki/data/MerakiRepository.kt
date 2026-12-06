@@ -173,24 +173,44 @@ class MerakiRepository(
         )
     }
 
-    /** Marca ou desmarca uma sessão da prática no dia indicado. Devolve o registro criado, se houver. */
+    /**
+     * Marca ou desmarca uma sessão da prática no dia indicado. Devolve o registro criado, se houver.
+     * Não se marca sessão num dia que ainda não chegou.
+     */
     fun togglePracticeOn(practiceId: String, day: LocalDate): String? {
         val entryId = newId()
         var created: String? = null
         edit { d, now ->
-            val existing = d.entries.lastOrNull { it.practiceId == practiceId && it.countsOn == day && it.deletedAt == null }
-            if (existing != null) {
-                created = null
-                d.copy(entries = d.entries.replace({ it.id == existing.id }) { it.copy(deletedAt = now, updatedAt = now) })
-            } else {
-                created = entryId
-                d.copy(
-                    entries = d.entries + sessionEntry(d, entryId, practiceId, day, now, null),
-                    misses = d.misses.replace({ it.practiceId == practiceId && it.day == day && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
-                )
+            val existing = d.entries.filter { it.practiceId == practiceId && it.countsOn == day && it.deletedAt == null }
+            when {
+                existing.isNotEmpty() -> {
+                    created = null
+                    removeSessions(d, existing, now)
+                }
+                day.isAfter(LogicalDay.of(now, zone())) -> d
+                else -> {
+                    created = entryId
+                    d.copy(
+                        entries = d.entries + sessionEntry(d, entryId, practiceId, day, now, null),
+                        misses = d.misses.replace({ it.practiceId == practiceId && it.day == day && it.isOpen }) { it.copy(deletedAt = now, updatedAt = now) },
+                    )
+                }
             }
         }
         return created
+    }
+
+    /**
+     * Apaga sessões. Uma sessão de reposição apagada devolve a falta à reposição (senão a falta
+     * ficaria "reposta" sem nada feito).
+     */
+    private fun removeSessions(d: MerakiData, sessions: List<Entry>, now: Instant): MerakiData {
+        val ids = sessions.map { it.id }.toSet()
+        val reopened = sessions.filter { it.makeUpFor != null && it.practiceId != null }.map { it.practiceId to it.makeUpFor }.toSet()
+        return d.copy(
+            entries = d.entries.replace({ it.id in ids }) { it.copy(deletedAt = now, updatedAt = now) },
+            misses = d.misses.replace({ (it.practiceId to it.day) in reopened && it.resolvedOn != null && it.deletedAt == null }) { it.copy(resolvedOn = null, updatedAt = now) },
+        )
     }
 
     /**
@@ -199,20 +219,20 @@ class MerakiRepository(
      */
     fun cyclePracticeDay(practiceId: String, day: LocalDate): String? {
         val d0 = _data.value
-        val done = d0.liveEntries.any { it.practiceId == practiceId && it.countsOn == day }
-        val missed = d0.misses.any { it.practiceId == practiceId && it.day == day && it.deletedAt == null && !it.dismissed }
+        val sessions = d0.liveEntries.filter { it.practiceId == practiceId && it.countsOn == day }
+        val missed = d0.misses.any { it.practiceId == practiceId && it.day == day && it.isOpen }
         return when {
-            done -> {
+            sessions.isNotEmpty() -> {
+                // feito → não feito. Se era uma reposição, a falta original volta a ficar aberta.
                 edit { d, now ->
-                    d.copy(
-                        entries = d.entries.replace({ it.practiceId == practiceId && it.countsOn == day && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
-                        misses = d.misses + Miss(id = newId(), day = day, practiceId = practiceId, createdAt = now, updatedAt = now),
-                    )
+                    val cleared = removeSessions(d, d.entries.filter { e -> sessions.any { it.id == e.id } }, now)
+                    if (cleared.misses.any { it.practiceId == practiceId && it.day == day && it.isOpen }) cleared
+                    else cleared.copy(misses = cleared.misses + Miss(id = newId(), day = day, practiceId = practiceId, createdAt = now, updatedAt = now))
                 }
                 null
             }
             missed -> {
-                edit { d, now -> d.copy(misses = d.misses.replace({ it.practiceId == practiceId && it.day == day && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) }) }
+                edit { d, now -> d.copy(misses = d.misses.replace({ it.practiceId == practiceId && it.day == day && it.isOpen }) { it.copy(deletedAt = now, updatedAt = now) }) }
                 null
             }
             else -> togglePracticeOn(practiceId, day)
@@ -306,10 +326,13 @@ class MerakiRepository(
 
     fun deleteEntry(id: String) = edit { d, now ->
         val entry = d.entries.first { it.id == id }
-        d.copy(
-            entries = d.entries.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) },
+        val base = if (entry.practiceId != null) removeSessions(d, listOf(entry), now)
+        else d.copy(entries = d.entries.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) })
+        if (entry.taskId == null) base
+        else base.copy(
             // Apagar o registro de uma atividade concluída a reabre, para não haver conclusão sem registro.
-            tasks = d.tasks.replace({ it.id == entry.taskId }) { it.copy(doneAt = null, doneDay = null, updatedAt = now) },
+            tasks = base.tasks.replace({ it.id == entry.taskId }) { it.copy(doneAt = null, doneDay = null, updatedAt = now) },
+            misses = base.misses.replace({ it.taskId == entry.taskId && it.resolvedOn != null && it.deletedAt == null && !it.dismissed }) { it.copy(resolvedOn = null, updatedAt = now) },
         )
     }
 

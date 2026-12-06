@@ -24,8 +24,7 @@ import app.meraki.designsystem.PixelIcons
 import app.meraki.ui.common.*
 import app.meraki.ui.focus.ToggleRow
 import app.meraki.focus.Focus
-import java.time.DayOfWeek
-import java.time.format.TextStyle
+import app.meraki.ui.week.MakeUpDaysChips
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -70,13 +69,8 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onExportPdf: () -> 
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.settings_makeup_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                ChipRow {
-                    DayOfWeek.entries.forEach { d ->
-                        val name = d.getDisplayName(TextStyle.SHORT, PtBr).removeSuffix(".").replaceFirstChar { it.uppercase() }
-                        Chip(name, d.value in st.makeUpDays, {
-                            repo.updateSettings { s -> s.copy(makeUpDays = if (d.value in s.makeUpDays) s.makeUpDays - d.value else s.makeUpDays + d.value) }
-                        })
-                    }
+                MakeUpDaysChips(st.makeUpDays) { d ->
+                    repo.updateSettings { s -> s.copy(makeUpDays = if (d in s.makeUpDays) s.makeUpDays - d else s.makeUpDays + d) }
                 }
                 if (st.makeUpDays.isEmpty()) Text(stringResource(R.string.settings_makeup_none), style = Meraki.type.caption, color = Meraki.colors.ink3)
             }
@@ -103,7 +97,7 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onExportPdf: () -> 
                     repo.updateSettings { it.copy(silenceOnFocus = on) }
                 }
                 if (st.silenceOnFocus && !Focus.canSilence(context)) {
-                    PillButton(stringResource(R.string.focus_allow), { context.startActivity(Focus.permissionIntent()) }, primary = false)
+                    PillButton(stringResource(R.string.focus_allow), { runCatching { context.startActivity(Focus.permissionIntent()) } }, primary = false)
                 }
             }
         }

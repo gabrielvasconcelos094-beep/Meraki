@@ -73,15 +73,20 @@ object Week {
         return Execution(expected.toDouble(), min(n, expected).toDouble())
     }
 
-    /** Execução das atividades planejadas na semana, até hoje. */
-    fun task(t: Task, weekStart: LocalDate, today: LocalDate): Execution {
+    /**
+     * Execução de uma atividade na semana, até hoje: feita na semana conta 1 de 1; planejada para um
+     * dia que já passou, ou marcada como não feita na semana (falta não descartada), conta 0 de 1.
+     */
+    fun task(data: MerakiData, t: Task, weekStart: LocalDate, today: LocalDate): Execution {
         val end = weekStart.plusDays(6)
+        val inWeek = { d: LocalDate? -> d != null && !d.isBefore(weekStart) && !d.isAfter(end) }
         val planned = t.plannedDate
-        val inWeekPlanned = planned != null && !planned.isBefore(weekStart) && !planned.isAfter(end)
-        val doneInWeek = t.doneDay != null && !t.doneDay.isBefore(weekStart) && !t.doneDay.isAfter(end)
+        val doneInWeek = inWeek(t.doneDay) && !t.doneDay!!.isAfter(today)
+        val missedInWeek = data.misses.any { it.taskId == t.id && it.deletedAt == null && !it.dismissed && inWeek(it.day) && !it.day.isAfter(today) }
         return when {
-            doneInWeek && !t.doneDay!!.isAfter(today) -> Execution(1.0, 1.0)
-            inWeekPlanned && planned!!.isBefore(today) && !t.isDone -> Execution(1.0, 0.0)
+            doneInWeek -> Execution(1.0, 1.0)
+            missedInWeek -> Execution(1.0, 0.0)
+            inWeek(planned) && planned!!.isBefore(today) && !t.isDone -> Execution(1.0, 0.0)
             else -> Execution.Zero
         }
     }
@@ -96,7 +101,7 @@ object Week {
             if (e.expected > 0) byArea[data.areaIdOf(p)] = (byArea[data.areaIdOf(p)] ?: Execution.Zero) + e
         }
         data.liveTasks.forEach { t ->
-            val e = task(t, ws, today)
+            val e = task(data, t, ws, today)
             if (e.expected > 0) byArea[data.areaIdOf(t)] = (byArea[data.areaIdOf(t)] ?: Execution.Zero) + e
         }
         val total = byArea.values.fold(Execution.Zero) { a, b -> a + b }
@@ -108,7 +113,7 @@ object Week {
             byArea = byArea,
             sessions = entries.count { it.kind == EntryKind.Practice },
             tasksDone = entries.count { it.kind == EntryKind.Task },
-            misses = data.misses.count { it.deletedAt == null && inWeek(it.day) },
+            misses = data.misses.count { it.deletedAt == null && !it.dismissed && inWeek(it.day) },
             focusMinutes = entries.sumOf { it.minutes ?: 0 },
             entries = entries.size,
         )

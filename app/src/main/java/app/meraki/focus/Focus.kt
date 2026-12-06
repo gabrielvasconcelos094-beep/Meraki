@@ -30,6 +30,8 @@ data class FocusState(
     /** Restante em ms quando pausado; nulo se correndo. */
     val pausedLeft: Long?,
     val silenced: Boolean,
+    /** Pausa entre focos: não vira registro no diário. */
+    val isBreak: Boolean = false,
 )
 
 /**
@@ -57,6 +59,7 @@ object Focus {
             label = p.getString("label", "") ?: "",
             pausedLeft = p.getLong("paused", -1).takeIf { it >= 0 },
             silenced = p.getBoolean("silenced", false),
+            isBreak = p.getBoolean("break", false),
         )
     }
 
@@ -99,16 +102,21 @@ object Focus {
         return id
     }
 
-    /** Abre as configurações do modo de foco, onde se escolhem os apps que podem avisar. */
-    fun appsSettingsIntent(ctx: Context): Intent {
+    /**
+     * Abre as configurações do modo de foco, onde se escolhem os apps que podem avisar. Tenta da
+     * tela mais específica para a mais geral (cada fabricante tem as suas).
+     */
+    fun openAppsSettings(ctx: Context) {
         val id = ensureRule(ctx)
         val candidates = buildList {
             if (id != null) add(Intent("android.settings.AUTOMATIC_ZEN_RULE_SETTINGS").putExtra("android.provider.extra.AUTOMATIC_ZEN_RULE_ID", id))
-            add(Intent("android.settings.ZEN_MODE_PRIORITY_SETTINGS"))
             add(Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS))
             add(Intent("android.settings.ZEN_MODE_SETTINGS"))
+            add(Intent(Settings.ACTION_SETTINGS))
         }
-        return candidates.firstOrNull { it.resolveActivity(ctx.packageManager) != null } ?: Intent(Settings.ACTION_SETTINGS)
+        for (intent in candidates) {
+            if (runCatching { ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        }
     }
 
     private fun setSilence(ctx: Context, on: Boolean) {
@@ -119,12 +127,12 @@ object Focus {
         runCatching { nm.setAutomaticZenRuleState(id, Condition(conditionId, ctx.getString(R.string.focus_rule_name), state)) }
     }
 
-    fun start(ctx: Context, minutes: Int, practiceId: String?, projectId: String?, label: String, silence: Boolean) {
+    fun start(ctx: Context, minutes: Int, practiceId: String?, projectId: String?, label: String, silence: Boolean, isBreak: Boolean = false) {
         val endsAt = System.currentTimeMillis() + minutes * 60_000L
         val silenced = silence && canSilence(ctx)
         prefs(ctx).edit {
             putLong("endsAt", endsAt); putInt("total", minutes); putString("practice", practiceId); putString("project", projectId)
-            putString("label", label); putLong("paused", -1); putBoolean("silenced", silenced)
+            putString("label", label); putLong("paused", -1); putBoolean("silenced", silenced); putBoolean("break", isBreak)
         }
         if (silenced) setSilence(ctx, true)
         schedule(ctx, endsAt)
@@ -156,7 +164,7 @@ object Focus {
         val s = state(ctx) ?: return null
         if (s.pausedLeft != null || System.currentTimeMillis() < s.endsAt - 1500) return null
         stop(ctx)
-        prefs(ctx).edit { putString("lastDone", s.label); putInt("lastDoneMinutes", s.totalMinutes) }
+        if (!s.isBreak) prefs(ctx).edit { putString("lastDone", s.label); putInt("lastDoneMinutes", s.totalMinutes) }
         return s
     }
 
@@ -197,7 +205,7 @@ object Focus {
     }
 
     private fun openApp(ctx: Context) = PendingIntent.getActivity(
-        ctx, 1, Intent(ctx, MainActivity::class.java).putExtra("open", "focus").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        ctx, 1, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "focus").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -217,11 +225,11 @@ object Focus {
     }
 
     @android.annotation.SuppressLint("MissingPermission")
-    fun notifyDone(ctx: Context, label: String) {
+    fun notifyDone(ctx: Context, label: String, isBreak: Boolean = false) {
         channels(ctx)
         val n = NotificationCompat.Builder(ctx, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_stat_meraki)
-            .setContentTitle(ctx.getString(R.string.focus_done_title))
+            .setContentTitle(ctx.getString(if (isBreak) R.string.focus_break_done_title else R.string.focus_done_title))
             .setContentText(label)
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
@@ -235,7 +243,7 @@ class FocusEndReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val s = Focus.complete(context) ?: return
         val app = context.applicationContext as app.meraki.MerakiApplication
-        app.repository.logFocus(s.practiceId, s.projectId, s.totalMinutes, s.label)
-        Focus.notifyDone(context, s.label)
+        if (!s.isBreak) app.repository.logFocus(s.practiceId, s.projectId, s.totalMinutes, s.label)
+        Focus.notifyDone(context, s.label, s.isBreak)
     }
 }
