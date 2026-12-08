@@ -85,30 +85,142 @@ object OrganicScenes {
     private val wild = listOf(c(0xFFFFFF), c(0xF2B6C6), c(0xC9B6E6), c(0xF7D774), c(0xF4A98A))
 
     /**
-     * O jardim das áreas. [k] é o tamanho de uma unidade da cena (em px); [left] o recuo horizontal.
-     * As plantas vão em [slots], com as mesmas medidas da cena de pixels.
+     * O jardim das áreas, como uma paisagem com profundidade: céu em camadas, montanhas na névoa,
+     * colinas com mata, um caminho que some no horizonte, capim mais graúdo perto de quem olha e
+     * moldura de folhagem nos cantos. [k] é o tamanho de uma unidade da cena (em px); [left] o
+     * recuo horizontal. As plantas vão em [slots], com as mesmas medidas da cena de pixels.
      */
     fun garden(scope: DrawScope, widthUnits: Int, heightUnits: Int, k: Float, left: Float, spec: GardenSpec, slots: List<SceneSlot>) = with(scope) {
         val r = Random(spec.seed)
         val w = size.width
         val h = heightUnits * k
         val horizon = GardenScene.LAWN_TOP * k - 10 * k
-        val sk = sky(spec.night, 12, spec.care == 0)
-        landscape(w, horizon, k, sk, spec.night, 12, spec.care, r)
-        drawRect(Brush.verticalGradient(listOf(sk.lawnTop, sk.lawnBottom), horizon, h), Offset(0f, horizon), Size(w, h - horizon))
-        // faixas de grama, suaves, para dar profundidade
-        repeat(4) { i ->
-            val y = horizon + (h - horizon) * (0.15f + i * 0.22f)
-            drawOval(sk.lawnBottom.copy(alpha = 0.25f), Offset(-w * 0.1f + (i % 2) * w * 0.3f, y), Size(w * 0.9f, 6 * k))
+        val night = spec.night
+        val sk = sky(night, 12, spec.care == 0)
+
+        // céu: três tons, mais claro perto do horizonte
+        drawRect(Brush.verticalGradient(listOf(sk.top, lerp(sk.top, sk.bottom, 0.55f), sk.bottom), 0f, horizon), Offset.Zero, Size(w, horizon + 2 * k))
+        if (night) {
+            repeat((w / (7 * k)).toInt()) { drawCircle(c(0xFFF7D0).copy(alpha = 0.35f + r.nextFloat() * 0.6f), (0.25f + r.nextFloat() * 0.35f) * k, Offset(r.nextFloat() * w, r.nextFloat() * horizon * 0.75f)) }
+            val m = Offset(w - 22 * k, 11 * k)
+            drawCircle(Brush.radialGradient(listOf(c(0xF6EDC6).copy(alpha = 0.35f), Color.Transparent), m, 18 * k), 18 * k, m)
+            drawCircle(c(0xF6EDC6), 5 * k, m)
+            drawCircle(sk.top, 4.2f * k, Offset(m.x + 2.2f * k, m.y - 1.4f * k))
+        } else if (spec.care > 0) {
+            val sun = Offset(w - 24 * k, 9 * k)
+            // raios de luz suaves, em leque
+            if (spec.care >= 2) repeat(4) { i ->
+                val a0 = Math.toRadians(110.0 + i * 16 + r.nextFloat() * 4); val a1 = a0 + Math.toRadians(5.0)
+                val far = w * 0.9f
+                val ray = Path().apply {
+                    moveTo(sun.x, sun.y)
+                    lineTo(sun.x + cos(a0).toFloat() * far, sun.y + sin(a0).toFloat() * far)
+                    lineTo(sun.x + cos(a1).toFloat() * far, sun.y + sin(a1).toFloat() * far)
+                    close()
+                }
+                drawPath(ray, Brush.radialGradient(listOf(c(0xFFF6D8).copy(alpha = 0.22f), Color.Transparent), sun, far))
+            }
+            drawCircle(Brush.radialGradient(listOf(c(0xFFF4CC).copy(alpha = 0.85f), c(0xFFF4CC).copy(alpha = 0.2f), Color.Transparent), sun, 26 * k), 26 * k, sun)
+            drawCircle(c(0xFFEFB8), 5.2f * k, sun)
+            drawCircle(c(0xFFE08C), 4.2f * k, sun)
+            if (spec.care >= 3) drawSparkle(Offset(sun.x - 13 * k, sun.y + 7 * k), 2.6f * k, LogoColors.Gold)
         }
-        // capim
-        val blade = lerp(sk.lawnBottom, Color.Black, 0.12f)
-        repeat((widthUnits * heightUnits / 260).coerceAtMost(90)) {
-            val x = r.nextFloat() * w; val y = horizon + 6 * k + r.nextFloat() * (h - horizon - 8 * k)
-            val a = 0.18f + r.nextFloat() * 0.14f
-            drawLine(blade.copy(alpha = a), Offset(x, y), Offset(x - 0.5f * k, y - 1.8f * k), strokeWidth = 0.4f * k, cap = StrokeCap.Round)
-            drawLine(blade.copy(alpha = a), Offset(x + 0.5f * k, y), Offset(x + 0.6f * k, y - 2.2f * k), strokeWidth = 0.4f * k, cap = StrokeCap.Round)
-            drawLine(blade.copy(alpha = a), Offset(x + 1f * k, y), Offset(x + 1.6f * k, y - 1.6f * k), strokeWidth = 0.4f * k, cap = StrokeCap.Round)
+        // nuvens com volume: luz em cima, sombra embaixo
+        repeat(if (spec.care == 0 && !night) 5 else 3) { i ->
+            val cx = w * (0.12f + 0.27f * i) + r.nextFloat() * 12 * k; val cy = (7f + r.nextFloat() * 7f) * k
+            val sc = 0.8f + r.nextFloat() * 0.5f
+            val top = if (night) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.95f)
+            val under = if (night) Color.White.copy(alpha = 0.05f) else lerp(sk.top, Color.White, 0.55f)
+            drawOval(under, Offset(cx - 11 * k * sc, cy - 0.5f * k * sc), Size(22 * k * sc, 4.6f * k * sc))
+            listOf(Triple(-5f, 0f, 3.6f), Triple(0f, -2f, 5f), Triple(5f, -0.6f, 4f), Triple(8.5f, 0.6f, 2.8f)).forEach { (dx, dy, rr) ->
+                drawCircle(Brush.verticalGradient(listOf(top, under), cy + (dy - rr) * k * sc, cy + (dy + rr) * k * sc), rr * k * sc, Offset(cx + dx * k * sc, cy + dy * k * sc))
+            }
+        }
+
+        fun ridge(base: Float, parts: List<Triple<Float, Float, Float>>, color: Brush) {
+            val p = Path().apply {
+                moveTo(0f, horizon + 6 * k)
+                var x = 0f
+                while (x <= w + 3 * k) {
+                    val y = base + parts.sumOf { (amp, f, ph) -> (amp * k * sin(x / (f * k) + ph)).toDouble() }.toFloat()
+                    lineTo(x, y); x += 2 * k
+                }
+                lineTo(w, horizon + 6 * k); close()
+            }
+            drawPath(p, color)
+        }
+        val haze = sk.bottom
+        // montanhas ao longe, azuladas pela distância
+        val far = lerp(lerp(sk.hillFar, c(0x8FA6B8), 0.45f), haze, 0.45f)
+        ridge(horizon - 16 * k, listOf(Triple(4.5f, 19f, 0.3f), Triple(2f, 7f, 1.7f), Triple(0.8f, 2.6f, 0.2f)), Brush.verticalGradient(listOf(far, lerp(far, haze, 0.6f)), horizon - 22 * k, horizon))
+        // colina do meio, com uma fileira de árvores
+        val midHill = lerp(sk.hillFar, haze, 0.18f)
+        ridge(horizon - 8 * k, listOf(Triple(2.4f, 13f, 2.2f), Triple(0.9f, 4.5f, 0.5f)), Brush.verticalGradient(listOf(midHill, lerp(midHill, sk.hillNear, 0.5f)), horizon - 11 * k, horizon + 4 * k))
+        // mata na colina: duas fileiras de copas em cachos, a de trás mais apagada pela névoa
+        for (row in 0..1) {
+            val back = row == 0
+            val green = if (back) lerp(sk.hillNear, haze, 0.5f) else lerp(sk.hillNear, Color.Black, 0.12f)
+            val lit = lerp(green, Color.White, if (back) 0.12f else 0.18f)
+            var tx = -3 * k + (if (back) 2 * k else 0f)
+            while (tx < w + 4 * k) {
+                val ty = horizon - 8 * k + 2.4f * k * sin(tx / (13f * k) + 2.2f) + 0.9f * k * sin(tx / (4.5f * k) + 0.5f) + (if (back) -0.8f * k else 0.6f * k)
+                val rr = ((if (back) 1.3f else 1.7f) + r.nextFloat() * 1.3f) * k
+                if (r.nextFloat() < (if (back) 0.85f else 0.55f)) {
+                    listOf(Triple(-0.55f, 0.1f, 0.75f), Triple(0.5f, 0.15f, 0.7f), Triple(0f, -0.45f, 0.85f)).forEach { (dx, dy, f) ->
+                        val cc = Offset(tx + dx * rr, ty - rr * 0.6f + dy * rr)
+                        drawCircle(Brush.verticalGradient(listOf(lit, green), cc.y - rr * f, cc.y + rr * f), rr * f, cc)
+                    }
+                }
+                tx += rr * (if (back) 1.5f else 2.1f)
+            }
+        }
+        // névoa sobre o horizonte
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, haze.copy(alpha = if (night) 0.18f else 0.45f), Color.Transparent), horizon - 9 * k, horizon + 3 * k), Offset(0f, horizon - 9 * k), Size(w, 12 * k))
+        // colina perto
+        ridge(horizon - 3 * k, listOf(Triple(1.6f, 9f, 4.1f)), Brush.verticalGradient(listOf(sk.hillNear, sk.lawnTop), horizon - 5 * k, horizon + 3 * k))
+
+        // gramado
+        drawRect(Brush.verticalGradient(listOf(sk.lawnTop, lerp(sk.lawnTop, sk.lawnBottom, 0.6f), sk.lawnBottom), horizon, h), Offset(0f, horizon), Size(w, h - horizon))
+        // manchas de luz e de sombra (nuvens passando), em perspectiva
+        repeat(6) { i ->
+            val y = horizon + (h - horizon) * (0.1f + r.nextFloat() * 0.85f)
+            val depth = (y - horizon) / (h - horizon)
+            val cx = r.nextFloat() * w; val rx = (18 + 40 * depth) * k; val ry = rx * (0.18f + depth * 0.12f)
+            val tone = if (i % 2 == 0) Color.White.copy(alpha = if (night) 0.03f else 0.13f) else Color.Black.copy(alpha = 0.06f)
+            drawOval(Brush.radialGradient(listOf(tone, Color.Transparent), Offset(cx, y), rx), Offset(cx - rx, y - ry), Size(rx * 2, ry * 2))
+        }
+        // caminho de terra que sobe até o horizonte, mais estreito ao longe
+        val pathTone = if (night) c(0x5E5A45) else c(0xD9C9A0)
+        val pathEdge = lerp(pathTone, Color.Black, 0.12f)
+        val px0 = w * (0.38f + r.nextFloat() * 0.24f)
+        val trail = Path().apply {
+            moveTo(px0 - 14 * k, h + 2 * k)
+            cubicTo(px0 - 18 * k, h - (h - horizon) * 0.45f, px0 + 26 * k, h - (h - horizon) * 0.65f, px0 + 9 * k, horizon + 1 * k)
+            lineTo(px0 + 11 * k, horizon + 1 * k)
+            cubicTo(px0 + 30 * k, h - (h - horizon) * 0.65f, px0 - 2 * k, h - (h - horizon) * 0.45f, px0 + 14 * k, h + 2 * k)
+            close()
+        }
+        drawPath(trail, Brush.verticalGradient(listOf(lerp(pathTone, sk.lawnTop, 0.55f), pathTone), horizon, h))
+        drawPath(trail, pathEdge.copy(alpha = 0.35f), style = Stroke(0.5f * k))
+        // pedrinhas na beira do caminho
+        repeat(10) {
+            val t = r.nextFloat()
+            val yy = horizon + (h - horizon) * (0.2f + t * 0.8f)
+            val depth = (yy - horizon) / (h - horizon)
+            val xx = px0 + (if (r.nextBoolean()) -1 else 1) * (6 + 14 * depth) * k + (r.nextFloat() - 0.5f) * 4 * k - (0.3f - depth) * 10 * k
+            val sz = (0.6f + 1.4f * depth) * k
+            drawOval(c(0x000000).copy(alpha = 0.12f), Offset(xx - sz, yy - sz * 0.1f), Size(sz * 2.1f, sz * 0.7f))
+            drawOval(Brush.verticalGradient(listOf(c(0xE4DDCE), c(0x9E9585)), yy - sz, yy + sz * 0.4f), Offset(xx - sz, yy - sz * 0.75f), Size(sz * 2f, sz * 1.3f))
+        }
+        // tufos de capim: maiores e mais escuros perto de quem olha
+        val bladeBase = lerp(sk.lawnBottom, Color.Black, 0.18f)
+        val bladeTip = lerp(sk.lawnTop, Color.White, 0.08f)
+        repeat((widthUnits * heightUnits / 260).coerceAtMost(70)) {
+            // mais tufos perto de quem olha (distribuição puxada para baixo)
+            val y = horizon + 4 * k + kotlin.math.sqrt(r.nextFloat()) * (h - horizon - 4 * k)
+            val depth = (y - horizon) / (h - horizon)
+            val x = r.nextFloat() * w
+            tuft(x, y, (1.2f + 2.6f * depth) * k, bladeBase.copy(alpha = 0.45f + depth * 0.4f), bladeTip, r)
         }
         // flores silvestres: uma por atividade concluída na semana
         var placed = 0; var tries = 0
@@ -116,22 +228,83 @@ object OrganicScenes {
             tries++
             val ux = 2 + r.nextInt(maxOf(1, widthUnits - 4)); val uy = GardenScene.LAWN_TOP + 3 + r.nextInt(maxOf(1, heightUnits - GardenScene.LAWN_TOP - 5))
             if (slots.any { ux >= it.x - 2 && ux <= it.x + it.w + 1 && uy >= it.y + it.h - 12 && uy <= it.y + it.h + 1 }) continue
-            wildflower(left + ux * k, uy * k, 1.6f * k, if (spec.night) wild[r.nextInt(wild.size)].copy(alpha = 0.7f) else wild[r.nextInt(wild.size)])
+            val x = left + ux * k; val y = uy * k
+            drawLine(lerp(sk.lawnBottom, Color.Black, 0.2f), Offset(x, y + 2.2f * k), Offset(x, y), strokeWidth = 0.3f * k)
+            wildflower(x, y, 1.6f * k, if (night) wild[r.nextInt(wild.size)].copy(alpha = 0.7f) else wild[r.nextInt(wild.size)])
             placed++
         }
-        // plantas
-        slots.forEach { s ->
+        // plantas, de trás para a frente
+        slots.sortedBy { it.y + it.h }.forEach { s ->
             val item = s.item
-            if (item is SceneItem.Tree) PlantPainter.draw(this, item.look, Offset(left + s.x * k, s.y * k), Size(s.w * k, s.h * k))
+            if (item is SceneItem.Tree) {
+                val base = Offset(left + (s.x + s.w / 2f) * k, (s.y + s.h - 1.5f) * k)
+                drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), base, s.w * 0.45f * k), Offset(base.x - s.w * 0.45f * k, base.y - 2.5f * k), Size(s.w * 0.9f * k, 5f * k))
+                PlantPainter.draw(this, item.look, Offset(left + s.x * k, s.y * k), Size(s.w * k, s.h * k))
+            }
+        }
+        // à noite, tudo sob o mesmo luar azulado
+        if (night) drawRect(c(0x1B2840).copy(alpha = 0.32f), Offset(0f, horizon - 30 * k), Size(w, h - horizon + 30 * k))
+        // moldura: folhagem nos cantos de baixo e capim alto na borda
+        cornerBush(-4 * k, h + 2 * k, k, sk, r, flip = false)
+        cornerBush(w + 4 * k, h + 2 * k, k, sk, r, flip = true)
+        var gx = 0f
+        while (gx < w) {
+            tuft(gx, h + 1 * k, (3.5f + r.nextFloat() * 2.5f) * k, bladeBase.copy(alpha = 0.9f), bladeTip, r)
+            gx += (5 + r.nextFloat() * 6) * k
         }
         // borboletas de dia, vaga-lumes à noite
-        val critters = when (spec.care) { 3 -> 3; 2 -> 1; else -> 0 }
+        val critters = when (spec.care) { 3 -> 3; 2 -> 1; else -> 0 } + if (night) 3 else 0
         repeat(critters) {
             val x = left + (6 + r.nextInt(maxOf(1, widthUnits - 12))) * k
             val y = (GardenScene.LAWN_TOP - 6 + r.nextInt(maxOf(1, heightUnits - GardenScene.LAWN_TOP - 10))) * k
-            if (spec.night) {
-                drawCircle(Brush.radialGradient(listOf(c(0xF6E58A), Color.Transparent), Offset(x, y), 3 * k), 3 * k, Offset(x, y))
+            if (night) {
+                drawCircle(Brush.radialGradient(listOf(c(0xF6E58A).copy(alpha = 0.9f), Color.Transparent), Offset(x, y), 3.2f * k), 3.2f * k, Offset(x, y))
+                drawCircle(c(0xFFF6C0), 0.45f * k, Offset(x, y))
             } else butterfly(x, y, k, wild[1 + r.nextInt(wild.size - 1)])
+        }
+        // vinheta leve: aproxima o olhar do centro
+        val center = Offset(w / 2, h * 0.55f)
+        drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = if (night) 0.28f else 0.1f)), center, maxOf(w, h) * 0.75f), Offset.Zero, Size(w, h))
+        if (spec.care == 0 && !night) drawRect(c(0x8C8C80).copy(alpha = 0.12f), Offset.Zero, Size(w, h))
+    }
+
+    /** Tufo de capim: cinco folhas finas que se abrem a partir da base, com a ponta mais clara. */
+    private fun DrawScope.tuft(x: Float, y: Float, len: Float, base: Color, tip: Color, r: Random) {
+        for (i in 0 until 5) {
+            val ang = -0.55f + i * 0.27f + (r.nextFloat() - 0.5f) * 0.2f
+            val l = len * (0.7f + r.nextFloat() * 0.5f)
+            val ex = x + sin(ang) * l; val ey = y - cos(ang) * l
+            val bw = len * 0.09f
+            val blade = Path().apply {
+                moveTo(x - bw, y)
+                quadraticTo(x + sin(ang) * l * 0.4f - bw, y - l * 0.55f, ex, ey)
+                quadraticTo(x + sin(ang) * l * 0.4f + bw, y - l * 0.5f, x + bw, y)
+                close()
+            }
+            drawPath(blade, Brush.verticalGradient(listOf(lerp(base, tip, 0.55f).copy(alpha = base.alpha), base), ey, y))
+        }
+    }
+
+    /** Arbusto de canto, em primeiro plano: folhas grandes e escuras que emolduram a cena. */
+    private fun DrawScope.cornerBush(x: Float, y: Float, k: Float, sk: Sky, r: Random, flip: Boolean) {
+        val dark = lerp(sk.lawnBottom, Color.Black, 0.35f)
+        val mid = lerp(sk.lawnBottom, Color.Black, 0.18f)
+        val light = lerp(sk.lawnTop, Color.White, 0.05f)
+        val dir = if (flip) -1f else 1f
+        repeat(9) { i ->
+            val ang = (-70f + i * 14f + (r.nextFloat() - 0.5f) * 8f) * dir
+            val len = (20f + r.nextFloat() * 12f) * k
+            val wid = len * 0.28f
+            rotate(ang, Offset(x, y)) {
+                val leaf = Path().apply {
+                    moveTo(x, y)
+                    cubicTo(x - wid, y - len * 0.3f, x - wid * 0.7f, y - len * 0.8f, x, y - len)
+                    cubicTo(x + wid * 0.7f, y - len * 0.8f, x + wid, y - len * 0.3f, x, y)
+                    close()
+                }
+                drawPath(leaf, Brush.linearGradient(listOf(if (i % 3 == 0) light else mid, dark), Offset(x - wid, y - len), Offset(x + wid, y)))
+                drawLine(dark.copy(alpha = 0.6f), Offset(x, y - len * 0.05f), Offset(x, y - len * 0.85f), strokeWidth = 0.35f * k)
+            }
         }
     }
 

@@ -121,7 +121,7 @@ data class ProjectColor(
 )
 
 /**
- * Paleta curada: 12 cores (docs/design.md). A ordem é estável; `key` é o que se grava no banco.
+ * Paleta curada: 19 cores (12 originais e 7 intensas, desde a 0.5). A ordem é estável; `key` é o que se grava no banco.
  * Cada estilo visual tem seus tons: vivos no pixel, pastéis e naturais no orgânico.
  */
 object ProjectPalette {
@@ -143,6 +143,14 @@ object ProjectPalette {
         ProjectColor("malva", "Malva", Color(0xFFECDEED), Color(0xFFB28AB5), Color(0xFF5A345E), Color(0xFF372C39)),
         ProjectColor("areia", "Areia", Color(0xFFEFE6D4), Color(0xFFBBA078), Color(0xFF614829), Color(0xFF393227)),
         ProjectColor("pedra", "Pedra", Color(0xFFE6E4DD), Color(0xFF97958B), Color(0xFF3F3E38), Color(0xFF31302D)),
+        // 0.5: famílias mais intensas, para que áreas e projetos não se confundam
+        ProjectColor("carmim", "Carmim", Color(0xFFF5D9DA), Color(0xFFB8323F), Color(0xFF6E1620), Color(0xFF402427)),
+        ProjectColor("coral", "Coral", Color(0xFFF9DDD3), Color(0xFFE0674A), Color(0xFF7A2E1C), Color(0xFF41291F)),
+        ProjectColor("ouro", "Ouro", Color(0xFFF7EAC0), Color(0xFFD49B12), Color(0xFF684B06), Color(0xFF3F3519)),
+        ProjectColor("folha", "Folha", Color(0xFFDCEBD2), Color(0xFF4C8C36), Color(0xFF214816), Color(0xFF24331F)),
+        ProjectColor("petroleo", "Petróleo", Color(0xFFD3E6E6), Color(0xFF2B7C84), Color(0xFF134146), Color(0xFF1F3335)),
+        ProjectColor("indigo", "Índigo", Color(0xFFDDE0F2), Color(0xFF4A58A8), Color(0xFF222B5E), Color(0xFF26293D)),
+        ProjectColor("ameixa", "Ameixa", Color(0xFFEDD8E7), Color(0xFF8E3C7A), Color(0xFF4C1B42), Color(0xFF37263A)),
     )
 
     private val pixel: List<ProjectColor> = listOf(
@@ -158,6 +166,13 @@ object ProjectPalette {
         ProjectColor("malva", "Malva", Color(0xFFEED6F2), Color(0xFFB66CC0), Color(0xFF5E2468), Color(0xFF3C2742)),
         ProjectColor("areia", "Areia", Color(0xFFF1E3CB), Color(0xFFC9A36B), Color(0xFF6A4E25), Color(0xFF3E3424)),
         ProjectColor("pedra", "Pedra", Color(0xFFE4E2DA), Color(0xFF8C8C84), Color(0xFF3E3E38), Color(0xFF32322F)),
+        ProjectColor("carmim", "Carmim", Color(0xFFF7CFD2), Color(0xFFC8283A), Color(0xFF6E0F1C), Color(0xFF461F25)),
+        ProjectColor("coral", "Coral", Color(0xFFFBD5C9), Color(0xFFF0603F), Color(0xFF7E2710), Color(0xFF47271C)),
+        ProjectColor("ouro", "Ouro", Color(0xFFFAE7B0), Color(0xFFE8A60C), Color(0xFF6E4C00), Color(0xFF453817)),
+        ProjectColor("folha", "Folha", Color(0xFFD3EFC4), Color(0xFF3F9A2A), Color(0xFF1B4E10), Color(0xFF213A1B)),
+        ProjectColor("petroleo", "Petróleo", Color(0xFFC9EAEA), Color(0xFF1F8A93), Color(0xFF0D4449), Color(0xFF1B3739)),
+        ProjectColor("indigo", "Índigo", Color(0xFFD8DCF7), Color(0xFF4253B8), Color(0xFF1C2563), Color(0xFF232843)),
+        ProjectColor("ameixa", "Ameixa", Color(0xFFF0D2E8), Color(0xFF9C3186), Color(0xFF531447), Color(0xFF3C223D)),
     )
 
     fun byKey(key: String): ProjectColor = all.let { l -> l.firstOrNull { it.key == key } ?: l.first() }

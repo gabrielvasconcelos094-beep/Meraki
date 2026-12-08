@@ -52,6 +52,6 @@ object Backup {
         }
         if (backup.format != BackupFile.FORMAT) return BackupResult.NotABackup
         if (backup.data.schemaVersion > MerakiData.SCHEMA_VERSION) return BackupResult.NewerVersion
-        return BackupResult.Ok(backup)
+        return BackupResult.Ok(backup.copy(data = app.meraki.core.model.Migrations.upgrade(backup.data)))
     }
 }

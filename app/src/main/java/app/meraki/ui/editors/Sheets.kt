@@ -24,6 +24,7 @@ import app.meraki.ui.garden.HealthTag
 import app.meraki.ui.garden.speciesName
 import app.meraki.ui.garden.stageName
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import java.time.LocalDate
 
 /** O que está aberto na folha inferior. */
@@ -40,6 +41,8 @@ sealed interface Sheet {
     /** Registro em três estados de uma prática (num dia) ou de uma atividade (no seu dia). */
     data class Mark(val practiceId: String? = null, val taskId: String? = null, val day: LocalDate? = null) : Sheet
     data class Plant(val areaId: String) : Sheet
+    /** Uma meta de um projeto (nova, com [goalId] nulo). */
+    data class Goal(val projectId: String, val goalId: String? = null) : Sheet
     data object Guide : Sheet
 }
 
@@ -84,7 +87,7 @@ fun EditorSheet(
                 }
                 is Sheet.EditProject -> data.liveProjects.firstOrNull { it.id == sheet.id }?.let { project ->
                     Heading(stringResource(R.string.sheet_edit_project))
-                    ProjectForm(data, project, null, { v ->
+                    ProjectForm(data, project, null, today, { v ->
                         repo.saveProject(project) { it.fromForm(v) }
                         onClose()
                     }, { repo.deleteProject(project.id); onClose() })
@@ -106,7 +109,7 @@ fun EditorSheet(
                 is Sheet.Area -> {
                     val area = sheet.id?.let { id -> data.liveAreas.firstOrNull { it.id == id } }
                     Heading(stringResource(if (area == null) R.string.sheet_new_area else R.string.sheet_edit_area))
-                    AreaForm(area, { name, color, plant -> repo.saveArea(area?.id, name, color, plant); onClose() }, area?.let { a -> { repo.deleteArea(a.id); onClose() } })
+                    AreaForm(area, { name, color, plant -> repo.saveArea(area?.id, name, color, plant); onClose() }, area?.let { a -> { repo.deleteArea(a.id); onClose() } }, suggestedColor = data.unusedColor())
                 }
                 is Sheet.Describe -> data.liveEntries.firstOrNull { it.id == sheet.entryId }?.let { entry ->
                     DescribeContent(entry, repo, onClose)
@@ -116,6 +119,12 @@ fun EditorSheet(
                 }
                 is Sheet.Mark -> MarkContent(sheet, data, repo, today, onClose)
                 Sheet.Guide -> GuideContent()
+                is Sheet.Goal -> data.project(sheet.projectId)?.let { project ->
+                    val goal = project.goals.firstOrNull { it.id == sheet.goalId }
+                    Heading(stringResource(if (goal == null) R.string.sheet_new_goal else R.string.sheet_edit_goal))
+                    Text(project.name, style = Meraki.type.support, color = Meraki.colors.ink2)
+                    GoalForm(goal, today, { g -> repo.saveGoal(project.id, g); onClose() }, goal?.let { g -> { repo.deleteGoal(project.id, g.id); onClose() } })
+                }
                 is Sheet.Plant -> data.area(sheet.areaId)?.let { area ->
                     PlantContent(area, data, today, repo, onClose, onEditArea = { onOpen(Sheet.Area(area.id)) })
                 }
@@ -135,7 +144,7 @@ internal fun Task.fromForm(v: Task) = copy(
 
 internal fun Project.fromForm(v: Project) = copy(
     name = v.name, areaId = v.areaId, colorKey = v.colorKey, state = v.state, description = v.description, abbr = v.abbr,
-    goal = v.goal, targetDate = v.targetDate,
+    targetDate = v.targetDate,
 )
 
 internal fun Practice.fromForm(v: Practice) = copy(
@@ -189,7 +198,7 @@ private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiR
             }, null)
         }
         CaptureTab.Project -> key("project") {
-            ProjectForm(data, null, sheet.areaId, { v ->
+            ProjectForm(data, null, sheet.areaId, today, { v ->
                 val id = repo.saveProject(null) { it.fromForm(v) }
                 onClose()
                 onProjectCreated(id)
@@ -278,7 +287,7 @@ private fun PlantContent(area: app.meraki.core.model.Area, data: MerakiData, tod
     }
     FieldLabel(stringResource(R.string.plant_care))
     ProgressBar(plant.care.toFloat(), ProjectPalette.byKey("salvia"), segments = 20)
-    Text(stringResource(R.string.plant_care_help, (plant.care * 100).toInt(), plant.week.percent?.let { "$it%" } ?: "–"), style = Meraki.type.support, color = Meraki.colors.ink2)
+    Text(stringResource(R.string.plant_care_help, (plant.care * 100).toInt(), plant.week?.let { "${it.donePercent}%" } ?: "–"), style = Meraki.type.support, color = Meraki.colors.ink2)
     Text(
         stringResource(if (plant.species.fruits) R.string.plant_peak_fruit else R.string.plant_peak_flower),
         style = Meraki.type.support, color = Meraki.colors.ink2,
@@ -312,6 +321,59 @@ private fun GuideContent() {
                 Text(stringResource(title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
                 Text(stringResource(body), style = Meraki.type.support, color = Meraki.colors.ink2)
             }
+        }
+    }
+    GuideExample()
+}
+
+/**
+ * Um exemplo inteiro, com dados fictícios: um estudo de literatura do jeito que ele fica no app,
+ * da área até o registro, mostrando onde cada coisa mora e como a meta e a frequência se separam.
+ */
+@Composable
+private fun GuideExample() {
+    val accent = ProjectPalette.byKey("ameixa")
+    Spacer(Modifier.height(6.dp))
+    Text(stringResource(R.string.guide_example_title), style = Meraki.type.title, color = Meraki.colors.ink)
+    Text(stringResource(R.string.guide_example_intro), style = Meraki.type.support, color = Meraki.colors.ink2)
+    val bg = if (Meraki.colors.isDark) accent.darkSurface else accent.tint
+    Column(
+        Modifier.fillMaxWidth().pixelPanel(bg, darken(bg, 0.15f), darken(bg, 0.22f), radius = 18.dp).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ExampleLine(PixelIcons.Garden, R.string.guide_ex_area_label, R.string.guide_ex_area)
+        ExampleLine(PixelIcons.Projects, R.string.guide_ex_project_label, R.string.guide_ex_project, indent = 1)
+        ExampleLine(PixelIcons.Goal, R.string.guide_ex_goal_label, R.string.guide_ex_goal, indent = 2)
+        Row(Modifier.padding(start = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { ShareBar(0.5, 0.0, height = 6.dp) }
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.guide_ex_goal_progress), style = Meraki.type.caption, color = Meraki.colors.ink2)
+        }
+        ExampleLine(PixelIcons.Flower, R.string.guide_ex_practice_label, R.string.guide_ex_practice, indent = 2)
+        Row(Modifier.padding(start = 64.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf(MarkColors.Done, MarkColors.Neutral, MarkColors.Done, Meraki.colors.surface, Meraki.colors.surface, Meraki.colors.surface, Meraki.colors.surface).forEachIndexed { i, c ->
+                Box(Modifier.size(22.dp).pixelPanel(c, darken(c, 0.25f), Color.Transparent, radius = 7.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+                    when (i) {
+                        0, 2 -> PixelIcon(PixelIcons.Check, Color.White, size = 12.dp)
+                        1 -> PixelIcon(PixelIcons.Dash, Color.White, size = 11.dp)
+                    }
+                }
+            }
+        }
+        ExampleLine(PixelIcons.Check, R.string.guide_ex_task_label, R.string.guide_ex_task, indent = 2)
+        ExampleLine(PixelIcons.Note, R.string.guide_ex_record_label, R.string.guide_ex_record, indent = 2)
+    }
+    Text(stringResource(R.string.guide_ex_reading), style = Meraki.type.support, color = Meraki.colors.ink2)
+}
+
+@Composable
+private fun ExampleLine(icon: PixelIconData, label: Int, text: Int, indent: Int = 0) {
+    Row(Modifier.padding(start = (indent * 16).dp), verticalAlignment = Alignment.Top) {
+        PixelIcon(icon, Meraki.colors.accent, size = 18.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(label).uppercase(PtBr), style = pixelLabel(0.7f), color = Meraki.colors.ink2)
+            Text(stringResource(text), style = Meraki.type.body, color = Meraki.colors.ink)
         }
     }
 }

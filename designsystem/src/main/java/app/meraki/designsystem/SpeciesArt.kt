@@ -12,7 +12,14 @@ import kotlin.math.sin
  * [stage]: 0 semente, 1 muda, 2 jovem, 3 adulta, 4 auge (flores lindas ou frutos grandes).
  * [health]: 0 saudável, 1 doente, 2 muito doente, 3 morta.
  */
-data class SpeciesLook(val species: String, val stage: Int, val health: Int, val seed: Long)
+data class SpeciesLook(
+    val species: String,
+    val stage: Int,
+    val health: Int,
+    val seed: Long,
+    /** Com sede: folhas um pouco caídas e desbotadas (só no estilo orgânico). */
+    val thirsty: Boolean = false,
+)
 
 /** Desenho procedural das 15 espécies do jardim, em pixel art. */
 object SpeciesArt {

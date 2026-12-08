@@ -60,6 +60,18 @@ Auditoria em `docs/auditoria-0.4.md`; decisões D-017 a D-022.
 7. Plantas, jardim, faixa do Hoje, canteiros e PDF em ilustração vetorial.
 8. Correções: projetos pausados ou concluídos não cobram mais; faltas órfãs ao excluir; descarte tirado do previsto.
 
+## Versão 0.5 — metas, percentuais honestos e jardim mais rico 🟡
+
+Auditoria em `docs/auditoria-0.5.md`; decisões D-023 a D-027.
+
+1. Metas por período (semana, mês, datas), com status e histórico; migração da meta antiga.
+2. Percentuais em três partes (feito, perdido, em aberto) e indicadores separados; os oito cenários testados.
+3. Estado "com sede" no jardim, sem punir o que ainda cabe na semana.
+4. Jardim orgânico redesenhado: profundidade, céu, colinas, caminho, plantas com folhas e flores detalhadas.
+5. Compartilhar o jardim como imagem.
+6. Regra única de cor e paleta com 19 cores.
+7. Exemplo de literatura no guia.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

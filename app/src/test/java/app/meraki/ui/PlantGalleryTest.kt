@@ -48,4 +48,20 @@ class PlantGalleryTest {
 
     @Test fun gallery1() = sheet(SpeciesArt.keys.take(8), "build/preview/plants1.png")
     @Test fun gallery2() = sheet(SpeciesArt.keys.drop(8), "build/preview/plants2.png")
+
+    /** Prancha ampliada: algumas espécies no auge, uma com sede, para conferir o detalhe. */
+    @Test fun closeUp() {
+        compose.setContent {
+            Canvas(Modifier.fillMaxSize().background(Color(0xFFF5EFE4))) {
+                val looks = listOf(
+                    SpeciesLook("mangueira", 4, 0, 3), SpeciesLook("ipe_rosa", 4, 0, 4),
+                    SpeciesLook("roseira", 4, 0, 5), SpeciesLook("girassol", 4, 0, 6),
+                    SpeciesLook("laranjeira", 3, 0, 7), SpeciesLook("laranjeira", 3, 0, 7, thirsty = true),
+                )
+                val cw = size.width / 2; val ch = cw * PlantPainter.H / PlantPainter.W
+                looks.forEachIndexed { i, l -> PlantPainter.draw(this, l, Offset((i % 2) * cw, (i / 2) * ch), Size(cw, ch)) }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/preview/closeup.png")
+    }
 }

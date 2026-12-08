@@ -66,6 +66,8 @@ object PlantPainter {
     private val sick = c(0xD3BE5C)
     private val verySick = c(0xA97D48)
     private val gold = c(0xE0B65A)
+    private val thirst = c(0xC9C27A)
+    private val thirstDark = c(0x6E6A3A)
 
     private class Painter(val d: DrawScope, val look: SpeciesLook, val soil: Boolean) {
         val r = Random(look.seed)
@@ -75,8 +77,11 @@ object PlantPainter {
         val peak = stage == 4 && health == 0
         val blooming = health == 0 && stage >= 3
         val s = when (stage) { 0 -> 0.2f; 1 -> 0.36f; 2 -> 0.62f; 3 -> 0.84f; else -> 1f }
+        val thirsty = look.thirsty && health == 0
         val g: Leaf = run {
-            val g0 = greens[look.species] ?: greens.getValue("goiabeira")
+            val g0 = (greens[look.species] ?: greens.getValue("goiabeira")).let { b ->
+                if (!thirsty) b else Leaf(lerp(b.light, thirst, 0.35f), lerp(b.mid, thirst, 0.3f), lerp(b.dark, thirstDark, 0.25f))
+            }
             when (health) {
                 1 -> Leaf(lerp(g0.light, sick, 0.45f), lerp(g0.mid, sick, 0.45f), lerp(g0.dark, verySick, 0.3f))
                 2 -> Leaf(lerp(g0.light, sick, 0.6f), lerp(g0.mid, verySick, 0.6f), lerp(g0.dark, verySick, 0.55f))
@@ -133,50 +138,89 @@ object PlantPainter {
 
         // --- primitivas ---
 
-        /** Folha pontuda com nervura, desenhada a partir da base, apontando para [angle] (0 = cima). */
+        /**
+         * Folha com volume: a metade voltada para a luz (alto à esquerda) é mais clara, a outra
+         * mais escura; nervura central e nervuras laterais finas; a ponta curva de leve. Com sede,
+         * as folhas pendem um pouco para baixo.
+         */
         fun leaf(x: Float, y: Float, len: Float, wid: Float, angle: Float, pal: Leaf = g, vein: Boolean = true) {
-            d.rotate(angle, Offset(x, y)) {
-                val p = Path().apply {
+            val a = if (thirsty) angle + (if (angle >= 0) 1 else -1) * (8f + kotlin.math.abs(angle) * 0.3f).coerceAtMost(32f) else angle
+            d.rotate(a, Offset(x, y)) {
+                val tipX = x + wid * 0.18f; val tipY = y - len
+                val whole = Path().apply {
                     moveTo(x, y)
-                    cubicTo(x - wid, y - len * 0.25f, x - wid * 0.8f, y - len * 0.75f, x, y - len)
-                    cubicTo(x + wid * 0.8f, y - len * 0.75f, x + wid, y - len * 0.25f, x, y)
+                    cubicTo(x - wid * 1.05f, y - len * 0.22f, x - wid * 0.85f, y - len * 0.78f, tipX, tipY)
+                    cubicTo(x + wid * 0.95f, y - len * 0.7f, x + wid * 1.0f, y - len * 0.22f, x, y)
                     close()
                 }
-                drawPath(p, Brush.linearGradient(listOf(pal.light, pal.mid, pal.dark), Offset(x - wid, y - len), Offset(x + wid, y)))
-                if (vein && len > 5f) drawLine(pal.dark.copy(alpha = 0.45f), Offset(x, y - len * 0.08f), Offset(x, y - len * 0.85f), strokeWidth = maxOf(0.35f, wid * 0.12f), cap = StrokeCap.Round)
+                drawPath(whole, Brush.linearGradient(listOf(pal.mid, pal.dark), Offset(x, y - len), Offset(x + wid, y)))
+                val lit = Path().apply {
+                    moveTo(x, y)
+                    cubicTo(x - wid * 1.05f, y - len * 0.22f, x - wid * 0.85f, y - len * 0.78f, tipX, tipY)
+                    quadraticTo(x + wid * 0.05f, y - len * 0.5f, x, y)
+                    close()
+                }
+                drawPath(lit, Brush.linearGradient(listOf(pal.light, pal.mid), Offset(x - wid, y - len * 0.8f), Offset(x, y)))
+                if (vein && len > 5f) {
+                    val vw = maxOf(0.3f, wid * 0.1f)
+                    val rib = Path().apply { moveTo(x, y - len * 0.04f); quadraticTo(x + wid * 0.06f, y - len * 0.5f, tipX - wid * 0.05f, tipY + len * 0.12f) }
+                    drawPath(rib, pal.dark.copy(alpha = 0.5f), style = Stroke(vw, cap = StrokeCap.Round))
+                    if (len > 9f) for (i in 1..3) {
+                        val t = 0.22f + i * 0.17f
+                        val vx = x + wid * 0.05f * t * 2; val vy = y - len * t
+                        drawLine(pal.dark.copy(alpha = 0.28f), Offset(vx, vy), Offset(vx - wid * 0.55f, vy - len * 0.1f), strokeWidth = vw * 0.7f, cap = StrokeCap.Round)
+                        drawLine(pal.dark.copy(alpha = 0.22f), Offset(vx, vy), Offset(vx + wid * 0.55f, vy - len * 0.1f), strokeWidth = vw * 0.7f, cap = StrokeCap.Round)
+                    }
+                }
             }
         }
 
-        /** Esfera de folhagem: sombra, corpo com degradê radial e brilho no alto à esquerda. */
+        /** Tufo de folhagem: volume em degradê, sombra embaixo e folhinhas claras na borda de cima. */
         fun puff(x: Float, y: Float, rad: Float, pal: Leaf) {
-            d.drawCircle(pal.dark, rad, Offset(x + rad * 0.08f, y + rad * 0.1f))
+            // sombra que o tufo projeta sobre os de trás
+            d.drawCircle(lerp(pal.dark, Color.Black, 0.12f), rad * 0.96f, Offset(x + rad * 0.08f, y + rad * 0.16f))
             d.drawCircle(
-                Brush.radialGradient(listOf(pal.light, pal.mid, pal.dark), Offset(x - rad * 0.4f, y - rad * 0.45f), rad * 1.5f),
-                rad * 0.9f, Offset(x - rad * 0.05f, y - rad * 0.06f),
+                Brush.radialGradient(listOf(pal.light, pal.mid, pal.dark), Offset(x - rad * 0.35f, y - rad * 0.45f), rad * 1.45f),
+                rad, Offset(x, y),
             )
+            // folhinhas recortando a borda iluminada
+            val m = (5 + rad / 2f).toInt().coerceAtMost(9)
+            for (i in 0 until m) {
+                val ang = -170f + i * (160f / (m - 1))
+                val rr = Math.toRadians(ang.toDouble())
+                val ex = x + cos(rr).toFloat() * rad * 0.86f; val ey = y + sin(rr).toFloat() * rad * 0.86f
+                leaf(ex, ey, rad * 0.55f, rad * 0.22f, ang + 90f + (r.nextFloat() - 0.5f) * 20f, Leaf(pal.light, lerp(pal.light, pal.mid, 0.5f), pal.mid), vein = false)
+            }
+            d.drawOval(Color.White.copy(alpha = 0.07f), Offset(x - rad * 0.55f, y - rad * 0.7f), Size(rad * 0.5f, rad * 0.26f))
         }
 
-        /** Copa: várias esferas sobrepostas dentro de uma elipse, das de baixo para as de cima. */
+        /**
+         * Copa: uma silhueta escura que une tudo, tufos de folhagem de trás para a frente (os de
+         * baixo mais escuros, os do alto pegando luz) e folhas soltas na borda.
+         */
         fun canopy(cx: Float, cy: Float, rx: Float, ry: Float, pal: Leaf, n: Int, density: Float = 1f): List<Offset> {
             val count = (n * density).toInt().coerceAtLeast(3)
             val pts = List(count) {
-                val a = r.nextFloat() * 2 * PI.toFloat(); val m = kotlin.math.sqrt(r.nextFloat()) * 0.72f
+                val a = r.nextFloat() * 2 * PI.toFloat(); val m = kotlin.math.sqrt(r.nextFloat()) * 0.7f
                 Offset(cx + cos(a) * rx * m, cy + sin(a) * ry * m)
             }.sortedByDescending { it.y }
-            val base = minOf(rx, ry) * 0.48f
-            // silhueta escura por trás, para unir as esferas
-            d.drawOval(pal.dark, Offset(cx - rx * 0.92f, cy - ry * 0.82f), Size(rx * 1.84f, ry * 1.72f))
-            pts.forEach { p -> puff(p.x, p.y, base * (0.75f + r.nextFloat() * 0.45f), pal) }
-            // pontas de folha na borda, para a silhueta não ficar uma bola lisa
-            repeat((count * 1.4f).toInt()) {
+            val base = minOf(rx, ry) * 0.5f
+            // sombra da copa no tronco e silhueta
+            d.drawOval(pal.dark, Offset(cx - rx * 0.78f, cy - ry * 0.7f), Size(rx * 1.56f, ry * 1.45f))
+            d.drawOval(Color.Black.copy(alpha = 0.12f), Offset(cx - rx * 0.7f, cy + ry * 0.35f), Size(rx * 1.4f, ry * 0.55f))
+            // folhas na borda, por trás dos tufos
+            repeat((count * 1.6f).toInt()) {
                 val a = r.nextFloat() * 2 * PI.toFloat()
-                val ex = cx + cos(a) * rx * 0.95f; val ey = cy + sin(a) * ry * 0.92f
-                if (ey < cy + ry * 0.6f) leaf(ex, ey, 4.5f + r.nextFloat() * 2f, 1.8f, Math.toDegrees(a.toDouble()).toFloat() + 90f, pal, vein = false)
+                val ex = cx + cos(a) * rx * 0.88f; val ey = cy + sin(a) * ry * 0.85f
+                if (ey < cy + ry * 0.55f) leaf(ex, ey, 5.5f + r.nextFloat() * 2.5f, 2.2f, Math.toDegrees(a.toDouble()).toFloat() + 90f, pal, vein = false)
             }
-            // brilhos
-            pts.filter { it.y < cy }.take(4).forEach { p ->
-                d.drawOval(pal.light.copy(alpha = 0.55f), Offset(p.x - base * 0.55f, p.y - base * 0.55f), Size(base * 0.55f, base * 0.32f))
+            pts.forEach { p ->
+                val shade = ((p.y - (cy - ry)) / (2 * ry)).coerceIn(0f, 1f)
+                val tuft = Leaf(lerp(pal.light, pal.mid, shade * 0.5f), lerp(pal.mid, pal.dark, shade * 0.4f), pal.dark)
+                puff(p.x, p.y, base * (0.7f + r.nextFloat() * 0.4f), tuft)
             }
+            // luz de borda no alto à esquerda
+            d.drawArc(pal.light.copy(alpha = 0.35f), 195f, 70f, false, Offset(cx - rx * 0.9f, cy - ry * 0.85f), Size(rx * 1.8f, ry * 1.7f), style = Stroke(1.1f, cap = StrokeCap.Round))
             return pts
         }
 
@@ -191,6 +235,22 @@ object PlantPainter {
                 close()
             }
             d.drawPath(p, Brush.horizontalGradient(listOf(pal.light, pal.mid, pal.dark), minOf(x0, x1) - w0 / 2, maxOf(x0, x1) + w0 / 2))
+            // raízes que se abrem no chão e sulcos da casca
+            if (w0 > 3.5f) {
+                val root = Path().apply { moveTo(x0 - w0 / 2, y0); quadraticTo(x0 - w0 * 0.55f, y0 - 1.2f, x0 - w0 * 1.05f, y0 + 0.4f); lineTo(x0 - w0 * 0.2f, y0 + 0.4f); close() }
+                d.drawPath(root, pal.mid)
+                val root2 = Path().apply { moveTo(x0 + w0 / 2, y0); quadraticTo(x0 + w0 * 0.55f, y0 - 1.2f, x0 + w0 * 1.0f, y0 + 0.4f); lineTo(x0 + w0 * 0.2f, y0 + 0.4f); close() }
+                d.drawPath(root2, pal.dark)
+                for (i in 0..2) {
+                    val f = -0.22f + i * 0.2f
+                    val gp = Path().apply {
+                        moveTo(x0 + f * w0, y0 - 1f)
+                        quadraticTo(mx + f * (w0 + w1) / 2 + 0.6f, my, x1 + f * w1, y1 + 1.5f)
+                    }
+                    d.drawPath(gp, pal.dark.copy(alpha = 0.32f), style = Stroke(0.35f, cap = StrokeCap.Round))
+                }
+                d.drawLine(pal.light.copy(alpha = 0.55f), Offset(x0 - w0 * 0.3f, y0 - 2f), Offset(x1 - w1 * 0.3f, y1 + 2f), strokeWidth = 0.5f, cap = StrokeCap.Round)
+            }
         }
 
         fun branch(x0: Float, y0: Float, x1: Float, y1: Float, w: Float, pal: Leaf) {
@@ -198,16 +258,29 @@ object PlantPainter {
             d.drawLine(pal.mid, Offset(x0 - w * 0.15f, y0), Offset(x1 - w * 0.15f, y1), strokeWidth = w * 0.6f, cap = StrokeCap.Round)
         }
 
-        /** Flor de pétalas arredondadas, com miolo. */
+        /** Flor: pétalas em gota com base mais escura, brilho na ponta, miolo com estames. */
         fun flower(x: Float, y: Float, rad: Float, petal: Color, center: Color, petals: Int = 5, turn: Float = 0f) {
-            val light = lerp(petal, Color.White, 0.45f)
+            val light = lerp(petal, Color.White, 0.5f)
+            val deep = lerp(petal, Color.Black, 0.22f)
             for (i in 0 until petals) {
                 val a = turn + i * 360f / petals
                 d.rotate(a, Offset(x, y)) {
-                    drawOval(Brush.verticalGradient(listOf(light, petal), y - rad, y), Offset(x - rad * 0.42f, y - rad), Size(rad * 0.84f, rad * 1.05f))
+                    val w = rad * (if (petals > 8) 0.34f else 0.5f)
+                    val pp = Path().apply {
+                        moveTo(x, y)
+                        cubicTo(x - w * 1.1f, y - rad * 0.35f, x - w, y - rad * 0.95f, x, y - rad * 1.05f)
+                        cubicTo(x + w, y - rad * 0.95f, x + w * 1.1f, y - rad * 0.35f, x, y)
+                        close()
+                    }
+                    drawPath(pp, Brush.verticalGradient(listOf(light, petal, deep), y - rad * 1.05f, y))
+                    if (rad > 2.2f) drawLine(deep.copy(alpha = 0.3f), Offset(x, y - rad * 0.2f), Offset(x, y - rad * 0.75f), strokeWidth = rad * 0.05f)
                 }
             }
-            d.drawCircle(Brush.radialGradient(listOf(lerp(center, Color.White, 0.35f), center), Offset(x - rad * 0.1f, y - rad * 0.1f), rad * 0.4f), rad * 0.33f, Offset(x, y))
+            d.drawCircle(Brush.radialGradient(listOf(lerp(center, Color.White, 0.4f), center, lerp(center, Color.Black, 0.3f)), Offset(x - rad * 0.1f, y - rad * 0.12f), rad * 0.42f), rad * 0.3f, Offset(x, y))
+            if (rad > 2.5f) for (i in 0 until 6) {
+                val aa = i * PI / 3 + turn
+                d.drawCircle(lerp(center, Color.Black, 0.35f), rad * 0.045f, Offset(x + cos(aa).toFloat() * rad * 0.17f, y + sin(aa).toFloat() * rad * 0.17f))
+            }
         }
 
         /** Fruto redondo ou oval com brilho especular. */
@@ -417,13 +490,20 @@ object PlantPainter {
             if (blooming) stems.forEachIndexed { i, e -> if (peak || i % 2 == 0) rose(e.x, e.y, if (peak) 4.2f else 3.2f) }
         }
 
+        /** Rosa vista de lado e de cima: sépalas, pétalas externas abertas e o botão central em camadas. */
         fun rose(x: Float, y: Float, rad: Float) {
-            val base = c(0xE0566E); val dark = c(0xA8304A); val light = c(0xF59AA8)
-            d.drawCircle(Brush.radialGradient(listOf(light, base, dark), Offset(x - rad * 0.3f, y - rad * 0.3f), rad * 1.3f), rad, Offset(x, y))
-            // pétalas em espiral
-            d.drawArc(dark, 200f, 220f, false, Offset(x - rad * 0.65f, y - rad * 0.6f), Size(rad * 1.3f, rad * 1.2f), style = Stroke(0.5f, cap = StrokeCap.Round))
-            d.drawArc(dark, 20f, 200f, false, Offset(x - rad * 0.35f, y - rad * 0.35f), Size(rad * 0.7f, rad * 0.7f), style = Stroke(0.45f, cap = StrokeCap.Round))
-            d.drawCircle(light.copy(alpha = 0.7f), rad * 0.18f, Offset(x - rad * 0.15f, y - rad * 0.2f))
+            val base = c(0xD9485F); val dark = c(0x9E2840); val light = c(0xF6A3B0)
+            leaf(x, y + rad * 0.6f, rad * 0.9f, rad * 0.3f, 150f, g, vein = false)
+            leaf(x, y + rad * 0.6f, rad * 0.9f, rad * 0.3f, -150f, g, vein = false)
+            for (i in 0 until 5) {
+                val a = i * 72.0 * PI / 180 + 0.3
+                val px = x + cos(a).toFloat() * rad * 0.5f; val py = y + sin(a).toFloat() * rad * 0.42f
+                d.drawCircle(Brush.radialGradient(listOf(light, base, dark), Offset(px - rad * 0.2f, py - rad * 0.25f), rad * 0.8f), rad * 0.55f, Offset(px, py))
+            }
+            d.drawCircle(Brush.radialGradient(listOf(base, dark), Offset(x, y - rad * 0.1f), rad * 0.6f), rad * 0.5f, Offset(x, y - rad * 0.05f))
+            d.drawArc(light, 190f, 160f, false, Offset(x - rad * 0.38f, y - rad * 0.4f), Size(rad * 0.76f, rad * 0.6f), style = Stroke(rad * 0.12f, cap = StrokeCap.Round))
+            d.drawArc(dark, 20f, 150f, false, Offset(x - rad * 0.22f, y - rad * 0.22f), Size(rad * 0.44f, rad * 0.36f), style = Stroke(rad * 0.08f, cap = StrokeCap.Round))
+            d.drawCircle(light.copy(alpha = 0.6f), rad * 0.1f, Offset(x - rad * 0.25f, y - rad * 0.35f))
         }
 
         fun begonia() {

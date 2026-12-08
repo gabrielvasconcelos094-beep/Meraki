@@ -50,6 +50,14 @@ fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Un
         Text(gardenSentence(garden), style = Meraki.type.reading, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 2.dp))
 
         GardenView(garden, data.settings.teasing, onOpenPlant)
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val pixel = Meraki.isPixel
+        val night = Meraki.colors.isDark
+        val failed = stringResource(R.string.share_garden_error)
+        PillButton(stringResource(R.string.share_garden), {
+            runCatching { app.meraki.share.GardenImage.share(ctx, garden, today, pixel, night) }
+                .onFailure { android.widget.Toast.makeText(ctx, failed, android.widget.Toast.LENGTH_SHORT).show() }
+        }, primary = false, icon = PixelIcons.Share)
 
         if (garden.plants.isEmpty()) {
             EmptyCard(
@@ -66,6 +74,7 @@ fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Un
         SurfaceCard(padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 HowLine(stringResource(R.string.garden_how_area), SpeciesLook("ipe_amarelo", 4, 0, 3))
+                HowLine(stringResource(R.string.garden_how_thirsty), SpeciesLook("roseira", 3, 0, 4, thirsty = true))
                 HowLine(stringResource(R.string.garden_how_sick), SpeciesLook("laranjeira", 3, 1, 5))
                 HowLine(stringResource(R.string.garden_how_dead), SpeciesLook("mangueira", 3, 3, 8))
                 HowLine(stringResource(R.string.garden_how_week), SpeciesLook("girassol", 4, 0, 2))
@@ -78,7 +87,8 @@ fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Un
 private fun gardenSentence(g: Garden): String = when {
     g.plants.isEmpty() -> stringResource(R.string.garden_sentence_empty)
     g.plants.any { it.health == Health.Dead } -> stringResource(R.string.garden_sentence_dead)
-    g.plants.any { it.health != Health.Healthy } -> stringResource(R.string.garden_sentence_sick)
+    g.plants.any { it.health >= Health.Sick } -> stringResource(R.string.garden_sentence_sick)
+    g.plants.any { it.health == Health.Thirsty } -> stringResource(R.string.garden_sentence_thirsty)
     g.mood == Mood.FlowerRain -> stringResource(R.string.mood_rain)
     g.mood == Mood.Hummingbird -> stringResource(R.string.mood_hummingbird)
     g.plants.any { it.stage == PlantStage.Peak } -> stringResource(R.string.garden_care_flourishing)
@@ -95,7 +105,7 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
         garden.plants.isEmpty() -> 1
         garden.plants.any { it.health == Health.Dead } -> 0
         garden.mood == Mood.FlowerRain || garden.mood == Mood.Hummingbird -> 3
-        garden.plants.any { it.health != Health.Healthy } -> 1
+        garden.plants.any { it.health >= Health.Sick } -> 1
         else -> 2
     }
     val pixel = Meraki.isPixel
@@ -252,7 +262,7 @@ private fun PlantCard(p: AreaPlant, onClick: () -> Unit) {
             Text(p.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = Meraki.colors.ink)
             Text(speciesName(p.species) + " · " + stageName(p.stage, p.species), style = Meraki.type.support, color = Meraki.colors.ink2)
             HealthTag(p)
-            p.week.percent?.let { ProgressBar(it / 100f, ProjectPalette.byKey(if (it <= 30) "argila" else "salvia"), segments = 10) }
+            p.week?.let { ShareBar(it.done, it.lost, height = 6.dp) }
         }
         PixelIcon(PixelIcons.Next, Meraki.colors.ink3, size = 16.dp)
     }
@@ -262,6 +272,7 @@ private fun PlantCard(p: AreaPlant, onClick: () -> Unit) {
 fun HealthTag(p: AreaPlant) {
     val (text, color) = when (p.health) {
         Health.Healthy -> stringResource(R.string.health_ok) to Meraki.colors.brand
+        Health.Thirsty -> stringResource(R.string.health_thirsty, p.failing, p.items) to Color(0xFF9A8A3A)
         Health.Sick -> stringResource(R.string.health_sick, p.failing, p.items) to Color(0xFFC9962A)
         Health.VerySick -> stringResource(R.string.health_very_sick, p.failing, p.items) to Color(0xFFC0683A)
         Health.Dead -> stringResource(R.string.health_dead) to Color(0xFF8C3A34)

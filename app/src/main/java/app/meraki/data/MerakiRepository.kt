@@ -118,9 +118,33 @@ class MerakiRepository(
         )
     }
 
-    /** Atualiza só o andamento da meta (quanto já foi; marcar como alcançada). */
-    fun updateGoal(projectId: String, change: (Goal) -> Goal) = edit { d, now ->
-        d.copy(projects = d.projects.replace({ it.id == projectId }) { p -> p.goal?.let { p.copy(goal = change(it), updatedAt = now) } ?: p })
+    /** Cria ou altera uma meta do projeto (sem id, é nova). */
+    fun saveGoal(projectId: String, goal: Goal) = edit { d, now ->
+        d.copy(projects = d.projects.replace({ it.id == projectId }) { p ->
+            val g = if (goal.id.isBlank()) goal.copy(id = newId()) else goal
+            val goals = if (p.goals.any { it.id == g.id }) p.goals.map { if (it.id == g.id) g else it } else p.goals + g
+            p.copy(goals = goals, updatedAt = now)
+        })
+    }
+
+    /** Atualiza o andamento de uma meta (quanto já foi; alcançada; encerrada). */
+    fun updateGoal(projectId: String, goalId: String, change: (Goal) -> Goal) = edit { d, now ->
+        d.copy(projects = d.projects.replace({ it.id == projectId }) { p ->
+            p.copy(goals = p.goals.map { if (it.id == goalId) change(it) else it }, updatedAt = now)
+        })
+    }
+
+    fun deleteGoal(projectId: String, goalId: String) = edit { d, now ->
+        d.copy(projects = d.projects.replace({ it.id == projectId }) { p -> p.copy(goals = p.goals.filter { it.id != goalId }, updatedAt = now) })
+    }
+
+    /** Repete uma meta da semana ou do mês no período atual, com o andamento zerado. */
+    fun repeatGoal(projectId: String, goalId: String, today: LocalDate) = edit { d, now ->
+        d.copy(projects = d.projects.replace({ it.id == projectId }) { p ->
+            val g = p.goals.firstOrNull { it.id == goalId } ?: return@replace p
+            val (start, end) = Goal.range(g.period, today)
+            p.copy(goals = p.goals + g.copy(id = newId(), current = 0, achievedOn = null, closedOn = null, start = start ?: today, end = end), updatedAt = now)
+        })
     }
 
     // Atividades

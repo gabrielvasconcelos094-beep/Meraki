@@ -5,6 +5,11 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import app.meraki.designsystem.UiStyle
 import app.meraki.data.MerakiRepository
 import app.meraki.data.MerakiStore
@@ -70,5 +75,30 @@ class ScreensScreenshotTest {
     @Test fun gardenPixel() = capture(Destination.Garden, dark = false, style = UiStyle.Pixel)
     @Test fun settingsLight() = capture(Destination.Today, dark = false, name = "ajustes") {
         compose.onNodeWithContentDescription("Ajustes").performClick()
+    }
+    @Test fun projectGoals() = capture(Destination.Projects, dark = false, name = "projeto-metas") {
+        compose.onNodeWithText("Dissertação de mestrado", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Nova meta").performScrollTo()
+    }
+    @Test fun guide() = capture(Destination.Today, dark = false, name = "guia") {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Como o Meraki se organiza").let { it[it.fetchSemanticsNodes().size - 1] }.performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Um exemplo: estudar literatura").performScrollTo()
+    }
+
+    /** A imagem que sai ao compartilhar o jardim (claro, escuro e pixel). */
+    @Test fun sharedGardenImage() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val garden = app.meraki.core.model.GardenBuilder.build(SampleData.data, SampleData.today)
+        listOf(Triple(false, false, "claro"), Triple(false, true, "escuro"), Triple(true, false, "pixel")).forEach { (pixel, night, name) ->
+            app.meraki.designsystem.ProjectPalette.style = if (pixel) UiStyle.Pixel else UiStyle.Organic
+            val bmp = app.meraki.share.GardenImage.render(ctx, garden, SampleData.today, pixel, night)
+            java.io.File("build/preview").mkdirs()
+            java.io.File("build/preview/jardim-compartilhado-$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        app.meraki.designsystem.ProjectPalette.style = UiStyle.Organic
     }
 }

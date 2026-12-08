@@ -42,14 +42,14 @@ class RepositoryTest {
 
     /** Um backup da 0.3 (schema 2, sem os campos novos) abre na 0.4 com os valores padrão. */
     @Test fun schema2BackupOpensWithDefaults() {
-        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "note", "tagIds", "auto")
+        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto")
         fun strip(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
             is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonObject(e.filterKeys { it !in newKeys }.mapValues { strip(it.value) })
             is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { strip(it) })
             else -> e
         }
         val current = kotlinx.serialization.json.Json.parseToJsonElement(Backup.export(SampleData.data, "0.3.2", SampleData.now))
-        val old = strip(current).toString().replace("\"schemaVersion\":3", "\"schemaVersion\":2")
+        val old = strip(current).toString().replace("\"schemaVersion\":4", "\"schemaVersion\":2")
         assertTrue(old.contains("\"schemaVersion\":2") && !old.contains("dayStartHour"))
         val backup = (Backup.parse(old) as BackupResult.Ok).backup
         assertEquals(SampleData.data.misses.size, backup.data.misses.size)
@@ -57,6 +57,19 @@ class RepositoryTest {
         assertEquals(app.meraki.core.model.VisualStyle.Organic, backup.data.settings.style)
         assertTrue(backup.data.skips.isEmpty() && backup.data.tags.isEmpty() && backup.data.closedThrough == null)
         assertTrue(backup.data.misses.all { it.note.isEmpty() && it.tagIds.isEmpty() && !it.auto })
+    }
+
+    /** Um backup da 0.4 (schema 3, meta única) abre na 0.5 com a meta na lista de metas. */
+    @Test fun schema3GoalIsMigratedOnRestore() {
+        val p = SampleData.data.liveProjects.first()
+        val legacy = app.meraki.core.model.Goal(kind = app.meraki.core.model.GoalKind.Quantitative, text = "Ler 6 livros", target = 6, current = 2)
+        val data = SampleData.data.copy(schemaVersion = 3, projects = SampleData.data.projects.map { if (it.id == p.id) it.copy(goal = legacy, goals = emptyList()) else it })
+        val backup = (Backup.parse(Backup.export(data, "0.4.0", SampleData.now)) as BackupResult.Ok).backup
+        val migrated = backup.data.projects.first { it.id == p.id }
+        assertEquals(null, migrated.goal)
+        assertEquals("Ler 6 livros", migrated.goals.single().text)
+        assertEquals(2, migrated.goals.single().current)
+        assertEquals(4, backup.data.schemaVersion)
     }
 
     @Test fun garbageIsNotABackup() {

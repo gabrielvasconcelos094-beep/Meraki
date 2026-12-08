@@ -425,3 +425,21 @@ fun Divider() {
             },
     )
 }
+
+/**
+ * Barra em três partes: feito (verde), em aberto (vazio) e perdido (vermelho, à direita). O que
+ * está em aberto fica no meio, entre o que já aconteceu e o que já se perdeu.
+ */
+@Composable
+fun ShareBar(done: Double, lost: Double, height: androidx.compose.ui.unit.Dp = 10.dp) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(height / 2)
+    Row(
+        Modifier.fillMaxWidth().height(height).clip(shape).background(Meraki.colors.sunken)
+            .semantics { contentDescription = "${(done * 100).toInt()}%" },
+    ) {
+        val d = done.toFloat().coerceIn(0f, 1f); val l = lost.toFloat().coerceIn(0f, 1f - d); val o = (1f - d - l).coerceAtLeast(0f)
+        if (d > 0f) Box(Modifier.weight(d).fillMaxHeight().background(MarkColors.Done))
+        if (o > 0f) Box(Modifier.weight(o).fillMaxHeight())
+        if (l > 0f) Box(Modifier.weight(l).fillMaxHeight().background(MarkColors.Missed.copy(alpha = 0.85f)))
+    }
+}

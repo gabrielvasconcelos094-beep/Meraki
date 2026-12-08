@@ -23,7 +23,7 @@ class MerakiStore(private val dir: File) {
         val base = file.baseFile
         if (!base.exists()) return MerakiData()
         return try {
-            MerakiJson.decodeFromString(MerakiData.serializer(), file.readFully().decodeToString())
+            app.meraki.core.model.Migrations.upgrade(MerakiJson.decodeFromString(MerakiData.serializer(), file.readFully().decodeToString()))
         } catch (e: Exception) {
             base.copyTo(File(dir, "meraki-ilegivel-${System.currentTimeMillis()}.json"), overwrite = false)
             MerakiData()

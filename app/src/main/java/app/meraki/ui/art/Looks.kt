@@ -3,6 +3,7 @@ package app.meraki.ui.art
 import app.meraki.core.model.AreaPlant
 import app.meraki.core.model.Garden
 import app.meraki.core.model.GardenBuilder
+import app.meraki.core.model.Health
 import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Project
 import app.meraki.core.model.ProjectState
@@ -23,7 +24,12 @@ fun flowerColor(colorKey: String): Int = when (colorKey) {
     else -> ProjectPalette.byKey(colorKey).accent.px()
 }
 
-fun AreaPlant.look(): SpeciesLook = SpeciesLook(species.key, stage.ordinal, health.ordinal, seedOf(areaId))
+/** Saúde no desenho: 0 saudável (com sede é saudável murcha), 1 doente, 2 muito doente, 3 morta. */
+fun AreaPlant.look(): SpeciesLook = SpeciesLook(
+    species.key, stage.ordinal,
+    when (health) { Health.Healthy, Health.Thirsty -> 0; Health.Sick -> 1; Health.VerySick -> 2; Health.Dead -> 3 },
+    seedOf(areaId), thirsty = health == Health.Thirsty,
+)
 
 fun speciesPreview(species: Species, stage: Int = 4): SpeciesLook = SpeciesLook(species.key, stage, 0, 11L + species.ordinal)
 

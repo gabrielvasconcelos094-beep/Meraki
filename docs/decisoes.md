@@ -232,3 +232,29 @@ Texto livre + **marcadores** (`Tag`) reutilizáveis num "não feito": escolher o
 - **Orgânico (minimalista escandinavo)**, a partir da logo (folha que vira ✓, círculo dourado aberto, estrela de quatro pontas): papel marfim, oliva da logo como cor de marca, terracota como acento, dourado nos detalhes; paleta dos projetos em tons pastéis naturais (sálvia, manteiga, terracota, rosa suave…), com contraste AA nos textos pequenos. Títulos em **Fraunces** suave (OFL), texto em Figtree. Cartões de cantos macios com borda fina e sombra difusa; botões em cápsula; ícones de traço fino redesenhados; barra de navegação clara flutuante; divisórias e barras de progresso contínuas.
 - **Plantas ilustradas em vetor** (`PlantPainter`): as 15 espécies com silhueta própria, volume em camadas, luz do alto à esquerda, flores e frutos com brilho; mesmos estágios e estados de saúde. Jardim, faixa do Hoje, canteiros dos projetos, bichos (beija-flor, fantasma, chuva de flores, sino) e o PDF também ganharam versão vetorial. O widget acompanha o estilo.
 - **Ícone do app** feito com a logo enviada pelo usuário, sem alterá-la (camada adaptativa sobre o creme da própria logo, e camada monocromática para ícones temáticos).
+
+## D-023 · Percentuais em três partes: feito, perdido, em aberto 🟡 (proposta)
+
+- Cada compromisso da semana (prática ou atividade com data na semana) **pesa igual** no plano.
+- "Em aberto" (ainda alcançável) nunca é cobrado; "perdido" só quando já não cabe na semana.
+- Práticas "N× por semana" esperam ⌊N × dias ativos / 7⌋; dias neutros tiram o dia dos disponíveis, não a meta.
+- Atividades sem data concluídas aparecem como **extras**, fora do percentual. Sem nada previsto, nenhum número.
+- Constância usa o mesmo cálculo semana a semana. Detalhes em `docs/auditoria-0.5.md`.
+
+## D-024 · Estado "com sede" no jardim 🟡 (proposta)
+
+Entre saudável e doente: a área perdeu algo nesta semana, ou ao menos 25 % dos itens têm falta recente em aberto. Folhas caídas e desbotadas no estilo orgânico (o pixel não muda). Limiares de doença inalterados.
+
+## D-025 · Metas por período ✅ (pedido do usuário) · regras 🟡 (proposta)
+
+- Várias metas por projeto, separadas da frequência; alcançar uma meta não conclui o projeto.
+- 🟡 Período semana (termina no domingo), mês (último dia) ou datas escolhidas. Semana e mês encerrados sem alcançar → **não alcançada**; datas escolhidas → **atrasada** até ser alcançada ou encerrada.
+- 🟡 Migração: a meta única antiga vira uma meta de datas escolhidas (início do projeto → prazo). Esquema 4.
+
+## D-026 · Uma regra de cor e paleta ampliada 🟡 (proposta)
+
+Prática e atividade usam a cor do projeto; sem projeto, a cor própria da prática; senão neutro (`colorKeyOf`), no quadro, no PDF, no widget e nas listas. Paleta de 12 para 19 cores (carmim, coral, ouro, folha, petróleo, índigo, ameixa), nos dois estilos. Cores já escolhidas não mudam; novas áreas e práticas sugerem uma cor ainda não usada.
+
+## D-027 · Compartilhar o jardim como imagem 🟡 (proposta)
+
+PNG de 1440 px desenhado fora da tela (sem barras nem botões), com nomes das plantas, data e "Meraki", enviado pela folha de compartilhamento do Android via `FileProvider` (pasta de cache). Nenhuma permissão nova.

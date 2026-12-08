@@ -166,7 +166,9 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
         override fun addTask(projectId: String?) { sheet = Sheet.Capture(CaptureTab.Task, projectId = projectId, date = null) }
         override fun addPractice(projectId: String) { sheet = Sheet.Capture(CaptureTab.Practice, projectId = projectId) }
         override fun addNote(projectId: String) { sheet = Sheet.Capture(CaptureTab.Note, projectId = projectId) }
-        override fun updateGoal(projectId: String, change: (app.meraki.core.model.Goal) -> app.meraki.core.model.Goal) = repo.updateGoal(projectId, change)
+        override fun openGoal(projectId: String, goalId: String?) { sheet = Sheet.Goal(projectId, goalId) }
+        override fun updateGoal(projectId: String, goalId: String, change: (app.meraki.core.model.Goal) -> app.meraki.core.model.Goal) = repo.updateGoal(projectId, goalId, change)
+        override fun repeatGoal(projectId: String, goalId: String) = repo.repeatGoal(projectId, goalId, today)
     }
 
     Box(Modifier.fillMaxSize().background(Meraki.colors.ground)) {

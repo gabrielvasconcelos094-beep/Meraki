@@ -9,6 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.meraki.R
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import app.meraki.core.model.*
 import app.meraki.core.model.MerakiData
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.*
@@ -32,7 +35,9 @@ interface ProjectActions {
     fun addTask(projectId: String?)
     fun addPractice(projectId: String)
     fun addNote(projectId: String)
-    fun updateGoal(projectId: String, change: (app.meraki.core.model.Goal) -> app.meraki.core.model.Goal)
+    fun openGoal(projectId: String, goalId: String?)
+    fun updateGoal(projectId: String, goalId: String, change: (Goal) -> Goal)
+    fun repeatGoal(projectId: String, goalId: String)
 }
 
 /** Detalhe de um projeto; com `projectId` nulo, mostra "A organizar" (atividades sem projeto). */
@@ -79,7 +84,7 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
             if (project.description.isNotBlank()) {
                 Text(project.description, style = Meraki.type.reading, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 4.dp))
             }
-            GoalCard(project, today, { actions.editProject(project.id) }, { change -> actions.updateGoal(project.id, change) })
+            GoalsSection(project, today, actions)
             val practices = data.livePractices.filter { it.projectId == project.id }
             SectionLabel(stringResource(R.string.section_rhythm), icon = PixelIcons.Flower)
             SectionHelp(stringResource(R.string.section_rhythm_help))
@@ -142,59 +147,106 @@ private fun SectionHelp(text: String) {
     Text(text, style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp).offset(y = (-6).dp))
 }
 
-/** A meta do projeto: o que se quer alcançar, com o andamento quando há um número. */
+/**
+ * As metas do projeto: as atuais (em andamento ou atrasadas), cada uma com o seu período e o
+ * andamento, e o histórico das que passaram. Uma meta não conclui o projeto.
+ */
 @Composable
-private fun GoalCard(project: app.meraki.core.model.Project, today: LocalDate, onEdit: () -> Unit, onChange: ((app.meraki.core.model.Goal) -> app.meraki.core.model.Goal) -> Unit) {
-    val goal = project.goal
-    SectionLabel(stringResource(R.string.goal_title), icon = PixelIcons.Goal)
-    if (goal == null) {
+private fun GoalsSection(project: Project, today: LocalDate, actions: ProjectActions) {
+    val current = project.goals.filter { it.isCurrent(today) }.sortedWith(compareBy(nullsLast()) { it.end })
+    val past = project.goals.filter { !it.isCurrent(today) }.sortedByDescending { it.achievedOn ?: it.closedOn ?: it.end }
+    var showPast by rememberSaveable { mutableStateOf(false) }
+    SectionLabel(stringResource(R.string.goals_title), icon = PixelIcons.Goal)
+    SectionHelp(stringResource(R.string.goals_help))
+    if (current.isEmpty()) {
         SurfaceCard(padding = PaddingValues(16.dp)) {
-            Text(stringResource(R.string.goal_empty), style = Meraki.type.support, color = Meraki.colors.ink2)
-            Spacer(Modifier.height(10.dp))
-            PillButton(stringResource(R.string.goal_define), onEdit, primary = false, icon = PixelIcons.Goal)
+            Text(stringResource(if (past.isEmpty()) R.string.goal_empty else R.string.goal_empty_now), style = Meraki.type.support, color = Meraki.colors.ink2)
         }
-        return
     }
-    val achieved = goal.achievedOn
+    current.forEach { g -> GoalCard(project, g, today, actions) }
+    PillButton(stringResource(R.string.goal_new), { actions.openGoal(project.id, null) }, primary = false, icon = PixelIcons.Add)
+    if (past.isNotEmpty()) {
+        Text(
+            stringResource(if (showPast) R.string.goals_history_hide else R.string.goals_history_show, past.size),
+            style = Meraki.type.bodyStrong, color = Meraki.colors.accent,
+            modifier = Modifier.padding(start = 4.dp).clickable { showPast = !showPast }.padding(vertical = 6.dp),
+        )
+        if (showPast) SurfaceCard {
+            past.forEachIndexed { i, g ->
+                if (i > 0) Divider()
+                PastGoalRow(project, g, today, actions)
+            }
+        }
+    }
+}
+
+@Composable
+fun goalStatusLabel(status: GoalStatus): Pair<String, Color> = when (status) {
+    GoalStatus.InProgress -> stringResource(R.string.goal_status_progress) to Meraki.colors.ink2
+    GoalStatus.Late -> stringResource(R.string.goal_status_late) to Color(0xFFB0762A)
+    GoalStatus.Achieved -> stringResource(R.string.goal_status_achieved) to MarkColors.Done
+    GoalStatus.NotAchieved -> stringResource(R.string.goal_status_missed) to MarkColors.Missed
+}
+
+@Composable
+private fun goalPeriodText(g: Goal, today: LocalDate): String = when {
+    g.period == GoalPeriod.Week -> stringResource(R.string.goal_period_week_of, g.start?.dayMonth().orEmpty())
+    g.period == GoalPeriod.Month -> g.start?.month?.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, PtBr)?.replaceFirstChar { it.uppercase() }.orEmpty() + " " + (g.start?.year ?: "")
+    g.end != null -> stringResource(R.string.goal_until, g.end!!.relative(today))
+    else -> stringResource(R.string.deadline_none)
+}
+
+@Composable
+private fun GoalCard(project: Project, goal: Goal, today: LocalDate, actions: ProjectActions) {
+    val status = goal.status(today)
+    val (statusText, statusColor) = goalStatusLabel(status)
+    val change = { f: (Goal) -> Goal -> actions.updateGoal(project.id, goal.id, f) }
     SurfaceCard(padding = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(
-                    when (goal.kind) {
-                        app.meraki.core.model.GoalKind.Qualitative -> R.string.goal_kind_qualitative
-                        app.meraki.core.model.GoalKind.Concrete -> R.string.goal_kind_concrete
-                        app.meraki.core.model.GoalKind.Quantitative -> R.string.goal_kind_quantitative
-                    },
-                ).uppercase(PtBr) + (project.targetDate?.let { " · " + stringResource(R.string.goal_until, it.relative(today)) } ?: ""),
-                style = pixelLabel(0.75f),
-                color = Meraki.colors.accent,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(goalPeriodText(goal, today).uppercase(PtBr), style = pixelLabel(0.75f), color = Meraki.colors.accent, modifier = Modifier.weight(1f))
+                Text(statusText, style = Meraki.type.caption, color = statusColor)
+                Spacer(Modifier.width(6.dp))
+                IconTile(PixelIcons.Edit, stringResource(R.string.sheet_edit_goal), { actions.openGoal(project.id, goal.id) }, size = 30.dp, tint = Meraki.colors.ink2)
+            }
             if (goal.text.isNotBlank()) Text(goal.text, style = Meraki.type.reading, color = Meraki.colors.ink)
             val target = goal.target
-            if (goal.kind == app.meraki.core.model.GoalKind.Quantitative && target != null && target > 0) {
+            if (goal.kind == GoalKind.Quantitative && target != null && target > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(PixelIcons.Previous, stringResource(R.string.a11y_goal_minus), { onChange { it.copy(current = (it.current - 1).coerceAtLeast(0), achievedOn = null) } }, size = 34.dp, tint = Meraki.colors.ink2)
+                    IconTile(PixelIcons.Previous, stringResource(R.string.a11y_goal_minus), { change { it.copy(current = (it.current - 1).coerceAtLeast(0), achievedOn = null) } }, size = 34.dp, tint = Meraki.colors.ink2)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.goal_progress, goal.current, target, goal.unit), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                        Text(stringResource(R.string.goal_progress, goal.current, target, goal.unit) + " · " + ((goal.progress ?: 0.0) * 100).toInt() + "%", style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
                         ProgressBar(goal.progress?.toFloat() ?: 0f, ProjectPalette.byKey(project.colorKey), segments = target.coerceIn(4, 20))
                     }
                     Spacer(Modifier.width(10.dp))
                     IconTile(PixelIcons.Add, stringResource(R.string.a11y_goal_plus), {
-                        onChange { g -> val n = g.current + 1; val t = g.target; g.copy(current = n, achievedOn = if (t != null && n >= t) (g.achievedOn ?: today) else g.achievedOn) }
+                        change { g -> val n = g.current + 1; val t = g.target; g.copy(current = n, achievedOn = if (t != null && n >= t) (g.achievedOn ?: today) else g.achievedOn) }
                     }, size = 34.dp, tint = Meraki.colors.ink2)
                 }
             }
-            if (achieved != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Sparkle(Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.goal_achieved, achieved.dayMonth()), style = Meraki.type.bodyStrong, color = MarkColors.Done, modifier = Modifier.weight(1f))
-                    Chip(stringResource(R.string.goal_reopen), false, { onChange { it.copy(achievedOn = null) } })
-                }
-            } else {
-                Chip(stringResource(R.string.goal_mark_achieved), false, { onChange { it.copy(achievedOn = today) } }, leading = { Sparkle(Modifier.size(14.dp)) })
+            ChipRow {
+                Chip(stringResource(R.string.goal_mark_achieved), false, { change { it.copy(achievedOn = today) } }, leading = { Sparkle(Modifier.size(14.dp)) })
+                if (status == GoalStatus.Late) Chip(stringResource(R.string.goal_close), false, { change { it.copy(closedOn = today) } })
             }
+        }
+    }
+}
+
+@Composable
+private fun PastGoalRow(project: Project, goal: Goal, today: LocalDate, actions: ProjectActions) {
+    val (statusText, statusColor) = goalStatusLabel(goal.status(today))
+    Column(Modifier.fillMaxWidth().clickable { actions.openGoal(project.id, goal.id) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(goalPeriodText(goal, today), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.weight(1f))
+            Text(statusText, style = Meraki.type.caption, color = statusColor)
+        }
+        Text(goal.text.ifBlank { stringResource(R.string.goal_title) }, style = Meraki.type.body, color = Meraki.colors.ink)
+        val target = goal.target
+        if (goal.kind == GoalKind.Quantitative && target != null) Text(stringResource(R.string.goal_progress, goal.current, target, goal.unit), style = Meraki.type.caption, color = Meraki.colors.ink2)
+        ChipRow {
+            if (goal.status(today) == GoalStatus.Achieved) Chip(stringResource(R.string.goal_reopen), false, { actions.updateGoal(project.id, goal.id) { it.copy(achievedOn = null, closedOn = null) } })
+            if (goal.period != GoalPeriod.Custom) Chip(stringResource(R.string.goal_repeat), false, { actions.repeatGoal(project.id, goal.id) })
         }
     }
 }

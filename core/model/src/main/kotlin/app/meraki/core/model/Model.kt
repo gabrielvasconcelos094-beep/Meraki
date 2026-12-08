@@ -43,8 +43,10 @@ data class Project(
     val targetDate: LocalDate? = null,
     /** Abreviação para o widget e o quadro semanal (ex.: "FEA", "1B ADM"). */
     val abbr: String = "",
-    /** O que se quer alcançar com o projeto (a frequência fica nas práticas). */
+    /** Formato antigo (até o esquema 3): uma meta só. Migrada para [goals] ao abrir. */
     val goal: Goal? = null,
+    /** Metas do projeto, de vários períodos; as encerradas ficam como histórico. */
+    val goals: List<Goal> = emptyList(),
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
@@ -62,9 +64,21 @@ data class Project(
 @Serializable
 enum class GoalKind { Qualitative, Concrete, Quantitative }
 
-/** Meta de um projeto: o que se quer alcançar (a pergunta "para quê?"). O prazo é o do projeto ([Project.targetDate]). */
+/** Período de uma meta: a semana, o mês ou datas escolhidas. */
+@Serializable
+enum class GoalPeriod { Week, Month, Custom }
+
+/** Situação de uma meta num dia. */
+enum class GoalStatus { InProgress, Late, Achieved, NotAchieved }
+
+/**
+ * Meta de um projeto: o que se quer alcançar num período (a pergunta "para quê?"). Não é a
+ * frequência (essa fica nas práticas) nem a conclusão do projeto: um projeto tem várias metas ao
+ * longo do tempo, e as que passaram ficam no histórico.
+ */
 @Serializable
 data class Goal(
+    val id: String = "",
     val kind: GoalKind = GoalKind.Qualitative,
     val text: String = "",
     /** Só para metas quantitativas: quanto se quer, quanto já foi e em quê ("capítulos"). */
@@ -73,11 +87,42 @@ data class Goal(
     val unit: String = "",
     /** Quando foi alcançada (marcada pelo usuário; nas quantitativas, também ao chegar ao alvo). */
     val achievedOn: LocalDate? = null,
+    val period: GoalPeriod = GoalPeriod.Custom,
+    val start: LocalDate? = null,
+    /** Prazo (inclusive). Sem prazo, a meta fica em andamento até ser alcançada ou encerrada. */
+    val end: LocalDate? = null,
+    /** Encerrada sem ser alcançada, por escolha do usuário. */
+    val closedOn: LocalDate? = null,
 ) {
     val isBlank: Boolean get() = text.isBlank() && target == null
 
     /** Progresso de 0 a 1, só quando há um número a alcançar. */
     val progress: Double? get() = target?.takeIf { kind == GoalKind.Quantitative && it > 0 }?.let { (current.toDouble() / it).coerceIn(0.0, 1.0) }
+
+    /**
+     * Em andamento até o prazo. Passado o prazo: uma meta da semana ou do mês vira "não
+     * alcançada" (o período acabou); uma meta de datas escolhidas fica "atrasada" até ser
+     * alcançada ou encerrada.
+     */
+    fun status(today: LocalDate): GoalStatus = when {
+        achievedOn != null -> GoalStatus.Achieved
+        closedOn != null -> GoalStatus.NotAchieved
+        end == null || !today.isAfter(end) -> GoalStatus.InProgress
+        period == GoalPeriod.Custom -> GoalStatus.Late
+        else -> GoalStatus.NotAchieved
+    }
+
+    /** Meta atual (em andamento ou atrasada), e não histórico. */
+    fun isCurrent(today: LocalDate): Boolean = status(today).let { it == GoalStatus.InProgress || it == GoalStatus.Late }
+
+    companion object {
+        /** Início e fim de um período que contém [day] ([GoalPeriod.Custom] devolve nulos). */
+        fun range(period: GoalPeriod, day: LocalDate): Pair<LocalDate?, LocalDate?> = when (period) {
+            GoalPeriod.Week -> Week.start(day).let { it to it.plusDays(6) }
+            GoalPeriod.Month -> day.withDayOfMonth(1) to day.withDayOfMonth(day.lengthOfMonth())
+            GoalPeriod.Custom -> null to null
+        }
+    }
 }
 
 /** Atividade: algo a fazer uma vez. Sem projeto, fica em "A organizar". */
@@ -290,6 +335,13 @@ data class MerakiData(
     fun practice(id: String?): Practice? = id?.let { pid -> practices.firstOrNull { it.id == pid && it.deletedAt == null } }
     fun task(id: String?): Task? = id?.let { tid -> tasks.firstOrNull { it.id == tid && it.deletedAt == null } }
 
+    /**
+     * A cor de uma prática, a mesma em todo lugar (app, quadro semanal, PDF, widget): a do projeto,
+     * se ela tem projeto; senão, a escolhida para ela. Atividades levam a cor do projeto.
+     */
+    fun colorKeyOf(practice: Practice): String = project(practice.projectId)?.colorKey ?: practice.colorKey
+    fun colorKeyOf(task: Task): String = project(task.projectId)?.colorKey ?: NEUTRAL_COLOR
+
     fun areaIdOf(practice: Practice): String? = practice.areaId?.takeIf { area(it) != null } ?: project(practice.projectId)?.areaId?.takeIf { area(it) != null }
     fun areaIdOf(task: Task): String? = project(task.projectId)?.areaId?.takeIf { area(it) != null }
 
@@ -303,6 +355,7 @@ data class MerakiData(
     fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
 
     companion object {
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
+        const val NEUTRAL_COLOR = "neutro"
     }
 }

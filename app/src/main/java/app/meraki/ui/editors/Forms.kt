@@ -116,19 +116,17 @@ fun TaskForm(data: MerakiData, initial: Task?, defaultProjectId: String?, defaul
 }
 
 @Composable
-fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, onSave: (Project) -> Unit, onDelete: (() -> Unit)?) {
+fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, today: LocalDate, onSave: (Project) -> Unit, onDelete: (() -> Unit)?) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var description by remember { mutableStateOf(initial?.description ?: "") }
     var areaId by remember { mutableStateOf(initial?.areaId ?: defaultAreaId) }
-    val suggested = remember { ProjectPalette.all[(data.projects.size * 5 + 1) % ProjectPalette.all.size].key }
+    val suggested = remember { data.unusedColor() }
     var colorKey by remember { mutableStateOf(initial?.colorKey ?: data.area(defaultAreaId)?.colorKey ?: suggested) }
     var state by remember { mutableStateOf(initial?.state ?: ProjectState.Active) }
     var abbr by remember { mutableStateOf(initial?.abbr ?: "") }
-    var goal by remember { mutableStateOf(initial?.goal ?: Goal()) }
     var targetDate by remember { mutableStateOf(initial?.targetDate) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(name, { name = it }, stringResource(R.string.project_name_hint), style = Meraki.type.reading, singleLine = true)
-        GoalEditor(goal, { goal = it }, targetDate, { targetDate = it }, today = java.time.LocalDate.now())
         AbbrField(abbr, { abbr = it }, name)
         FieldLabel(stringResource(R.string.field_area))
         ChipRow {
@@ -141,55 +139,78 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, onS
         ChipRow { ProjectState.entries.forEach { s -> Chip(s.label(), state == s, { state = s }) } }
         FieldLabel(stringResource(R.string.field_description))
         MerakiTextField(description, { description = it }, stringResource(R.string.project_description_hint), minLines = 2)
+        FieldLabel(stringResource(R.string.field_project_deadline))
+        DateChooser(targetDate, { targetDate = it }, today, stringResource(R.string.deadline_none), quick = emptyList())
+        if (initial == null) Text(stringResource(R.string.project_goals_later), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         FormButtons(name.isNotBlank(), {
-            val g = goal.copy(text = goal.text.trim(), unit = goal.unit.trim(), target = goal.target.takeIf { goal.kind == GoalKind.Quantitative })
-            onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), abbr = abbr.trim().ifBlank { suggestAbbr(name) }, goal = g.takeUnless { it.isBlank }, targetDate = targetDate, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
+            onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), abbr = abbr.trim().ifBlank { suggestAbbr(name) }, targetDate = targetDate, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         }, onDelete)
     }
 }
 
 /**
- * A meta do projeto: o que se quer alcançar, separado da frequência (que fica nas práticas).
+ * Uma meta do projeto: o que se quer alcançar num período (esta semana, este mês ou datas
+ * escolhidas). Separada da frequência, que fica nas práticas: uma diz "para quê", a outra "quanto".
  * Qualitativa (desenvolver algo), concreta (uma entrega) ou quantitativa (um número).
  */
 @Composable
-private fun GoalEditor(goal: Goal, onChange: (Goal) -> Unit, deadline: LocalDate?, onDeadline: (LocalDate?) -> Unit, today: LocalDate) {
-    FieldLabel(stringResource(R.string.field_goal))
-    Text(stringResource(R.string.goal_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
-    ChipRow {
-        Chip(stringResource(R.string.goal_qualitative), goal.kind == GoalKind.Qualitative, { onChange(goal.copy(kind = GoalKind.Qualitative)) })
-        Chip(stringResource(R.string.goal_concrete), goal.kind == GoalKind.Concrete, { onChange(goal.copy(kind = GoalKind.Concrete)) })
-        Chip(stringResource(R.string.goal_quantitative), goal.kind == GoalKind.Quantitative, { onChange(goal.copy(kind = GoalKind.Quantitative)) })
-    }
-    MerakiTextField(
-        goal.text, { onChange(goal.copy(text = it)) },
-        stringResource(
-            when (goal.kind) {
-                GoalKind.Qualitative -> R.string.goal_hint_qualitative
-                GoalKind.Concrete -> R.string.goal_hint_concrete
-                GoalKind.Quantitative -> R.string.goal_hint_quantitative
-            },
-        ),
-        minLines = 2,
-    )
-    if (goal.kind == GoalKind.Quantitative) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Box(Modifier.width(110.dp)) {
-                MerakiTextField(goal.target?.toString() ?: "", { v -> onChange(goal.copy(target = v.filter { it.isDigit() }.take(6).toIntOrNull())) }, stringResource(R.string.goal_target_hint), singleLine = true, number = true)
-            }
-            Box(Modifier.weight(1f)) {
-                MerakiTextField(goal.unit, { onChange(goal.copy(unit = it.take(24))) }, stringResource(R.string.goal_unit_hint), singleLine = true)
+fun GoalForm(initial: Goal?, today: LocalDate, onSave: (Goal) -> Unit, onDelete: (() -> Unit)?) {
+    var goal by remember { mutableStateOf(initial ?: Goal(period = GoalPeriod.Week).let { g -> Goal.range(GoalPeriod.Week, today).let { (a, b) -> g.copy(start = a, end = b) } }) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.goal_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+        ChipRow {
+            Chip(stringResource(R.string.goal_qualitative), goal.kind == GoalKind.Qualitative, { goal = goal.copy(kind = GoalKind.Qualitative) })
+            Chip(stringResource(R.string.goal_concrete), goal.kind == GoalKind.Concrete, { goal = goal.copy(kind = GoalKind.Concrete) })
+            Chip(stringResource(R.string.goal_quantitative), goal.kind == GoalKind.Quantitative, { goal = goal.copy(kind = GoalKind.Quantitative) })
+        }
+        MerakiTextField(
+            goal.text, { goal = goal.copy(text = it) },
+            stringResource(
+                when (goal.kind) {
+                    GoalKind.Qualitative -> R.string.goal_hint_qualitative
+                    GoalKind.Concrete -> R.string.goal_hint_concrete
+                    GoalKind.Quantitative -> R.string.goal_hint_quantitative
+                },
+            ),
+            minLines = 2,
+        )
+        if (goal.kind == GoalKind.Quantitative) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Box(Modifier.width(110.dp)) {
+                    MerakiTextField(goal.target?.toString() ?: "", { v -> goal = goal.copy(target = v.filter { it.isDigit() }.take(6).toIntOrNull()) }, stringResource(R.string.goal_target_hint), singleLine = true, number = true)
+                }
+                Box(Modifier.weight(1f)) {
+                    MerakiTextField(goal.unit, { goal = goal.copy(unit = it.take(24)) }, stringResource(R.string.goal_unit_hint), singleLine = true)
+                }
             }
         }
+        FieldLabel(stringResource(R.string.field_goal_period))
+        ChipRow {
+            listOf(GoalPeriod.Week to R.string.goal_period_week, GoalPeriod.Month to R.string.goal_period_month, GoalPeriod.Custom to R.string.goal_period_custom).forEach { (p, label) ->
+                Chip(stringResource(label), goal.period == p, {
+                    goal = if (p == GoalPeriod.Custom) goal.copy(period = p, start = goal.start ?: today, end = goal.end)
+                    else Goal.range(p, goal.start ?: today).let { (a, b) -> goal.copy(period = p, start = a, end = b) }
+                })
+            }
+        }
+        if (goal.period == GoalPeriod.Custom) {
+            FieldLabel(stringResource(R.string.field_goal_start))
+            DateChooser(goal.start ?: today, { goal = goal.copy(start = it ?: today) }, today, null, quick = listOf(today))
+            FieldLabel(stringResource(R.string.field_goal_deadline))
+            DateChooser(goal.end, { goal = goal.copy(end = it) }, today, stringResource(R.string.deadline_none), quick = emptyList())
+        } else {
+            Text(stringResource(R.string.goal_period_range, goal.start?.dayMonth().orEmpty(), goal.end?.dayMonth().orEmpty()), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+        }
+        FormButtons(!goal.copy(text = goal.text.trim()).isBlank, {
+            onSave(goal.copy(text = goal.text.trim(), unit = goal.unit.trim(), target = goal.target.takeIf { goal.kind == GoalKind.Quantitative }))
+        }, onDelete)
     }
-    FieldLabel(stringResource(R.string.field_goal_deadline))
-    DateChooser(deadline, onDeadline, today, stringResource(R.string.deadline_none), quick = emptyList())
 }
 
 @Composable
-fun AreaForm(initial: Area?, onSave: (String, String, String) -> Unit, onDelete: (() -> Unit)?) {
+fun AreaForm(initial: Area?, onSave: (String, String, String) -> Unit, onDelete: (() -> Unit)?, suggestedColor: String = "salvia") {
     var name by remember { mutableStateOf(initial?.name ?: "") }
-    var colorKey by remember { mutableStateOf(initial?.colorKey ?: "salvia") }
+    var colorKey by remember { mutableStateOf(initial?.colorKey ?: suggestedColor) }
     val fallback = remember { Species.of(initial?.plant ?: "", initial?.id ?: java.util.UUID.randomUUID().toString()).key }
     var plant by remember { mutableStateOf(initial?.plant?.ifBlank { null } ?: fallback) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,7 +229,7 @@ fun AreaForm(initial: Area?, onSave: (String, String, String) -> Unit, onDelete:
 fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?, onSave: (Practice) -> Unit, onDelete: (() -> Unit)?) {
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var projectId by remember { mutableStateOf(initial?.projectId ?: defaultProjectId) }
-    var colorKey by remember { mutableStateOf(initial?.colorKey ?: "salvia") }
+    var colorKey by remember { mutableStateOf(initial?.colorKey ?: data.project(defaultProjectId)?.colorKey ?: data.unusedColor()) }
     var kind by remember { mutableStateOf(initial?.rhythm?.kind ?: RhythmKind.TimesPerWeek) }
     var times by remember { mutableIntStateOf(initial?.rhythm?.timesPerWeek ?: 3) }
     var days by remember { mutableStateOf(initial?.rhythm?.days ?: setOf(1, 3, 5)) }
@@ -265,7 +286,7 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
         FormButtons(title.isNotBlank(), {
             onSave(
                 Practice(
-                    id = "", title = title.trim(), projectId = projectId, colorKey = colorKey,
+                    id = "", title = title.trim(), projectId = projectId, colorKey = data.project(projectId)?.colorKey ?: colorKey,
                     rhythm = Rhythm(kind, times, days), startDate = LocalDate.MIN, paused = paused,
                     areaId = if (projectId == null) areaId else null,
                     abbr = abbr.trim().ifBlank { suggestAbbr(title) },
@@ -372,4 +393,11 @@ private fun SlotsEditor(days: Set<Int>, slots: List<Slot>, onChange: (List<Slot>
             picking = null
         }, { picking = null })
     }
+}
+
+/** Uma cor da paleta que nenhuma área, projeto ou prática usa ainda (ou a menos usada). */
+fun MerakiData.unusedColor(): String {
+    val used = (liveAreas.map { it.colorKey } + liveProjects.map { it.colorKey } + livePractices.filter { it.projectId == null }.map { it.colorKey })
+        .groupingBy { it }.eachCount()
+    return ProjectPalette.all.minByOrNull { used[it.key] ?: 0 }!!.key
 }

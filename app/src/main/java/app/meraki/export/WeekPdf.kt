@@ -124,7 +124,7 @@ object WeekPdf {
         val legend = buildList {
             blocks.forEach { b -> add(Legend(b.abbr, b.title, b.colorKey, b.areaId)) }
             allDay.flatten().forEach { i -> add(Legend(i.abbr, i.title, i.colorKey, i.areaId)) }
-            flexible.forEach { p -> add(Legend(Abbr.of(data, p), ctx.getString(R.string.pdf_flexible, p.title, p.rhythm.timesPerWeek), p.colorKey, data.areaIdOf(p))) }
+            flexible.forEach { p -> add(Legend(Abbr.of(data, p), ctx.getString(R.string.pdf_flexible, p.title, p.rhythm.timesPerWeek), data.colorKeyOf(p), data.areaIdOf(p))) }
         }.distinctBy { it.abbr to it.title }
         val legendH = legendHeight(legend.size)
         val bottom = H - m - legendH - 10f

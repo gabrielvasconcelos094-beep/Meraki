@@ -30,10 +30,10 @@ App Android de organização pessoal para projetos de longa duração: um cadern
 - Cada push roda `.github/workflows/android.yml`, que publica o APK como pré-lançamento (`v<versão>-b<nº de commits>`).
 - Exceção documentada à regra de credenciais: `app/debug.keystore` é uma chave de teste pública por design (D-012).
 
-## Arquitetura (v0.4)
+## Arquitetura (v0.5)
 
-- `:core:model`: entidades (inclui `Skip`, `Tag`, `Goal`), constância, semana e reposição (`Week`, `MakeUp`), registro em três estados (`Mark`, `Records`), encerramento automático (`DayClose`), obstáculos (`Obstacles`), jardim por área (`GardenBuilder`), quadro de horários (`Timetable`, `Abbr`), cronograma fixo (`Schedule`). Kotlin puro, testado.
+- `:core:model`: entidades (inclui `Skip`, `Tag`, `Goal`), constância, indicadores da semana (`Progress`: feito/perdido/em aberto), metas por período (`Goal`), migração de esquema (`Migrations`), semana e reposição (`Week`, `MakeUp`), registro em três estados (`Mark`, `Records`), encerramento automático (`DayClose`), obstáculos (`Obstacles`), jardim por área (`GardenBuilder`), quadro de horários (`Timetable`, `Abbr`), cronograma fixo (`Schedule`). Kotlin puro, testado.
 - `:designsystem`: dois estilos (`UiStyle`: orgânico padrão, pixel). Orgânico: `OrganicLightColors`/`OrganicDarkColors`, `OrganicTypography` (Fraunces + Figtree), ícones de traço (`LineIcons`), plantas vetoriais (`PlantPainter`, `SpeciesPlant`), cenas (`OrganicScenes`), motivos da logo (`Motifs`). Pixel: `PixelCanvas`, `SpeciesArt`, `Sprites`, cenas. `ProjectPalette.style` acompanha o tema (lido também pelo PDF e pelo widget).
-- `:app/focus`: Pomodoro com regra automática de Não Perturbe. `:app/export`: PDF do cronograma semanal. `:app/widget`: widget Hoje (layout por estilo; alarme na virada do dia).
+- `:app/focus`: Pomodoro com regra automática de Não Perturbe. `:app/export`: PDF do cronograma semanal. `:app/share`: imagem do jardim para compartilhar (`GardenImage`, `FileProvider`). `:app/widget`: widget Hoje (layout por estilo; alarme na virada do dia).
 - `:app/data`: `MerakiStore` (JSON atômico), `MerakiRepository` (estado único em `StateFlow`; `markPractice`/`markTask`, `closeDays`, marcadores, meta), `Backup`.
 - `:app/ui`: telas em Compose; navegação manual em `MerakiApp`; editores em folhas inferiores (`ui/editors`, registro em `MarkSheet`). Componentes em `ui/common` se adaptam ao estilo (`pixelPanel`, `PixelIcon`, `PixelLabel`).

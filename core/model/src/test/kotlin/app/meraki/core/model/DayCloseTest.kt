@@ -90,9 +90,9 @@ class DayCloseTest {
         val p = practice("a", daily)
         val wednesday = monday.plusDays(2)
         val base = MerakiData(practices = listOf(p), entries = listOf(session("a", monday)))
-        assertEquals(Execution(2.0, 1.0), Week.practice(base, p, monday, wednesday))
+        assertEquals(Tally(7.0, 1.0, 1.0), Progress.practice(base, p, monday, wednesday)) // terça perdida
         val withSkip = base.copy(skips = listOf(skip(monday.plusDays(1), practiceId = "a")))
-        assertEquals(Execution(1.0, 1.0), Week.practice(withSkip, p, monday, wednesday))
+        assertEquals(Tally(6.0, 1.0, 0.0), Progress.practice(withSkip, p, monday, wednesday)) // terça neutra sai do previsto
         assertEquals(DayMark.Neutral, Week.mark(withSkip, p, monday.plusDays(1), wednesday))
     }
 
@@ -113,7 +113,7 @@ class DayCloseTest {
     }
 
     @Test fun metaQuantitativaTemProgressoAsOutrasNao() {
-        assertEquals(0.5, Goal(GoalKind.Quantitative, "Capítulos", target = 4, current = 2).progress)
-        assertEquals(null, Goal(GoalKind.Qualitative, "Escrever com segurança").progress)
+        assertEquals(0.5, Goal(kind = GoalKind.Quantitative, text = "Capítulos", target = 4, current = 2).progress)
+        assertEquals(null, Goal(kind = GoalKind.Qualitative, text = "Escrever com segurança").progress)
     }
 }

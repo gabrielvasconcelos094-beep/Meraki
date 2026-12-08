@@ -45,7 +45,7 @@ interface WeekActions {
 @Composable
 fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek: (LocalDate) -> Unit, actions: WeekActions) {
     val end = weekStart.plusDays(6)
-    val summary = remember(data, weekStart, today) { Week.summary(data, weekStart, today) }
+    val summary = remember(data, weekStart, today) { Progress.week(data, weekStart, today) }
     val practices = data.livePractices.filter { data.isActive(it) && !it.startDate.isAfter(end) }.sortedBy { it.createdAt }
     val tasks = data.liveTasks.filter { t ->
         val d = t.plannedDate ?: t.doneDay
@@ -132,32 +132,84 @@ private fun makeUpDaysText(s: Settings): String =
     if (s.makeUpDays.isEmpty()) stringResource(R.string.makeup_days_none)
     else stringResource(R.string.makeup_days, s.makeUpDays.sorted().joinToString(", ") { LocalDate.of(2026, 1, 4).plusDays(it.toLong()).weekdayShort() })
 
-/** O placar da semana: porcentagem feita até agora, em blocos, e o humor do jardim. */
+/**
+ * O placar da semana, com indicadores separados: o plano (cada compromisso pesa igual), a
+ * regularidade das práticas e as atividades planejadas. Cada um mostra o que foi feito, o que
+ * ainda está em aberto e o que já se perdeu; sem nada previsto, não há número.
+ */
 @Composable
-private fun WeekScore(summary: WeekSummary, today: LocalDate) {
-    val pct = summary.total.percent
-    val mood = Week.mood(summary, today)
+private fun WeekScore(week: WeekProgress, today: LocalDate) {
+    val plan = week.plan
+    val mood = Progress.mood(week, today)
     Column(
         Modifier.fillMaxWidth().panel().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.week_done_so_far), style = Meraki.type.support, color = Meraki.colors.ink2)
+                Text(stringResource(R.string.week_plan_label), style = Meraki.type.support, color = Meraki.colors.ink2)
                 Text(
                     when (mood) {
                         Mood.FlowerRain -> stringResource(R.string.mood_rain)
                         Mood.Hummingbird -> stringResource(R.string.mood_hummingbird)
                         Mood.Ghost -> stringResource(R.string.mood_ghost)
-                        Mood.None -> if (pct == null) stringResource(R.string.week_nothing_yet) else stringResource(R.string.mood_none)
+                        Mood.None -> if (plan == null) stringResource(R.string.week_nothing_yet) else stringResource(R.string.mood_none)
                     },
                     style = Meraki.type.bodyStrong,
                     color = Meraki.colors.ink,
                 )
             }
-            Text(pct?.let { "$it%" } ?: "–", style = Meraki.type.display, color = scoreColor(pct))
+            // vermelho só quando muito já se perdeu: pouco feito com muito em aberto não é fracasso
+            val tone = when {
+                plan == null -> Meraki.colors.ink3
+                plan.done >= 0.9 -> Meraki.colors.brand
+                plan.lost >= 0.5 -> Missed
+                else -> Meraki.colors.ink
+            }
+            Text(plan?.let { "${it.donePercent}%" } ?: "–", style = Meraki.type.display, color = tone)
         }
-        ProgressBar((pct ?: 0) / 100f, ProjectPalette.byKey(if ((pct ?: 0) <= 30) "argila" else "salvia"), segments = 20)
+        if (plan != null) {
+            ShareBar(plan.done, plan.lost)
+            ShareLegend(plan)
+            Divider()
+            week.practices?.let { s ->
+                IndicatorLine(stringResource(R.string.week_practices_label), stringResource(R.string.week_practices_value, s.sessionsDone, s.sessionsTarget, s.donePercent), s)
+            }
+            week.tasks?.let { s ->
+                IndicatorLine(stringResource(R.string.week_tasks_label), stringResource(R.string.week_tasks_value, (s.done * s.items + 1e-9).toInt(), s.items), s)
+            }
+            if (week.extraTasks > 0) Text(stringResource(R.string.week_extra_tasks, week.extraTasks), style = Meraki.type.caption, color = Meraki.colors.ink2)
+        }
+        Text(stringResource(R.string.week_how), style = Meraki.type.caption, color = Meraki.colors.ink3)
+    }
+}
+
+@Composable
+private fun ShareLegend(s: Share) {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        LegendDot(MarkColors.Done, stringResource(R.string.share_done, s.donePercent))
+        LegendDot(Meraki.colors.line, stringResource(R.string.share_open, s.openPercent))
+        LegendDot(MarkColors.Missed, stringResource(R.string.share_lost, s.lostPercent))
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(color))
+        Spacer(Modifier.width(5.dp))
+        Text(text, style = Meraki.type.caption, color = Meraki.colors.ink2)
+    }
+}
+
+@Composable
+private fun IndicatorLine(label: String, value: String, s: Share) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = Meraki.type.body, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
+            Text(value, style = Meraki.type.caption, color = Meraki.colors.ink2)
+        }
+        ShareBar(s.done, s.lost, height = 6.dp)
     }
 }
 
@@ -173,9 +225,8 @@ private fun scoreColor(pct: Int?): Color = when {
 @Composable
 private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today: LocalDate, actions: WeekActions) {
     val color = data.colorOf(p)
-    val exec = Week.practice(data, p, weekStart, today)
-    val sessions = Constancy.sessionsInWeek(p.id, data.liveEntries, weekStart)
-    val overall = (Constancy.of(p, data.liveEntries, today) * 100).roundToInt()
+    val tally = Progress.practice(data, p, weekStart, today)
+    val overall = (Constancy.of(data, p, today) * 100).roundToInt()
     Column(
         Modifier.fillMaxWidth().panel().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -188,7 +239,16 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
             if (abbr.isNotBlank()) Text(abbr, style = pixelLabel(0.8f), color = Meraki.colors.ink2)
         }
         Text(
-            stringResource(R.string.habit_stats, sessions, p.rhythm.expectedPerWeek, exec.percent?.let { "$it%" } ?: "–", "$overall%"),
+            if (tally == null) stringResource(R.string.habit_stats_none, "$overall%")
+            else stringResource(
+                R.string.habit_stats, tally.done.toInt(), tally.target.toInt(),
+                when {
+                    tally.lost > 0 -> stringResource(R.string.habit_lost, tally.lost.toInt())
+                    tally.open > 0 -> stringResource(R.string.habit_open, tally.open.toInt())
+                    else -> stringResource(R.string.habit_complete)
+                },
+                "$overall%",
+            ),
             style = Meraki.type.caption,
             color = Meraki.colors.ink2,
         )
@@ -253,9 +313,9 @@ private fun DayCircle(day: LocalDate, mark: DayMark, color: ProjectColor, isToda
 
 /** Revisão da semana, para os encontros de sábado: números e comparação com as semanas anteriores. */
 @Composable
-private fun Review(data: MerakiData, summary: WeekSummary, weekStart: LocalDate, today: LocalDate) {
+private fun Review(data: MerakiData, summary: WeekProgress, weekStart: LocalDate, today: LocalDate) {
     val history = remember(data, weekStart, today) {
-        (5 downTo 0).map { k -> val ws = weekStart.minusWeeks(k.toLong()); ws to Week.summary(data, ws, today) }
+        (5 downTo 0).map { k -> val ws = weekStart.minusWeeks(k.toLong()); ws to Progress.week(data, ws, today) }
     }
     val previous = history.getOrNull(history.size - 2)?.second
     SectionLabel(stringResource(R.string.review_title), icon = PixelIcons.Note)
@@ -265,7 +325,7 @@ private fun Review(data: MerakiData, summary: WeekSummary, weekStart: LocalDate,
             // barras das últimas seis semanas
             Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 history.forEach { (ws, s) ->
-                    val pct = s.total.percent
+                    val pct = s.plan?.donePercent
                     val current = ws == weekStart
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(pct?.let { "$it" } ?: "–", style = Meraki.type.caption, color = if (current) Meraki.colors.ink else Meraki.colors.ink3)
@@ -284,8 +344,8 @@ private fun Review(data: MerakiData, summary: WeekSummary, weekStart: LocalDate,
             // por área, comparando com a semana anterior
             val areas = data.liveAreas
             areas.forEach { a ->
-                val now = summary.byArea[a.id]?.percent
-                val before = previous?.byArea?.get(a.id)?.percent
+                val now = summary.byArea[a.id]?.donePercent
+                val before = previous?.byArea?.get(a.id)?.donePercent
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ColorSwatch(ProjectPalette.byKey(a.colorKey), 12.dp)
                     Spacer(Modifier.width(8.dp))

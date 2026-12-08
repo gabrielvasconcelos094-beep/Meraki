@@ -51,7 +51,7 @@ object Timetable {
         }.mapNotNull { p ->
             val slot = p.slots.firstOrNull { it.day == day.dayOfWeek.value } ?: return@mapNotNull null
             TimeBlock(
-                day, slot.start, slot.minutes, Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), practiceId = p.id,
+                day, slot.start, slot.minutes, Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), practiceId = p.id,
                 done = data.liveEntries.any { it.practiceId == p.id && it.countsOn == day },
             )
         }
@@ -60,7 +60,7 @@ object Timetable {
         }.map { t ->
             TimeBlock(
                 day, t.startMinute!!, t.durationMinutes, Abbr.of(data, t), t.title,
-                data.project(t.projectId)?.colorKey ?: "neutro", data.areaIdOf(t), taskId = t.id, done = t.doneAt != null,
+                data.colorKeyOf(t), data.areaIdOf(t), taskId = t.id, done = t.doneAt != null,
             )
         }
         return (practices + tasks).sortedWith(compareBy({ it.start }, { it.abbr }))
@@ -77,16 +77,16 @@ object Timetable {
             data.isActive(p) && !day.isBefore(p.startDate) && p.rhythm.kind != RhythmKind.TimesPerWeek &&
                 p.rhythm.isScheduledOn(day) && p.slots.none { it.day == day.dayOfWeek.value }
         }.map { p ->
-            DayItem(Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), data.liveEntries.any { it.practiceId == p.id && it.countsOn == day })
+            DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), data.liveEntries.any { it.practiceId == p.id && it.countsOn == day })
         }
         val tasks = data.liveTasks.filter { it.startMinute == null && it.plannedDate == day }.map { t ->
-            DayItem(Abbr.of(data, t), t.title, data.project(t.projectId)?.colorKey ?: "neutro", data.areaIdOf(t), t.doneAt != null, taskId = t.id)
+            DayItem(Abbr.of(data, t), t.title, data.colorKeyOf(t), data.areaIdOf(t), t.doneAt != null, taskId = t.id)
         }
         val makeUps = MakeUp.dueToday(data, day).mapNotNull { m ->
             val p = m.practiceId?.let(data::practice); val t = m.taskId?.let(data::task)
             when {
-                p != null -> DayItem(Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), false, makeUp = true)
-                t != null -> DayItem(Abbr.of(data, t), t.title, data.project(t.projectId)?.colorKey ?: "neutro", data.areaIdOf(t), false, makeUp = true, taskId = t.id)
+                p != null -> DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), false, makeUp = true)
+                t != null -> DayItem(Abbr.of(data, t), t.title, data.colorKeyOf(t), data.areaIdOf(t), false, makeUp = true, taskId = t.id)
                 else -> null
             }
         }
@@ -96,7 +96,7 @@ object Timetable {
                 val week = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(ws.plusDays(6)) }
                 val doneToday = week.any { it.countsOn == day }
                 if (!doneToday && week.map { it.countsOn }.distinct().size >= p.rhythm.timesPerWeek) null
-                else DayItem(Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), doneToday)
+                else DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), doneToday)
             }
         }
         return makeUps + practices + tasks + free
@@ -123,12 +123,12 @@ data class Schedule(val blocks: List<ScheduleBlock>, val untimed: List<ScheduleI
             val practices = data.livePractices.filter { data.isActive(it) }
             val blocks = practices.flatMap { p ->
                 (1..7).filter { p.rhythm.kind != RhythmKind.TimesPerWeek && it in p.rhythm.weekdaysSet() }.mapNotNull { d ->
-                    p.slots.firstOrNull { it.day == d }?.let { s -> ScheduleBlock(d, s.start, s.minutes, Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), p.id) }
+                    p.slots.firstOrNull { it.day == d }?.let { s -> ScheduleBlock(d, s.start, s.minutes, Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), p.id) }
                 }
             }.sortedWith(compareBy({ it.weekday }, { it.start }, { it.abbr }))
             val untimed = practices.flatMap { p ->
                 (1..7).filter { p.rhythm.kind != RhythmKind.TimesPerWeek && it in p.rhythm.weekdaysSet() && p.slots.none { s -> s.day == it } }
-                    .map { d -> ScheduleItem(d, Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), p.id) }
+                    .map { d -> ScheduleItem(d, Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), p.id) }
             }
             val flexible = practices.filter { it.rhythm.kind == RhythmKind.TimesPerWeek }
             return Schedule(blocks, untimed, flexible)

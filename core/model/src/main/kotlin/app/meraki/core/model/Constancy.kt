@@ -2,13 +2,13 @@ package app.meraki.core.model
 
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
-import kotlin.math.min
 import kotlin.math.pow
 
 /**
  * Constância de uma prática (docs/dominio.md): média móvel exponencial do cumprimento semanal,
- * com meia-vida de 4 semanas. Uma semana ruim pesa pouco; semanas seguidas pesam muito.
+ * com meia-vida de 4 semanas. Uma semana ruim pesa pouco; semanas seguidas pesam muito. O
+ * cumprimento de cada semana vem de [Progress.practice] (o mesmo da aba Semana): dias neutros
+ * saem do previsto e semanas parciais esperam proporcionalmente menos.
  */
 object Constancy {
     const val HALF_LIFE_WEEKS = 4.0
@@ -25,40 +25,26 @@ object Constancy {
         return sessionsBetween(practiceId, entries, start, start.plusDays(6))
     }
 
-    /** Cumprimento de uma semana, de 0 a 1. Semanas parciais (início da prática) esperam proporcionalmente menos. */
-    fun weekRatio(practice: Practice, entries: List<Entry>, weekStart: LocalDate): Double {
-        val weekEnd = weekStart.plusDays(6)
-        val activeFrom = maxOf(weekStart, practice.startDate)
-        if (activeFrom.isAfter(weekEnd)) return 0.0
-        val activeDays = ChronoUnit.DAYS.between(activeFrom, weekEnd) + 1
-        val expected = expectedIn(practice.rhythm, activeFrom, weekEnd, activeDays.toInt())
-        if (expected <= 0.0) return 1.0
-        val done = sessionsBetween(practice.id, entries, weekStart, weekEnd)
-        return min(1.0, done / expected)
-    }
-
-    private fun expectedIn(rhythm: Rhythm, from: LocalDate, to: LocalDate, days: Int): Double = when (rhythm.kind) {
-        RhythmKind.Weekdays -> generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.count { rhythm.isScheduledOn(it) }.toDouble()
-        else -> rhythm.expectedPerWeek * days / 7.0
-    }
+    /** Cumprimento de uma semana já encerrada, de 0 a 1 (nulo se nada era previsto). */
+    fun weekRatio(data: MerakiData, practice: Practice, weekStart: LocalDate): Double? =
+        Progress.practice(data, practice.copy(paused = false), weekStart, weekStart.plusDays(7))?.doneShare
 
     /**
      * Constância em [0, 1] no dia [today]. A semana corrente só entra se melhorar o valor:
      * ninguém perde constância numa segunda-feira por ainda não ter praticado.
      */
-    fun of(practice: Practice, entries: List<Entry>, today: LocalDate): Double {
+    fun of(data: MerakiData, practice: Practice, today: LocalDate): Double {
         val currentWeek = weekStart(today)
         val firstWeek = maxOf(weekStart(practice.startDate), currentWeek.minusWeeks(MAX_WEEKS.toLong()))
         if (firstWeek.isAfter(currentWeek)) return 0.0
         var value: Double? = null
         var week = firstWeek
         while (week.isBefore(currentWeek)) {
-            val r = weekRatio(practice, entries, week)
-            value = value?.let { it + alpha * (r - it) } ?: r
+            weekRatio(data, practice, week)?.let { r -> value = value?.let { it + alpha * (r - it) } ?: r }
             week = week.plusWeeks(1)
         }
-        val current = weekRatio(practice, entries, currentWeek)
-        val withCurrent = value?.let { it + alpha * (current - it) } ?: current
-        return maxOf(value ?: 0.0, withCurrent)
+        val current = Progress.practice(data, practice.copy(paused = false), currentWeek, today)?.doneShare
+        val withCurrent = current?.let { c -> value?.let { it + alpha * (c - it) } ?: c }
+        return maxOf(value ?: 0.0, withCurrent ?: 0.0)
     }
 }

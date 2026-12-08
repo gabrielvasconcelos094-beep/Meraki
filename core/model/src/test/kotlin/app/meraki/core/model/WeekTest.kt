@@ -15,33 +15,34 @@ class WeekTest {
         assertEquals(DayMark.Done, Week.mark(data, p, monday, monday.plusDays(2)))
         assertEquals(DayMark.Open, Week.mark(data, p, monday.plusDays(2), monday.plusDays(2)))
         assertEquals(DayMark.Future, Week.mark(data, p, monday.plusDays(4), monday.plusDays(2)))
-        // Quarta (hoje) ainda não conta: 1 de 1.
-        assertEquals(Execution(1.0, 1.0), Week.practice(data, p, monday, monday.plusDays(2)))
+        // Semana inteira: 3 previstas; segunda feita, quarta (hoje) e sexta em aberto, nada perdido.
+        assertEquals(Tally(3.0, 1.0, 0.0), Progress.practice(data, p, monday, monday.plusDays(2)))
     }
 
     @Test fun makeUpSessionCountsInTheMissedWeek() {
         val p = practice("p", mwf)
         val madeUp = session("p", monday.plusDays(5)).copy(makeUpFor = monday.plusDays(2))
         val data = MerakiData(practices = listOf(p), entries = listOf(session("p", monday), madeUp, session("p", monday.plusDays(4))))
-        assertEquals(Execution(3.0, 3.0), Week.practice(data, p, monday, monday.plusDays(6)))
+        assertEquals(Tally(3.0, 3.0, 0.0), Progress.practice(data, p, monday, monday.plusDays(6)))
     }
 
     @Test fun moods() {
         val p = practice("p", Rhythm(RhythmKind.Daily))
-        val full = MerakiData(practices = listOf(p), entries = (0..6).map { session("p", monday.plusDays(it.toLong())) })
+        val q = practice("q", Rhythm(RhythmKind.Daily))
+        val full = MerakiData(practices = listOf(p, q), entries = (0..6).flatMap { listOf(session("p", monday.plusDays(it.toLong())), session("q", monday.plusDays(it.toLong()))) })
         val sunday = monday.plusDays(6)
-        assertEquals(Mood.FlowerRain, Week.mood(Week.summary(full, sunday, sunday), sunday))
-        val poor = MerakiData(practices = listOf(p), entries = listOf(session("p", monday)))
-        assertEquals(Mood.Ghost, Week.mood(Week.summary(poor, sunday, sunday), sunday))
+        assertEquals(Mood.FlowerRain, Progress.mood(Progress.week(full, sunday, sunday), sunday))
+        val poor = MerakiData(practices = listOf(p, q), entries = listOf(session("p", monday)))
+        assertEquals(Mood.Ghost, Progress.mood(Progress.week(poor, sunday, sunday), sunday))
     }
 
     @Test fun aTaskMarkedNotDoneStillCountsAsExpected() {
         val t = Task(id = "t", title = "Ligar", createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH)
         val data = MerakiData(tasks = listOf(t), misses = listOf(miss("m", monday, taskId = "t")))
         // "Não fiz" tira a data planejada, mas a atividade continua devendo na semana.
-        assertEquals(Execution(1.0, 0.0), Week.task(data, t, monday, monday.plusDays(2)))
+        assertEquals(Tally(1.0, 0.0, 1.0), Progress.task(data, t, monday, monday.plusDays(2)))
         val dismissed = data.copy(misses = data.misses.map { it.copy(dismissed = true) })
-        assertEquals(Execution.Zero, Week.task(dismissed, t, monday, monday.plusDays(2)))
+        assertEquals(null, Progress.task(dismissed, t, monday, monday.plusDays(2)))
     }
 
     @Test fun timetableHasTimedTasksSlotsAndUntimedItems() {

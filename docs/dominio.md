@@ -212,7 +212,13 @@ Cada prática num dia, e cada atividade no seu dia, tem um de quatro estados: **
 
 ### 3.6d Meta — `Goal` (v0.4, D-021)
 
-O que um projeto quer alcançar, diferente da **frequência** (ritmo de uma prática). Uma por projeto, opcional: *Desenvolver* (qualitativa), *Entregar* (concreta) ou *Medir* (quantitativa, com alvo, unidade e andamento). O prazo é o do projeto.
+O que um projeto quer alcançar, diferente da **frequência** (ritmo de uma prática). *Desenvolver* (qualitativa), *Entregar* (concreta) ou *Medir* (quantitativa, com alvo, unidade e andamento).
+
+**v0.5 (D-025):** várias metas por projeto, cada uma com período — semana, mês ou datas escolhidas — e status: em andamento, atrasada, não alcançada ou alcançada. As passadas ficam como histórico. Alcançar uma meta não conclui o projeto.
+
+### 3.6e Indicadores da semana (v0.5, D-023)
+
+Cada compromisso tem alvo, feito, perdido e em aberto; o em aberto nunca é cobrado. O plano é a média dos compromissos com peso igual. Sem compromisso, sem número. A planta da área fica **com sede** quando algo da semana já se perdeu (D-024).
 
 ### 3.7 Fora do MVP, mas previsto no modelo
 

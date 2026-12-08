@@ -28,7 +28,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 fun MerakiData.colorOf(project: Project?): ProjectColor = project?.let { ProjectPalette.byKey(it.colorKey) } ?: NeutralColor
-fun MerakiData.colorOf(practice: Practice): ProjectColor = ProjectPalette.byKey(project(practice.projectId)?.colorKey ?: practice.colorKey)
+fun MerakiData.colorOf(practice: Practice): ProjectColor = ProjectPalette.byKey(colorKeyOf(practice))
 
 @Composable
 fun ProjectState.label(): String = stringResource(
@@ -226,13 +226,13 @@ fun ProjectCard(project: Project, data: MerakiData, today: LocalDate, onClick: (
                 if (tasks.isNotEmpty()) add(stringResource(R.string.project_tasks_progress, done, tasks.size)) else add(stringResource(R.string.project_no_tasks))
                 if (practices > 0) add(pluralStringResource(R.plurals.project_practices, practices, practices))
             }
-            project.goal?.text?.takeIf { it.isNotBlank() }?.let {
-                Text(stringResource(R.string.goal_title) + ": " + it, style = Meraki.type.support, color = Meraki.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // a meta atual mais próxima do prazo (o andamento dela, se há número) e, à parte, as atividades
+            project.goals.filter { it.isCurrent(today) }.minByOrNull { it.end ?: LocalDate.MAX }?.let { g ->
+                val pct = g.progress?.let { " · ${(it * 100).toInt()}%" }.orEmpty()
+                Text(stringResource(R.string.goal_title) + ": " + g.text.ifBlank { "–" } + pct, style = Meraki.type.support, color = Meraki.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text(summary.joinToString(" · "), style = Meraki.type.support, color = Meraki.colors.ink2)
-            val goalProgress = project.goal?.progress
-            if (goalProgress != null) ProgressBar(goalProgress.toFloat(), color, segments = 10)
-            else if (tasks.isNotEmpty()) ProgressBar(done.toFloat() / tasks.size, color, segments = 10)
+            if (tasks.isNotEmpty()) ProgressBar(done.toFloat() / tasks.size, color, segments = 10)
         }
         Spacer(Modifier.width(6.dp))
         PixelIcon(PixelIcons.Next, Meraki.colors.ink2, size = 16.dp)

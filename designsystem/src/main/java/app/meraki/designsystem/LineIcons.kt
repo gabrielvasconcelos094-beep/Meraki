@@ -121,6 +121,10 @@ internal object LineIcons {
                 line { m(3.5f, 12f); l(3.5f, 5f); q(3.5f, 3.5f, 5f, 3.5f); l(12f, 3.5f); l(20.5f, 12f); l(12f, 20.5f); z() }
                 circle(8f, 8f, 1.4f, true)
             },
+            PixelIcons.Share to {
+                circle(17.5f, 5.5f, 2.6f); circle(6.5f, 12f, 2.6f); circle(17.5f, 18.5f, 2.6f)
+                seg(8.8f, 10.7f, 15.2f, 6.8f); seg(8.8f, 13.3f, 15.2f, 17.2f)
+            },
             PixelIcons.Goal to { circle(12f, 12f, 8.5f); circle(12f, 12f, 4.6f); circle(12f, 12f, 1.4f, true) },
         )
     }

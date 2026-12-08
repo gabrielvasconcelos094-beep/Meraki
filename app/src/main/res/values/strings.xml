@@ -179,7 +179,7 @@
     <string name="goal_mark_achieved">Marcar como alcançada</string>
     <string name="goal_reopen">Reabrir meta</string>
     <string name="goal_until">até %1$s</string>
-    <string name="goal_empty">Sem meta ainda. O que você quer alcançar com este projeto?</string>
+    <string name="goal_empty">Sem metas ainda. O que você quer alcançar com este projeto nesta semana, neste mês ou até uma data?</string>
     <string name="goal_define">Definir a meta</string>
     <string name="a11y_goal_plus">Aumentar o andamento da meta</string>
     <string name="a11y_goal_minus">Diminuir o andamento da meta</string>
@@ -245,7 +245,7 @@
     <string name="week_nothing_yet">Nada previsto ainda nesta semana.</string>
     <string name="week_empty_title">Nenhuma prática ainda.</string>
     <string name="week_empty_body">Crie uma prática (ex.: inglês seg/qua/sex) e acompanhe a semana como num quadro de hábitos.</string>
-    <string name="habit_stats">%1$d de %2$d nesta semana · %3$s · geral %4$s</string>
+    <string name="habit_stats">%1$d de %2$d nesta semana · %3$s · constância %4$s</string>
     <string name="mark_done">feito</string>
     <string name="mark_missed">não feito</string>
     <string name="mark_open">em aberto</string>
@@ -312,7 +312,7 @@
     <string name="entry_make_up">reposição de %1$s</string>
 
     <string name="garden_how_area">Cada área tem uma planta. Ela fica mais cuidada quanto mais você faz nos projetos e práticas dessa área, semana após semana.</string>
-    <string name="garden_how_week">A porcentagem é a execução da semana. Com 90% aparece um beija-flor; com 100%, chove flor amarela.</string>
+    <string name="garden_how_week">A barra é a semana da área: verde é o feito, vazio o que ainda está em aberto, vermelho o que se perdeu. Com 90% do plano feito aparece um beija-flor; com 100%, chove flor amarela.</string>
     <string name="garden_how_sick">Uma falta que perde a 1ª reposição deixa a planta doente; a 2ª, muito doente; a 3ª, ela morre. Conta a média da área: se só uma coisa falha entre várias, a planta só adoece.</string>
     <string name="garden_how_dead">Planta morta pode ser replantada: começa de novo, como semente, e as faltas antigas deixam de pesar.</string>
     <string name="garden_sentence_empty">Crie uma área para plantar a primeira muda.</string>
@@ -457,4 +457,68 @@
     <string name="settings_tags_empty">Nenhum marcador ainda. Eles nascem ao registrar um "não feito".</string>
     <string name="settings_tags_count">%1$d registros</string>
     <string name="settings_tags_save">Salvar</string>
+    <!-- 0.5: indicadores honestos -->
+    <string name="week_plan_label">Plano da semana</string>
+    <string name="week_practices_label">Práticas</string>
+    <string name="week_practices_value">%1$d de %2$d sessões · %3$d%%</string>
+    <string name="week_tasks_label">Atividades planejadas</string>
+    <string name="week_tasks_value">%1$d de %2$d feitas</string>
+    <string name="week_extra_tasks">+%1$d atividade(s) sem data concluída(s) nesta semana (ficam fora do plano).</string>
+    <string name="week_how">Cada prática e cada atividade com data pesa igual. Em aberto é o que ainda dá para fazer nesta semana e não é cobrado; perdido é o que já não cabe.</string>
+    <string name="share_done">feito %1$d%%</string>
+    <string name="share_open">em aberto %1$d%%</string>
+    <string name="share_lost">perdido %1$d%%</string>
+    <string name="habit_stats_none">Nada previsto nesta semana · constância %1$s</string>
+    <string name="habit_lost">%1$d perdida(s)</string>
+    <string name="habit_open">%1$d em aberto</string>
+    <string name="habit_complete">semana cumprida</string>
+    <string name="health_thirsty">Com sede · %1$d de %2$d ficaram para trás</string>
+    <string name="garden_sentence_thirsty">Alguma planta está com sede: algo da semana ficou para trás.</string>
+    <string name="garden_how_thirsty">Com sede é o primeiro aviso: um dia marcado passou, a frequência já não cabe na semana ou há uma falta esperando reposição. Repondo, a sede passa. O que ainda está em aberto nunca conta.</string>
+    <!-- 0.5: metas por período -->
+    <string name="goals_title">Metas</string>
+    <string name="goals_help">O que você quer alcançar em cada período. A frequência fica nas práticas; alcançar uma meta não conclui o projeto.</string>
+    <string name="goal_empty_now">Nenhuma meta em andamento. Que tal uma para esta semana ou este mês?</string>
+    <string name="goal_new">Nova meta</string>
+    <string name="goals_history_show">Ver histórico (%1$d)</string>
+    <string name="goals_history_hide">Esconder histórico (%1$d)</string>
+    <string name="goal_status_progress">Em andamento</string>
+    <string name="goal_status_late">Atrasada</string>
+    <string name="goal_status_achieved">Alcançada</string>
+    <string name="goal_status_missed">Não alcançada</string>
+    <string name="goal_close">Encerrar sem alcançar</string>
+    <string name="goal_repeat">Repetir no período atual</string>
+    <string name="goal_period_week_of">Semana de %1$s</string>
+    <string name="field_goal_period">Período</string>
+    <string name="goal_period_week">Esta semana</string>
+    <string name="goal_period_month">Este mês</string>
+    <string name="goal_period_custom">Escolher datas</string>
+    <string name="goal_period_range">De %1$s a %2$s.</string>
+    <string name="field_goal_start">Começa em</string>
+    <string name="field_project_deadline">Prazo do projeto</string>
+    <string name="project_goals_later">As metas (da semana, do mês ou com datas) ficam na página do projeto.</string>
+    <string name="sheet_new_goal">Nova meta</string>
+    <string name="sheet_edit_goal">Editar meta</string>
+    <!-- 0.5: compartilhar o jardim -->
+    <string name="share_garden">Compartilhar o jardim</string>
+    <string name="share_garden_title">Meu jardim</string>
+    <string name="share_garden_sub">Cuidado com constância · %1$s</string>
+    <string name="share_garden_error">Não foi possível gerar a imagem do jardim.</string>
+    <!-- 0.5: exemplo do guia (dados fictícios) -->
+    <string name="guide_example_title">Um exemplo: estudar literatura</string>
+    <string name="guide_example_intro">Uma pessoa fictícia quer estudar literatura brasileira. Assim fica no Meraki, de cima para baixo:</string>
+    <string name="guide_ex_area_label">Área</string>
+    <string name="guide_ex_area">Literatura (planta: ipê-rosa)</string>
+    <string name="guide_ex_project_label">Projeto</string>
+    <string name="guide_ex_project">Estudo de literatura brasileira · LIT · até junho</string>
+    <string name="guide_ex_goal_label">Meta deste mês</string>
+    <string name="guide_ex_goal">Ler 2 romances de Machado de Assis</string>
+    <string name="guide_ex_goal_progress">1 de 2 · 50%</string>
+    <string name="guide_ex_practice_label">Prática · frequência</string>
+    <string name="guide_ex_practice">Leitura, 4× por semana. Na semana: 2 feitas, 1 dia neutro (visita), 4 dias em aberto</string>
+    <string name="guide_ex_task_label">Atividade</string>
+    <string name="guide_ex_task">Fichar o capítulo 1 de Dom Casmurro · sexta</string>
+    <string name="guide_ex_record_label">Registro</string>
+    <string name="guide_ex_record">Seg, 40 min: \"Li até o capítulo 9; anotar o ciúme de Bentinho.\"</string>
+    <string name="guide_ex_reading">Como ler: a meta diz o que se quer no mês (dois romances); a prática diz com que frequência (4× por semana). Dá para cumprir a frequência e ainda não alcançar a meta, e o contrário. Na semana, a leitura está com 2 de 4 feitas e o resto em aberto: nada é cobrado até não caber mais. A planta da Literatura cresce com isso.</string>
 </resources>
