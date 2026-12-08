@@ -73,9 +73,24 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     val data = observed.let { repo.data.value }
     var today by remember { mutableStateOf(fixedToday ?: repo.today()) }
     if (fixedToday == null) {
+        // Ao voltar para o app: a data de agora e o encerramento dos dias que terminaram.
         LifecycleResumeEffect(Unit) {
+            repo.closeDays()
             today = repo.today()
             onPauseOrDispose { }
+        }
+        // Com o app aberto, o dia vira sozinho: espera até a próxima virada (revendo a cada
+        // minuto, por causa de mudanças de fuso ou de relógio) e atualiza a tela.
+        LaunchedEffect(Unit) {
+            while (true) {
+                val wait = java.time.Duration.between(java.time.Instant.now(), repo.nextDayStart()).toMillis()
+                kotlinx.coroutines.delay(wait.coerceIn(1_000, 60_000))
+                val now = repo.today()
+                if (now != today) {
+                    repo.closeDays()
+                    today = now
+                }
+            }
         }
     }
     val hour = remember(today) { if (fixedToday != null) 10 else java.time.LocalTime.now().hour }
@@ -117,24 +132,22 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     BackHandler(enabled = route == ROUTE_TABS && tab != Destination.Today) { tab = Destination.Today }
 
     val todayActions = object : TodayActions {
-        override fun toggleTask(id: String) = describe(repo.cycleTask(id, today))
+        override fun markTask(id: String) { sheet = Sheet.Mark(taskId = id) }
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
         override fun moveTaskTo(task: Task, day: LocalDate) = repo.saveTask(task) { it.copy(plannedDate = day) }
-        override fun togglePractice(id: String, day: LocalDate) = describe(repo.cyclePracticeDay(id, day))
+        override fun markPractice(id: String, day: LocalDate) { sheet = Sheet.Mark(practiceId = id, day = day) }
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openSettings() { route = ROUTE_SETTINGS }
         override fun addTask(day: LocalDate) { sheet = Sheet.Capture(CaptureTab.Task, date = day) }
-        override fun missTask(task: Task, day: LocalDate) = repo.missTask(task.id, day)
         override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
         override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
         override fun openFocus() { route = ROUTE_FOCUS }
     }
     val weekActions = object : WeekActions {
-        override fun cycleDay(practiceId: String, day: LocalDate) = describe(repo.cyclePracticeDay(practiceId, day))
+        override fun markPractice(id: String, day: LocalDate) { sheet = Sheet.Mark(practiceId = id, day = day) }
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
-        override fun toggleTask(id: String) = describe(repo.cycleTask(id, today))
+        override fun markTask(id: String) { sheet = Sheet.Mark(taskId = id) }
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
-        override fun missTask(task: Task, day: LocalDate) = repo.missTask(task.id, day)
         override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
         override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
         override fun openSchedule() { route = ROUTE_SCHEDULE }
@@ -145,19 +158,20 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     val projectActions = object : ProjectActions {
         override fun back() { route = ROUTE_TABS }
         override fun editProject(id: String) { sheet = Sheet.EditProject(id) }
-        override fun toggleTask(id: String) = describe(repo.cycleTask(id, today))
+        override fun markTask(id: String) { sheet = Sheet.Mark(taskId = id) }
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
-        override fun togglePractice(id: String, day: LocalDate) = describe(repo.cyclePracticeDay(id, day))
+        override fun markPractice(id: String, day: LocalDate) { sheet = Sheet.Mark(practiceId = id, day = day) }
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openEntry(id: String) { sheet = Sheet.EditEntry(id) }
         override fun addTask(projectId: String?) { sheet = Sheet.Capture(CaptureTab.Task, projectId = projectId, date = null) }
         override fun addPractice(projectId: String) { sheet = Sheet.Capture(CaptureTab.Practice, projectId = projectId) }
         override fun addNote(projectId: String) { sheet = Sheet.Capture(CaptureTab.Note, projectId = projectId) }
+        override fun updateGoal(projectId: String, change: (app.meraki.core.model.Goal) -> app.meraki.core.model.Goal) = repo.updateGoal(projectId, change)
     }
 
     Box(Modifier.fillMaxSize().background(Meraki.colors.ground)) {
         when {
-            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onOpenSchedule = { route = ROUTE_SCHEDULE }) { route = ROUTE_TABS }
+            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onOpenSchedule = { route = ROUTE_SCHEDULE }, onOpenGuide = { sheet = Sheet.Guide }) { route = ROUTE_TABS }
             route == ROUTE_SCHEDULE -> ScheduleScreen(
                 data, today,
                 onBack = { route = ROUTE_TABS },
@@ -176,6 +190,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                     onOpenInbox = { route = ROUTE_INBOX },
                     onEditArea = { sheet = Sheet.Area(it) },
                     onNewProject = { sheet = Sheet.Capture(CaptureTab.Project, areaId = it) },
+                    onOpenGuide = { sheet = Sheet.Guide },
                 )
                 Destination.Week -> WeekScreen(data, today, weekStart, { weekStart = it }, weekActions)
                 Destination.Garden -> GardenScreen(
@@ -202,8 +217,8 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                 Box(
                     Modifier
                         .size(66.dp)
-                        .pixelPanel(brand, darken(brand, 0.4f), darken(brand, 0.5f), radius = 16.dp, depth = 5.dp, borderWidth = 3.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .pixelPanel(brand, darken(brand, 0.4f), darken(brand, 0.5f), radius = if (Meraki.isPixel) 16.dp else 40.dp, depth = 5.dp, borderWidth = if (Meraki.isPixel) 3.dp else 0.dp)
+                        .clip(if (Meraki.isPixel) RoundedCornerShape(16.dp) else RoundedCornerShape(50))
                         .clickable(role = Role.Button) {
                             sheet = when (tab) {
                                 Destination.Journal -> Sheet.Capture(CaptureTab.Note)

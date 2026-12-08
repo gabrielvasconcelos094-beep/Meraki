@@ -1,7 +1,11 @@
 package app.meraki.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import app.meraki.designsystem.UiStyle
 import app.meraki.data.MerakiRepository
 import app.meraki.data.MerakiStore
 import app.meraki.designsystem.MerakiTheme
@@ -29,17 +33,18 @@ class ScreensScreenshotTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
 
-    private fun capture(destination: Destination, dark: Boolean, empty: Boolean = false, open: OpenRequest? = null, name: String? = null, data: app.meraki.core.model.MerakiData = SampleData.data) {
+    private fun capture(destination: Destination, dark: Boolean, empty: Boolean = false, open: OpenRequest? = null, name: String? = null, data: app.meraki.core.model.MerakiData = SampleData.data, style: UiStyle = UiStyle.Organic, then: (() -> Unit)? = null) {
         val store = MerakiStore(folder.newFolder())
         if (!empty) store.save(data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         compose.setContent {
-            MerakiTheme(darkTheme = dark) { MerakiApp(repo, fixedToday = SampleData.today, initial = destination, open = open) }
+            MerakiTheme(darkTheme = dark, style = style) { MerakiApp(repo, fixedToday = SampleData.today, initial = destination, open = open) }
         }
-        val theme = if (dark) "escuro" else "claro"
+        val theme = (if (style == UiStyle.Pixel) "pixel-" else "") + (if (dark) "escuro" else "claro")
         val suffix = if (empty) "-vazio" else ""
         val file = "screenshots/${name ?: destination.name.lowercase()}-$theme$suffix.png"
         // A vergonha abre por cima de tudo (outra janela): captura a tela inteira.
+        if (then != null) { then(); compose.waitForIdle(); captureScreenRoboImage(file); return }
         if (name == "vergonha") { compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(2200); captureScreenRoboImage(file) } else compose.onRoot().captureRoboImage(file)
     }
 
@@ -56,4 +61,14 @@ class ScreensScreenshotTest {
     @Test fun gardenDark() = capture(Destination.Garden, dark = true)
     @Test fun gardenEmpty() = capture(Destination.Garden, dark = false, empty = true)
     @Test fun journalLight() = capture(Destination.Journal, dark = false)
+    @Test fun markSheet() = capture(Destination.Today, dark = false, name = "registro") {
+        compose.onAllNodesWithContentDescription("Registrar Leitura antes de dormir")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Não feito").performClick()
+    }
+    @Test fun todayPixel() = capture(Destination.Today, dark = false, style = UiStyle.Pixel)
+    @Test fun gardenPixel() = capture(Destination.Garden, dark = false, style = UiStyle.Pixel)
+    @Test fun settingsLight() = capture(Destination.Today, dark = false, name = "ajustes") {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+    }
 }

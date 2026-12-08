@@ -48,7 +48,7 @@ fun ScheduleScreen(
     val ctx = LocalContext.current
     val preview = remember(data, today) { runCatching { WeekPdf.bitmap(ctx, data, today, 1.5f).asImageBitmap() }.getOrNull() }
     val schedule = remember(data) { Schedule.of(data) }
-    val practices = data.livePractices.filter { !it.paused }
+    val practices = data.livePractices.filter { data.isActive(it) }
     val withDays = practices.filter { it.rhythm.kind != RhythmKind.TimesPerWeek }
     val flexible = schedule.flexible
 
@@ -64,7 +64,7 @@ fun ScheduleScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(WeekPdf.W / WeekPdf.H)
-                    .pixelPanel(Meraki.colors.surface, Meraki.colors.ink, Meraki.colors.shadow, radius = 6.dp, depth = 4.dp, borderWidth = 2.dp)
+                    .pixelPanel(Meraki.colors.surface, if (Meraki.isPixel) Meraki.colors.ink else Meraki.colors.line, Meraki.colors.shadow, radius = 6.dp, depth = 4.dp, borderWidth = 2.dp)
                     .padding(2.dp),
                 contentScale = ContentScale.Fit,
                 filterQuality = FilterQuality.Medium,

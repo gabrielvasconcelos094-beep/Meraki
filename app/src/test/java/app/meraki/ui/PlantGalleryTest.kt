@@ -1,0 +1,51 @@
+package app.meraki.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import app.meraki.designsystem.*
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Folha de prévia das plantas ilustradas (estilo orgânico): cada espécie em semente, muda, jovem,
+ * adulta e auge, e depois doente, muito doente e morta. Vai para build/preview, não é referência.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class PlantGalleryTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun sheet(keys: List<String>, file: String) {
+        compose.setContent {
+            Canvas(Modifier.fillMaxSize().background(Color(0xFFF5EFE4))) {
+                val cols = 8
+                val cw = size.width / cols
+                val ch = cw * PlantPainter.H / PlantPainter.W
+                keys.forEachIndexed { row, key ->
+                    for (col in 0 until cols) {
+                        val stage = if (col < 5) col else 3
+                        val health = if (col < 5) 0 else col - 4
+                        PlantPainter.draw(this, SpeciesLook(key, stage, health, 7L + row), Offset(col * cw, row * ch), Size(cw, ch))
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage(file)
+    }
+
+    @Test fun gallery1() = sheet(SpeciesArt.keys.take(8), "build/preview/plants1.png")
+    @Test fun gallery2() = sheet(SpeciesArt.keys.drop(8), "build/preview/plants2.png")
+}

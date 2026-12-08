@@ -47,7 +47,7 @@ object Timetable {
     /** Os blocos com horário de um dia: práticas com horário fixo nesse dia e tarefas com hora. */
     fun day(data: MerakiData, day: LocalDate): List<TimeBlock> {
         val practices = data.livePractices.filter { p ->
-            !p.paused && !day.isBefore(p.startDate) && p.rhythm.isScheduledOn(day)
+            data.isActive(p) && !day.isBefore(p.startDate) && p.rhythm.isScheduledOn(day)
         }.mapNotNull { p ->
             val slot = p.slots.firstOrNull { it.day == day.dayOfWeek.value } ?: return@mapNotNull null
             TimeBlock(
@@ -74,7 +74,7 @@ object Timetable {
      */
     fun untimed(data: MerakiData, day: LocalDate, flexible: Boolean = false): List<DayItem> {
         val practices = data.livePractices.filter { p ->
-            !p.paused && !day.isBefore(p.startDate) && p.rhythm.kind != RhythmKind.TimesPerWeek &&
+            data.isActive(p) && !day.isBefore(p.startDate) && p.rhythm.kind != RhythmKind.TimesPerWeek &&
                 p.rhythm.isScheduledOn(day) && p.slots.none { it.day == day.dayOfWeek.value }
         }.map { p ->
             DayItem(Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), data.liveEntries.any { it.practiceId == p.id && it.countsOn == day })
@@ -92,7 +92,7 @@ object Timetable {
         }
         val free = if (!flexible) emptyList() else {
             val ws = Week.start(day)
-            data.livePractices.filter { p -> !p.paused && !day.isBefore(p.startDate) && p.rhythm.kind == RhythmKind.TimesPerWeek }.mapNotNull { p ->
+            data.livePractices.filter { p -> data.isActive(p) && !day.isBefore(p.startDate) && p.rhythm.kind == RhythmKind.TimesPerWeek }.mapNotNull { p ->
                 val week = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(ws.plusDays(6)) }
                 val doneToday = week.any { it.countsOn == day }
                 if (!doneToday && week.map { it.countsOn }.distinct().size >= p.rhythm.timesPerWeek) null
@@ -120,7 +120,7 @@ data class Schedule(val blocks: List<ScheduleBlock>, val untimed: List<ScheduleI
 
     companion object {
         fun of(data: MerakiData): Schedule {
-            val practices = data.livePractices.filter { !it.paused }
+            val practices = data.livePractices.filter { data.isActive(it) }
             val blocks = practices.flatMap { p ->
                 (1..7).filter { p.rhythm.kind != RhythmKind.TimesPerWeek && it in p.rhythm.weekdaysSet() }.mapNotNull { d ->
                     p.slots.firstOrNull { it.day == d }?.let { s -> ScheduleBlock(d, s.start, s.minutes, Abbr.of(data, p), p.title, p.colorKey, data.areaIdOf(p), p.id) }

@@ -23,17 +23,17 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/pixelify_700"
+            android:fontFamily="@font/fraunces_600"
             android:maxLines="1"
-            android:textColor="#FFFFFFFF"
+            android:textColor="#FF3C4720"
             android:textSize="16sp" />
 
         <TextView
             android:id="@+id/widget_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/pixelify_700"
-            android:textColor="#FFFFFBEF"
+            android:fontFamily="@font/fraunces_600"
+            android:textColor="#FF575A49"
             android:textSize="14sp" />
     </LinearLayout>
 
@@ -57,7 +57,7 @@
             android:gravity="center"
             android:padding="12dp"
             android:text="@string/widget_empty"
-            android:textColor="#FF7A6553"
+            android:textColor="#FF575A49"
             android:textSize="13sp" />
     </FrameLayout>
 </LinearLayout>

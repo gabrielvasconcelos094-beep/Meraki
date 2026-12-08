@@ -37,7 +37,10 @@ sealed interface Sheet {
     /** Depois de concluir: o que foi feito, como no diário. */
     data class Describe(val entryId: String) : Sheet
     data class MissInfo(val id: String) : Sheet
+    /** Registro em três estados de uma prática (num dia) ou de uma atividade (no seu dia). */
+    data class Mark(val practiceId: String? = null, val taskId: String? = null, val day: LocalDate? = null) : Sheet
     data class Plant(val areaId: String) : Sheet
+    data object Guide : Sheet
 }
 
 enum class CaptureTab { Task, Practice, Note, Project }
@@ -111,6 +114,8 @@ fun EditorSheet(
                 is Sheet.MissInfo -> data.misses.firstOrNull { it.id == sheet.id && it.isOpen }?.let { miss ->
                     MissContent(miss, data, repo, today, onClose, onDescribe)
                 }
+                is Sheet.Mark -> MarkContent(sheet, data, repo, today, onClose)
+                Sheet.Guide -> GuideContent()
                 is Sheet.Plant -> data.area(sheet.areaId)?.let { area ->
                     PlantContent(area, data, today, repo, onClose, onEditArea = { onOpen(Sheet.Area(area.id)) })
                 }
@@ -130,6 +135,7 @@ internal fun Task.fromForm(v: Task) = copy(
 
 internal fun Project.fromForm(v: Project) = copy(
     name = v.name, areaId = v.areaId, colorKey = v.colorKey, state = v.state, description = v.description, abbr = v.abbr,
+    goal = v.goal, targetDate = v.targetDate,
 )
 
 internal fun Practice.fromForm(v: Practice) = copy(
@@ -151,6 +157,17 @@ private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiR
         Chip(stringResource(R.string.capture_note), tab == CaptureTab.Note, { tab = CaptureTab.Note })
         Chip(stringResource(R.string.capture_project), tab == CaptureTab.Project, { tab = CaptureTab.Project })
     }
+    Text(
+        stringResource(
+            when (tab) {
+                CaptureTab.Task -> R.string.capture_task_help
+                CaptureTab.Practice -> R.string.capture_practice_help
+                CaptureTab.Note -> R.string.capture_note_help
+                CaptureTab.Project -> R.string.capture_project_help
+            },
+        ),
+        style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp),
+    )
     Spacer(Modifier.height(4.dp))
     when (tab) {
         CaptureTab.Task -> key("task") {
@@ -251,7 +268,7 @@ private fun PlantContent(area: app.meraki.core.model.Area, data: MerakiData, tod
     val plant = data.areaPlants(today)[area.id] ?: return
     val look = plant.look()
     Row(verticalAlignment = Alignment.Bottom) {
-        PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 110.dp, height = 128.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+        SpeciesPlant(look, Modifier.size(width = 110.dp, height = 128.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(area.name, style = Meraki.type.title, color = Meraki.colors.ink)
@@ -270,5 +287,31 @@ private fun PlantContent(area: app.meraki.core.model.Area, data: MerakiData, tod
         PillButton(stringResource(R.string.plant_change), onEditArea, primary = false, icon = PixelIcons.Edit)
         Spacer(Modifier.weight(1f))
         if (plant.health == Health.Dead) PillButton(stringResource(R.string.plant_replant), { repo.replant(area.id); onClose() }, icon = PixelIcons.Flower)
+    }
+}
+
+/** Como o Meraki se organiza: cada elemento com a pergunta que ele responde. */
+@Composable
+private fun GuideContent() {
+    Heading(stringResource(R.string.guide_title))
+    val items = listOf(
+        Triple(PixelIcons.Garden, R.string.guide_area, R.string.guide_area_body),
+        Triple(PixelIcons.Projects, R.string.guide_project, R.string.guide_project_body),
+        Triple(PixelIcons.Goal, R.string.guide_goal, R.string.guide_goal_body),
+        Triple(PixelIcons.Flower, R.string.guide_practice, R.string.guide_practice_body),
+        Triple(PixelIcons.Check, R.string.guide_task, R.string.guide_task_body),
+        Triple(PixelIcons.Note, R.string.guide_record, R.string.guide_record_body),
+    )
+    items.forEachIndexed { i, (icon, title, body) ->
+        Row(Modifier.padding(start = (if (i in 1..4) 14 * minOf(i, 2) else 0).dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(36.dp).pixelPanel(Meraki.colors.sunken, Meraki.colors.line, Meraki.colors.shadow, radius = 10.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+                PixelIcon(icon, Meraki.colors.accent, size = 18.dp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                Text(stringResource(body), style = Meraki.type.support, color = Meraki.colors.ink2)
+            }
+        }
     }
 }

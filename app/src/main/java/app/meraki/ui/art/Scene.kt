@@ -9,7 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import app.meraki.designsystem.PixelCanvas
+import app.meraki.designsystem.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.IntOffset
@@ -46,4 +46,21 @@ fun PixelScene(
         }
         overlay(unit)
     }
+}
+
+/** Canteiro de um projeto, no estilo em uso. */
+@Composable
+fun PlanterArt(look: PlanterLook, modifier: Modifier) {
+    if (Meraki.isPixel) PixelArt(look, 32, 22, modifier, alignBottom = true) { GardenScene.planter(this, 1, 21, look) }
+    else Canvas(modifier) { OrganicScenes.planter(this, look) }
+}
+
+/** Vaso com uma muda, para os estados vazios. */
+@Composable
+fun EmptyPotArt(modifier: Modifier) {
+    if (Meraki.isPixel) {
+        PixelArt("empty-pot", PlantArt.W, PlantArt.H, modifier) {
+            PlantArt.draw(this, 0, PlantArt.H, PlantLook(seed = 3, stage = 1, blossoms = 1, open = 0, resting = false, flower = px(0xE06C8F), pot = px(0xC9693F)))
+        }
+    } else Canvas(modifier) { OrganicScenes.pot(this) }
 }

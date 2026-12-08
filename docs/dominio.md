@@ -206,6 +206,14 @@ O texto do registro é uma **cópia** (*snapshot*): renomear ou excluir a ativid
 
 Algo previsto que não foi feito num dia: uma sessão de prática ou uma atividade. Vai para a **reposição**. Tem o dia da falta, o dia escolhido para repor (ou o próximo dia de reposição dos Ajustes) e termina reposta (`resolvedOn`, com um registro marcado "reposição de…") ou descartada. Cada oportunidade de reposição que passa conta como uma *reposição perdida* (até 3), e isso pesa na saúde da planta da área.
 
+### 3.6c Estados de um registro do dia (v0.4, D-017)
+
+Cada prática num dia, e cada atividade no seu dia, tem um de quatro estados: **vazio** (ainda nada), **feito** (`Entry`), **não feito** (`Miss`, com o que impediu e marcadores `Tag`) e **neutro** (`Skip`: "hoje não", sem falha). Ao virar o dia, o que era devido e ficou vazio vira não feito automaticamente (D-018), sem nunca trocar um registro manual.
+
+### 3.6d Meta — `Goal` (v0.4, D-021)
+
+O que um projeto quer alcançar, diferente da **frequência** (ritmo de uma prática). Uma por projeto, opcional: *Desenvolver* (qualitativa), *Entregar* (concreta) ou *Medir* (quantitativa, com alvo, unidade e andamento). O prazo é o do projeto.
+
 ### 3.7 Fora do MVP, mas previsto no modelo
 
 - `Note` (caderno do projeto/área), v1.
@@ -236,7 +244,7 @@ Atividades e projetos com prazo nos próximos **3 dias** **[decidir]** aparecem 
 
 ### 4.4 Dia lógico
 
-O dia "vira" na **hora de início do dia**, configurável (padrão 4h **[decidir]**). Um registro feito às 1h30 de terça conta para segunda. O `logicalDate` é calculado no momento do registro e gravado, para que mudar a configuração depois não reembaralhe o histórico.
+O dia "vira" na **hora de início do dia**, configurável em Ajustes (meia-noite, 2 h, 4 h ou 6 h; padrão **meia-noite** desde a v0.4, D-019). Um registro feito às 1h30 de terça conta para segunda. O `logicalDate` é calculado no momento do registro e gravado, para que mudar a configuração depois não reembaralhe o histórico.
 
 ## 5. O dia: um modelo, duas vistas
 
@@ -297,6 +305,12 @@ O que o Hoje mostra, em ordem:
 | Prazo | `deadline` | até quando precisa estar feito |
 | Pendência | (derivado) | atividade planejada para um dia que passou, não concluída |
 | Dia lógico | `logicalDate` | o dia a que um momento pertence, conforme a hora de início do dia |
+| Meta | `Goal` | o que um projeto quer alcançar (qualitativa, concreta ou quantitativa) |
+| Frequência | `Rhythm` | quantas vezes ou em que dias uma prática acontece (não é meta) |
+| Não feito | `Miss` | algo devido que não aconteceu; vai para a reposição |
+| Hoje não (neutro) | `Skip` | dia dispensado sem falha |
+| Marcador | `Tag` | obstáculo reutilizável ("Visita", "Cansaço") num não feito |
+| Encerramento do dia | `DayClose` | regra que transforma o devido e não registrado em não feito |
 
 Convenção: **código em inglês, interface em português** (textos em `strings.xml`, prontos para tradução).
 

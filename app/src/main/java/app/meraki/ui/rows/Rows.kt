@@ -21,6 +21,7 @@ import app.meraki.designsystem.*
 import app.meraki.ui.art.areaPlants
 import app.meraki.ui.art.look
 import app.meraki.ui.art.planterLook
+import app.meraki.ui.art.PlanterArt
 import app.meraki.ui.common.*
 import java.time.LocalDate
 import java.time.ZoneId
@@ -66,15 +67,16 @@ fun TaskRow(
 ) {
     val project = data.project(task.projectId)
     val color = data.colorOf(project)
-    val missed = !task.isDone && data.openMisses.any { it.taskId == task.id }
+    val mark = Records.task(data, task, Records.dayOf(task, today))
+    val missed = mark == Mark.Missed
     RowShell(onClick) {
-        CheckMark(task.isDone, color, stringResource(R.string.a11y_mark_task, task.title), onToggle, missed = missed)
+        CheckMark(mark, stringResource(R.string.a11y_mark_task, task.title), onToggle)
         Spacer(Modifier.width(4.dp))
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(
                 task.title,
                 style = Meraki.type.body,
-                color = when { task.isDone -> Meraki.colors.ink3; missed -> Missed; else -> Meraki.colors.ink },
+                color = when { task.isDone -> Meraki.colors.ink3; missed -> MarkColors.Missed; else -> Meraki.colors.ink },
                 textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
@@ -85,6 +87,7 @@ fun TaskRow(
                 if (showPlanned && task.plannedDate != null && !task.isDone) add(task.plannedDate!!.relative(today))
                 if (task.deadline != null && !task.isDone) add(stringResource(R.string.task_deadline_short, task.deadline!!.relative(today)))
                 if (missed) add(stringResource(R.string.miss_in_makeup))
+                if (mark == Mark.Neutral) add(stringResource(R.string.mark_neutral_short))
             }
             if (parts.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
@@ -130,8 +133,7 @@ fun PracticeRow(
     today: LocalDate = day,
 ) {
     val color = data.colorOf(practice)
-    val missed = !data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day } &&
-        data.misses.any { it.practiceId == practice.id && it.day == day && it.isOpen }
+    val mark = Records.practice(data, practice.id, day)
     val sessions = Constancy.sessionsInWeek(practice.id, data.liveEntries, day)
     val expected = practice.rhythm.expectedPerWeek
     val doneToday = data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day }
@@ -142,7 +144,7 @@ fun PracticeRow(
         Box(Modifier.size(width = 52.dp, height = 60.dp), contentAlignment = Alignment.BottomCenter) {
             if (plant != null) {
                 val look = plant.look()
-                PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.fillMaxSize(), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+                SpeciesPlant(look, Modifier.fillMaxSize())
             } else {
                 Box(Modifier.padding(bottom = 10.dp).size(36.dp).pixelPanel(Meraki.colors.sunken, Meraki.colors.line, androidx.compose.ui.graphics.Color.Transparent, radius = 9.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
                     PixelIcon(PixelIcons.Flower, Meraki.colors.ink2, size = 20.dp, fill = color.accentColor())
@@ -156,7 +158,7 @@ fun PracticeRow(
             val time = slot?.let { it.start.hhmm() + "–" + it.end.hhmm() + " · " }.orEmpty()
             Text(time + stringResource(R.string.practice_week_progress, sessions, expected, rhythmText(practice)), style = Meraki.type.support, color = Meraki.colors.ink2)
         }
-        CheckMark(doneToday, color, stringResource(R.string.a11y_mark_practice, practice.title), onToggle, missed = missed, enabled = !day.isAfter(today))
+        CheckMark(mark, stringResource(R.string.a11y_mark_practice, practice.title), onToggle)
     }
 }
 
@@ -193,7 +195,7 @@ fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: () -> Uni
     }
 }
 
-val Missed = androidx.compose.ui.graphics.Color(0xFFD9534A)
+val Missed = MarkColors.Missed
 
 fun Int.hhmm(): String = "%02d:%02d".format((this / 60) % 24, this % 60)
 
@@ -215,17 +217,22 @@ fun ProjectCard(project: Project, data: MerakiData, today: LocalDate, onClick: (
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelArt(planter, 32, 22, Modifier.size(width = 72.dp, height = 50.dp), alignBottom = true) { GardenScene.planter(this, 1, 21, planter) }
+        PlanterArt(planter, Modifier.size(width = 72.dp, height = 50.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(if (project.abbr.isNotBlank()) "${project.name} · ${project.abbr}" else project.name, style = Meraki.type.bodyStrong.copy(fontFamily = Pixelify, fontSize = Meraki.type.reading.fontSize), color = if (Meraki.colors.isDark) color.tint else color.deep, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (project.abbr.isNotBlank()) "${project.name} · ${project.abbr}" else project.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = if (Meraki.colors.isDark) color.tint else color.deep, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val summary = buildList {
                 if (project.state != ProjectState.Active) add(project.state.label())
                 if (tasks.isNotEmpty()) add(stringResource(R.string.project_tasks_progress, done, tasks.size)) else add(stringResource(R.string.project_no_tasks))
                 if (practices > 0) add(pluralStringResource(R.plurals.project_practices, practices, practices))
             }
+            project.goal?.text?.takeIf { it.isNotBlank() }?.let {
+                Text(stringResource(R.string.goal_title) + ": " + it, style = Meraki.type.support, color = Meraki.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             Text(summary.joinToString(" · "), style = Meraki.type.support, color = Meraki.colors.ink2)
-            if (tasks.isNotEmpty()) ProgressBar(done.toFloat() / tasks.size, color, segments = 10)
+            val goalProgress = project.goal?.progress
+            if (goalProgress != null) ProgressBar(goalProgress.toFloat(), color, segments = 10)
+            else if (tasks.isNotEmpty()) ProgressBar(done.toFloat() / tasks.size, color, segments = 10)
         }
         Spacer(Modifier.width(6.dp))
         PixelIcon(PixelIcons.Next, Meraki.colors.ink2, size = 16.dp)

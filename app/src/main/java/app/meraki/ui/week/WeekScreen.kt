@@ -32,11 +32,10 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 interface WeekActions {
-    fun cycleDay(practiceId: String, day: LocalDate)
+    fun markPractice(id: String, day: LocalDate)
     fun openPractice(id: String)
-    fun toggleTask(id: String)
+    fun markTask(id: String)
     fun openTask(id: String)
-    fun missTask(task: Task, day: LocalDate)
     fun resolveMiss(id: String)
     fun openMiss(id: String)
     fun openSchedule()
@@ -47,7 +46,7 @@ interface WeekActions {
 fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek: (LocalDate) -> Unit, actions: WeekActions) {
     val end = weekStart.plusDays(6)
     val summary = remember(data, weekStart, today) { Week.summary(data, weekStart, today) }
-    val practices = data.livePractices.filter { !it.paused && !it.startDate.isAfter(end) }.sortedBy { it.createdAt }
+    val practices = data.livePractices.filter { data.isActive(it) && !it.startDate.isAfter(end) }.sortedBy { it.createdAt }
     val tasks = data.liveTasks.filter { t ->
         val d = t.plannedDate ?: t.doneDay
         d != null && !d.isBefore(weekStart) && !d.isAfter(end)
@@ -82,7 +81,7 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
             SurfaceCard {
                 tasks.forEachIndexed { i, t ->
                     if (i > 0) Divider()
-                    TaskRow(t, data, today, { actions.toggleTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
+                    TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
                 }
             }
         }
@@ -186,7 +185,7 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
             Spacer(Modifier.width(8.dp))
             Text(p.title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             val abbr = p.abbr.ifBlank { data.project(p.projectId)?.abbr.orEmpty() }
-            if (abbr.isNotBlank()) Text(abbr, style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.8f), color = Meraki.colors.ink2)
+            if (abbr.isNotBlank()) Text(abbr, style = pixelLabel(0.8f), color = Meraki.colors.ink2)
         }
         Text(
             stringResource(R.string.habit_stats, sessions, p.rhythm.expectedPerWeek, exec.percent?.let { "$it%" } ?: "–", "$overall%"),
@@ -196,7 +195,7 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (i in 0L..6L) {
                 val day = weekStart.plusDays(i)
-                DayCircle(day, Week.mark(data, p, day, today), color, day == today) { actions.cycleDay(p.id, day) }
+                DayCircle(day, Week.mark(data, p, day, today), color, day == today) { actions.markPractice(p.id, day) }
             }
         }
     }
@@ -205,11 +204,12 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
 @Composable
 private fun DayCircle(day: LocalDate, mark: DayMark, color: ProjectColor, isToday: Boolean, onClick: () -> Unit) {
     val c = Meraki.colors
-    val enabled = mark == DayMark.Open || mark == DayMark.Done || mark == DayMark.Missed
+    val enabled = mark != DayMark.Off && mark != DayMark.Locked
     val accent = color.accentColor()
     val (bg, border, ink) = when (mark) {
-        DayMark.Done -> Triple(accent, darken(accent, 0.3f), Color.White)
+        DayMark.Done -> Triple(MarkColors.Done, darken(MarkColors.Done, 0.3f), Color.White)
         DayMark.Missed -> Triple(Missed, darken(Missed, 0.3f), Color.White)
+        DayMark.Neutral -> Triple(MarkColors.Neutral, darken(MarkColors.Neutral, 0.3f), Color.White)
         DayMark.Open -> Triple(c.surface, accent, c.ink)
         DayMark.Future -> Triple(c.surface, c.line, c.ink3)
         DayMark.Off, DayMark.Locked -> Triple(c.sunken, c.sunken, c.ink3.copy(alpha = 0.55f))
@@ -219,6 +219,7 @@ private fun DayCircle(day: LocalDate, mark: DayMark, color: ProjectColor, isToda
         when (mark) {
             DayMark.Done -> R.string.mark_done
             DayMark.Missed -> R.string.mark_missed
+            DayMark.Neutral -> R.string.mark_neutral
             DayMark.Open -> R.string.mark_open
             DayMark.Future -> R.string.mark_future
             DayMark.Off, DayMark.Locked -> R.string.mark_off
@@ -238,7 +239,8 @@ private fun DayCircle(day: LocalDate, mark: DayMark, color: ProjectColor, isToda
             when (mark) {
                 DayMark.Done -> PixelIcon(PixelIcons.Check, ink, size = 18.dp)
                 DayMark.Missed -> PixelIcon(PixelIcons.Close, ink, size = 16.dp)
-                else -> Text(label, style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.78f), color = ink)
+                DayMark.Neutral -> PixelIcon(PixelIcons.Dash, ink, size = 16.dp)
+                else -> Text(label, style = pixelLabel(0.78f), color = ink)
             }
         }
         Text(

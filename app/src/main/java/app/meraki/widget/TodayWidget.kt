@@ -25,15 +25,44 @@ import java.time.format.TextStyle
 class TodayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val app = context.applicationContext as MerakiApplication
+        // Também quando o app está fechado: encerra os dias que terminaram antes de mostrar o de hoje.
+        app.repository.closeDays()
         update(context, manager, ids, app.repository.data.value, app.repository.today())
+        scheduleNextDay(context, app.repository.nextDayStart())
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        // Virada do dia, mudança de horário ou de fuso: redesenha com o dia certo.
+        if (intent.action in setOf(ACTION_NEXT_DAY, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_DATE_CHANGED)) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, TodayWidget::class.java))
+            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            return
+        }
+        super.onReceive(context, intent)
     }
 
     companion object {
+        private const val ACTION_NEXT_DAY = "app.meraki.widget.NEXT_DAY"
+
         fun updateAll(context: Context, data: MerakiData, today: LocalDate) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, TodayWidget::class.java))
             if (ids.isNotEmpty()) update(context, manager, ids, data, today)
         }
+
+        /** Acorda o widget logo depois da virada do dia (alarme comum, sem permissão especial). */
+        private fun scheduleNextDay(context: Context, at: java.time.Instant) {
+            val alarms = context.getSystemService(android.app.AlarmManager::class.java) ?: return
+            val pi = PendingIntent.getBroadcast(
+                context, 7, Intent(context, TodayWidget::class.java).setAction(ACTION_NEXT_DAY),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            runCatching { alarms.set(android.app.AlarmManager.RTC, at.toEpochMilli() + 30_000, pi) }
+        }
+
+        /** O widget acompanha o estilo visual escolhido nos ajustes. */
+        private val pixelStyle get() = ProjectPalette.style == app.meraki.designsystem.UiStyle.Pixel
 
         private fun color(key: String) = if (key == NeutralColor.key) NeutralColor else ProjectPalette.byKey(key)
 
@@ -52,7 +81,7 @@ class TodayWidget : AppWidgetProvider() {
             val timed = Timetable.day(data, today)
             val untimed = Timetable.untimed(data, today, flexible = true)
             fun row(time: String, abbr: String, title: String, sub: String, colorKey: String, done: Boolean): RemoteViews =
-                RemoteViews(context.packageName, R.layout.widget_row).apply {
+                RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_row_pixel else R.layout.widget_row).apply {
                     val pc = color(colorKey)
                     setTextViewText(R.id.row_time, time)
                     setTextViewText(R.id.row_abbr, abbr)
@@ -63,7 +92,7 @@ class TodayWidget : AppWidgetProvider() {
                     setTextViewText(R.id.row_sub, sub)
                     setViewVisibility(R.id.row_sub, if (sub.isBlank()) View.GONE else View.VISIBLE)
                     setViewVisibility(R.id.row_done, if (done) View.VISIBLE else View.GONE)
-                    setTextColor(R.id.row_title, if (done) 0xFFA89584.toInt() else 0xFF3B2A20.toInt())
+                    setTextColor(R.id.row_title, if (pixelStyle) (if (done) 0xFFA89584.toInt() else 0xFF3B2A20.toInt()) else if (done) 0xFF9C9684.toInt() else 0xFF2E3226.toInt())
                     setOnClickFillInIntent(R.id.row_root, Intent().putExtra(MainActivity.EXTRA_OPEN, "today"))
                 }
             timed.forEach { b ->
@@ -81,7 +110,7 @@ class TodayWidget : AppWidgetProvider() {
             val done = timed.count { it.done } + untimed.count { it.done }
             val day = today.dayOfWeek.getDisplayName(TextStyle.FULL, PtBr).removeSuffix("-feira").replaceFirstChar { it.uppercase() }
             for (id in ids) {
-                val views = RemoteViews(context.packageName, R.layout.widget_today).apply {
+                val views = RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_today_pixel else R.layout.widget_today).apply {
                     setTextViewText(R.id.widget_title, context.getString(R.string.widget_title, day, today.dayOfMonth))
                     setTextViewText(R.id.widget_count, if (total == 0) "" else "$done/$total")
                     setRemoteAdapter(R.id.widget_list, items.build())

@@ -192,3 +192,43 @@ O usuário trouxe uma lista de ideias com um amigo (12/2026), um print do app My
 - **Widget Hoje**: lista do dia nos horários, com abreviação colorida, o que não tem hora ("livre") e as reposições.
 
 Fica de fora, por bagunçar: nada foi descartado; o que mudou de forma foi a morte das plantas (com média e replantio, em vez de punição por um item) e o silêncio por app (pelo modo do Android).
+
+## D-017 · Registro em três estados numa folha só ✅ (pedido do usuário, desenho por delegação)
+
+Pedido da atualização 0.4. **Substitui o ciclo de toques de D-016** (✓ → ✗ → vazio).
+
+- Tocar no círculo de qualquer prática ou atividade (Hoje, Projeto, Semana) abre **uma folha** com os três estados lado a lado: **✓ Feito** (verde, descrição e minutos opcionais), **✗ Não feito** (vermelho, "o que impediu?" e marcadores) e **— Hoje não** (cinza, observação opcional). Trocar de estado é um toque; não há navegação entre diálogos.
+- **Neutro não é falha** e respeita o ritmo: numa prática diária ou de dias fixos, o dia neutro sai do previsto; numa prática "N× por semana", não muda a meta da semana (ela ainda pode ser cumprida em outro dia); numa atividade com data, o dia neutro não vira falta.
+- Não se marca ✓ ou ✗ de prática num dia futuro; atividade pode ser concluída antes do dia.
+- Gravado como: ✓ = `Entry`; ✗ = `Miss` (com `note`, `tagIds`); — = `Skip` (novo). Trocar de estado remove o registro anterior do mesmo dia, sem duplicar.
+
+## D-018 · Encerramento automático do dia ✅ (pedido do usuário) · regras finas 🟡 (proposta)
+
+- Ao virar o dia, o que estava previsto e ficou **sem registro** vira **não feito** (`Miss.auto = true`), e entra na reposição. Registros manuais (feito, não feito, neutro) **nunca** são trocados.
+- Roda ao abrir o app, ao voltar a ele, na virada do dia com o app aberto, quando o widget atualiza (alarme na virada do dia, mudança de hora e de fuso). É idempotente (`MerakiData.closedThrough`): pode rodar quantas vezes for, sem duplicar; dias fechados com o app fechado são fechados na próxima abertura.
+- 🟡 **Práticas "N× por semana"** não falham por dia: só no domingo se conta o que faltou para a meta (proporcional aos dias ativos), descontando faltas já marcadas; essas faltas ficam datadas no domingo.
+- 🟡 **Primeira execução não cobra o passado**: quem atualiza da 0.3 começa com o encerramento a partir de ontem, sem uma enxurrada de faltas antigas.
+- 🟡 **Projetos dormentes não cobram**: práticas e atividades de projetos pausados, concluídos ou arquivados (e práticas pausadas) ficam fora da semana, da planta e do encerramento. Excluir uma atividade ou projeto leva junto as faltas abertas dele.
+
+## D-019 · Virada do dia à meia-noite, ajustável 🟡 (proposta; substitui o padrão de D-005)
+
+O "dia lógico" de D-005 virava às 4 h, o que fazia o app parecer parado depois da meia-noite. Novo padrão: **meia-noite**, com opção em Ajustes (meia-noite, 2 h, 4 h ou 6 h) para quem dorme tarde. Com o app aberto, um relógio interno acompanha a data; o widget agenda um alarme para a virada.
+
+## D-020 · Marcadores de obstáculo ✅ (pedido do usuário)
+
+Texto livre + **marcadores** (`Tag`) reutilizáveis num "não feito": escolher os existentes ou criar um novo ali mesmo (sem diferenciar maiúsculas). Ajustes lista os marcadores com a contagem de registros; renomear e apagar (apagar tira o marcador dos registros, não os registros). A estrutura já permite estatísticas: obstáculos mais frequentes num período e áreas afetadas (`Obstacles`). A tela de estatísticas fica para depois.
+
+## D-021 · Meta do projeto, separada da frequência ✅ (pedido do usuário) · forma 🟡 (proposta)
+
+- Frequência é o **ritmo** de uma prática (já existia); **meta** é o que o projeto quer alcançar.
+- 🟡 Uma meta por projeto, de três tipos, sem forçar números: **Desenvolver** (qualitativa: "escrever com segurança"), **Entregar** (concreta: "defender a dissertação") e **Medir** (quantitativa: alvo, unidade, andamento com + e −). O prazo da meta é o prazo do projeto (`targetDate`). "Marcar como alcançada" guarda a data.
+- Textos de ajuda em cada seção e a folha "Como o Meraki se organiza" explicam área, projeto, meta, prática, atividade e registro. Nada foi renomeado no modelo.
+
+## D-022 · Estilos visuais: orgânico como padrão, pixel preservado ✅ (pedido do usuário, desenho por delegação)
+
+**Substitui D-015 como padrão; D-015 continua valendo como o estilo "Pixel art".**
+
+- Ajustes → Aparência: **Orgânico** (padrão), **Pixel art** (o visual de 0.2–0.3, intacto) e **Jardim ilustrado** (anunciado, ainda não disponível). O estilo muda só a aparência; os dados são os mesmos.
+- **Orgânico (minimalista escandinavo)**, a partir da logo (folha que vira ✓, círculo dourado aberto, estrela de quatro pontas): papel marfim, oliva da logo como cor de marca, terracota como acento, dourado nos detalhes; paleta dos projetos em tons pastéis naturais (sálvia, manteiga, terracota, rosa suave…), com contraste AA nos textos pequenos. Títulos em **Fraunces** suave (OFL), texto em Figtree. Cartões de cantos macios com borda fina e sombra difusa; botões em cápsula; ícones de traço fino redesenhados; barra de navegação clara flutuante; divisórias e barras de progresso contínuas.
+- **Plantas ilustradas em vetor** (`PlantPainter`): as 15 espécies com silhueta própria, volume em camadas, luz do alto à esquerda, flores e frutos com brilho; mesmos estágios e estados de saúde. Jardim, faixa do Hoje, canteiros dos projetos, bichos (beija-flor, fantasma, chuva de flores, sino) e o PDF também ganharam versão vetorial. O widget acompanha o estilo.
+- **Ícone do app** feito com a logo enviada pelo usuário, sem alterá-la (camada adaptativa sobre o creme da própria logo, e camada monocromática para ícones temáticos).

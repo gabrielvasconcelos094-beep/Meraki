@@ -72,7 +72,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
 
     val targets = remember(data) {
         buildList {
-            data.livePractices.filter { !it.paused }.forEach { add(Target(it.id, it.projectId, it.title, data.areaIdOf(it))) }
+            data.livePractices.filter { data.isActive(it) }.forEach { add(Target(it.id, it.projectId, it.title, data.areaIdOf(it))) }
             data.liveProjects.filter { it.isOpen }.forEach { add(Target(null, it.id, it.name, it.areaId)) }
         }
     }
@@ -102,13 +102,9 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
                     val look = plant.look()
                     val t = rememberInfiniteTransition(label = "breath")
                     val breath by t.animateFloat(0.96f, 1.02f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b")
-                    PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 150.dp, height = 175.dp).alpha(if (running != null && running.pausedLeft == null) breath.coerceAtMost(1f) else 1f), alignBottom = true) {
-                        SpeciesArt.draw(this, 0, SpeciesArt.H, look)
-                    }
+                    SpeciesPlant(look, Modifier.size(width = 150.dp, height = 175.dp).alpha(if (running != null && running.pausedLeft == null) breath.coerceAtMost(1f) else 1f))
                 } else {
-                    PixelArt("focus-seed", SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 150.dp, height = 175.dp), alignBottom = true) {
-                        SpeciesArt.draw(this, 0, SpeciesArt.H, SpeciesLook("margarida", 2, 0, 4))
-                    }
+                    SpeciesPlant(SpeciesLook("margarida", 2, 0, 4), Modifier.size(width = 150.dp, height = 175.dp))
                 }
             }
             if (plant != null) Text(plant.name + " · " + speciesName(plant.species), style = Meraki.type.support, color = Meraki.colors.ink2)

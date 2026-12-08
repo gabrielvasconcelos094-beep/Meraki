@@ -72,7 +72,7 @@ object GardenBuilder {
      * passou três reposições sem ser feito.
      */
     fun health(data: MerakiData, areaId: String, today: LocalDate): Triple<Health, Int, Int> {
-        val practices = data.livePractices.filter { !it.paused && data.areaIdOf(it) == areaId }
+        val practices = data.livePractices.filter { data.isActive(it) && data.areaIdOf(it) == areaId }
         val projects = data.liveProjects.filter { it.areaId == areaId && it.state == ProjectState.Active }
         if (practices.isEmpty() && projects.isEmpty()) return Triple(Health.Healthy, 0, 0)
         val strikes = mutableMapOf<String, Int>()

@@ -29,22 +29,43 @@ object Spacing {
     val screen = 20.dp
 }
 
-private val LocalMerakiColors = staticCompositionLocalOf { LightColors }
-private val LocalMerakiTypography = staticCompositionLocalOf { DefaultTypography }
+/**
+ * Linguagem visual do app. Orgânico (minimalista escandinavo) é o padrão; pixel art é o estilo
+ * das versões 0.1–0.3, preservado como opção.
+ */
+enum class UiStyle { Organic, Pixel }
+
+val LocalUiStyle = staticCompositionLocalOf { UiStyle.Organic }
+
+private val LocalMerakiColors = staticCompositionLocalOf { OrganicLightColors }
+private val LocalMerakiTypography = staticCompositionLocalOf { OrganicTypography }
 
 object Meraki {
     val colors: MerakiColors
         @Composable get() = LocalMerakiColors.current
     val type: MerakiTypography
         @Composable get() = LocalMerakiTypography.current
+    val style: UiStyle
+        @Composable get() = LocalUiStyle.current
+    val isPixel: Boolean
+        @Composable get() = LocalUiStyle.current == UiStyle.Pixel
 }
 
 @Composable
 fun MerakiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    style: UiStyle = UiStyle.Organic,
     content: @Composable () -> Unit,
 ) {
-    val colors = if (darkTheme) DarkColors else LightColors
+    // A paleta dos projetos é lida também fora da composição (PDF, widget): fica num campo global.
+    ProjectPalette.style = style
+    val organic = style == UiStyle.Organic
+    val colors = when {
+        organic && darkTheme -> OrganicDarkColors
+        organic -> OrganicLightColors
+        darkTheme -> DarkColors
+        else -> LightColors
+    }
     // O Material 3 fica por baixo, só para comportamento e acessibilidade dos componentes;
     // a aparência vem dos tokens do Meraki.
     val scheme = if (darkTheme) {
@@ -60,7 +81,8 @@ fun MerakiTheme(
     }
     CompositionLocalProvider(
         LocalMerakiColors provides colors,
-        LocalMerakiTypography provides DefaultTypography,
+        LocalMerakiTypography provides if (organic) OrganicTypography else DefaultTypography,
+        LocalUiStyle provides style,
     ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }

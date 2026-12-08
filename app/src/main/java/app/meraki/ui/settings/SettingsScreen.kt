@@ -3,7 +3,17 @@ package app.meraki.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import app.meraki.core.model.VisualStyle
+import app.meraki.designsystem.PixelIcon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,7 +40,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () -> Unit = {}, onBack: () -> Unit) {
+fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () -> Unit = {}, onOpenGuide: () -> Unit = {}, onBack: () -> Unit) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<BackupFile?>(null) }
@@ -65,6 +75,34 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         ScreenTitle(stringResource(R.string.settings_title))
 
         val st = data.settings
+        SectionLabel(stringResource(R.string.settings_style_title), icon = PixelIcons.Flower)
+        SurfaceCard(padding = PaddingValues(vertical = 6.dp)) {
+            Text(stringResource(R.string.settings_style_body), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+            StyleOption(stringResource(R.string.style_organic), stringResource(R.string.style_organic_body), st.style == VisualStyle.Organic, true) {
+                repo.updateSettings { it.copy(style = VisualStyle.Organic) }
+            }
+            Divider()
+            StyleOption(stringResource(R.string.style_pixel), stringResource(R.string.style_pixel_body), st.style == VisualStyle.Pixel, true) {
+                repo.updateSettings { it.copy(style = VisualStyle.Pixel) }
+            }
+            Divider()
+            StyleOption(stringResource(R.string.style_illustrated), stringResource(R.string.style_illustrated_body), false, false) {}
+        }
+
+        SectionLabel(stringResource(R.string.settings_day_title), icon = PixelIcons.Today)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.settings_day_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                ChipRow {
+                    listOf(0, 2, 4, 6).forEach { h ->
+                        val label = if (h == 0) stringResource(R.string.settings_day_midnight) else stringResource(R.string.settings_day_hour, h)
+                        Chip(label, st.dayStartHour == h, { repo.updateSettings { it.copy(dayStartHour = h) } })
+                    }
+                }
+                Text(stringResource(R.string.settings_day_close), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            }
+        }
+
         SectionLabel(stringResource(R.string.settings_makeup_title), icon = PixelIcons.Week)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -86,6 +124,14 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
                     repo.updateSettings { it.copy(teasing = on) }
                 }
             }
+        }
+
+        SectionLabel(stringResource(R.string.settings_tags_title), icon = PixelIcons.Tag)
+        TagManager(data, repo)
+
+        SectionLabel(stringResource(R.string.guide_title), icon = PixelIcons.Projects)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            PillButton(stringResource(R.string.guide_title), onOpenGuide, primary = false, icon = PixelIcons.Projects)
         }
 
         SectionLabel(stringResource(R.string.focus_title), icon = PixelIcons.Timer)
@@ -158,5 +204,65 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(R.string.action_cancel), color = Meraki.colors.ink2) } },
         )
+    }
+}
+
+@Composable
+private fun StyleOption(title: String, body: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.5f)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+            Text(body, style = Meraki.type.support, color = Meraki.colors.ink2)
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            Modifier.size(22.dp).clip(CircleShape).border(1.5.dp, if (selected) Meraki.colors.brand else Meraki.colors.ink3, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(Meraki.colors.brand))
+        }
+    }
+}
+
+/** Lista dos marcadores de obstáculo, com quantos registros cada um tem; renomear e apagar. */
+@Composable
+private fun TagManager(data: MerakiData, repo: MerakiRepository) {
+    var editing by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    SurfaceCard(padding = PaddingValues(vertical = 6.dp)) {
+        Text(stringResource(R.string.settings_tags_body), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+        val tags = data.liveTags
+        if (tags.isEmpty()) {
+            Text(stringResource(R.string.settings_tags_empty), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+        tags.forEachIndexed { i, t ->
+            if (i > 0) Divider()
+            val uses = data.misses.count { it.deletedAt == null && t.id in it.tagIds }
+            if (editing == t.id) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { MerakiTextField(name, { name = it.take(40) }, t.name, singleLine = true) }
+                    PillButton(stringResource(R.string.settings_tags_save), { repo.renameTag(t.id, name); editing = null }, enabled = name.isNotBlank())
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.Tag, Meraki.colors.ink2, size = 16.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t.name, style = Meraki.type.body, color = Meraki.colors.ink)
+                        Text(stringResource(R.string.settings_tags_count, uses), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                    }
+                    IconTile(PixelIcons.Edit, stringResource(R.string.action_edit) + " " + t.name, { editing = t.id; name = t.name }, size = 36.dp, tint = Meraki.colors.ink2)
+                    Spacer(Modifier.width(8.dp))
+                    IconTile(PixelIcons.Delete, stringResource(R.string.action_delete) + " " + t.name, { repo.deleteTag(t.id) }, size = 36.dp, tint = Meraki.colors.ink2)
+                }
+            }
+        }
     }
 }

@@ -370,12 +370,61 @@ object PixelIcons {
         ".....##.....",
         "............",
     )
+    val Dash = icon(
+        "............",
+        "............",
+        "............",
+        "............",
+        "............",
+        ".##########.",
+        ".##########.",
+        "............",
+        "............",
+        "............",
+        "............",
+        "............",
+    )
+    val Tag = icon(
+        "............",
+        ".######.....",
+        ".#++++##....",
+        ".#+##++##...",
+        ".#+##+++##..",
+        ".#+++++++##.",
+        ".##+++++++#.",
+        "..##+++++##.",
+        "...##+++##..",
+        "....##+##...",
+        ".....###....",
+        "............",
+    )
+    val Goal = icon(
+        "....####....",
+        "..##++++##..",
+        ".#++####++#.",
+        ".#+#++++#+#.",
+        "#+#+####+#+#",
+        "#+#+#..#+#+#",
+        "#+#+#..#+#+#",
+        "#+#+####+#+#",
+        ".#+#++++#+#.",
+        ".#++####++#.",
+        "..##++++##..",
+        "....####....",
+    )
 }
 
-/** Desenha um ícone de pixels nítido, numa cor só (o realce '+' sai na mesma cor mais clara). */
+/**
+ * Desenha um ícone do app. No estilo pixel, nítido, numa cor só (o realce '+' sai na mesma cor
+ * mais clara); no orgânico, o par em traço fino de [LineIcons].
+ */
 @Composable
 fun PixelIcon(icon: PixelIconData, tint: Color, modifier: Modifier = Modifier, size: Dp = 24.dp, description: String? = null, fill: Color? = null) {
     val m = if (description != null) modifier.semantics { contentDescription = description } else modifier
+    if (LocalUiStyle.current != UiStyle.Pixel && LineIcons.has(icon)) {
+        Canvas(m.size(size)) { LineIcons.draw(this, icon, tint) }
+        return
+    }
     Canvas(m.size(size)) {
         val n = icon.rows.size
         val cell = floor(this.size.minDimension / n)

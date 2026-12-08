@@ -5,7 +5,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import app.meraki.core.model.VisualStyle
+import app.meraki.designsystem.UiStyle
 import app.meraki.designsystem.MerakiTheme
 import app.meraki.ui.MerakiApp
 import app.meraki.ui.OpenRequest
@@ -19,7 +23,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val repository = (application as MerakiApplication).repository
         if (savedInstanceState == null) open.value = request(intent)
-        setContent { MerakiTheme { MerakiApp(repository, open = open.value) } }
+        setContent {
+            val data by repository.data.collectAsState()
+            MerakiTheme(style = data.settings.style.toUiStyle()) { MerakiApp(repository, open = open.value) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -34,3 +41,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN = "open"
     }
 }
+
+/** O estilo gravado nas configurações, no vocabulário do design system ("ilustrado" ainda não existe). */
+fun VisualStyle.toUiStyle(): UiStyle = if (this == VisualStyle.Pixel) UiStyle.Pixel else UiStyle.Organic

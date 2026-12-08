@@ -124,8 +124,11 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, onS
     var colorKey by remember { mutableStateOf(initial?.colorKey ?: data.area(defaultAreaId)?.colorKey ?: suggested) }
     var state by remember { mutableStateOf(initial?.state ?: ProjectState.Active) }
     var abbr by remember { mutableStateOf(initial?.abbr ?: "") }
+    var goal by remember { mutableStateOf(initial?.goal ?: Goal()) }
+    var targetDate by remember { mutableStateOf(initial?.targetDate) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(name, { name = it }, stringResource(R.string.project_name_hint), style = Meraki.type.reading, singleLine = true)
+        GoalEditor(goal, { goal = it }, targetDate, { targetDate = it }, today = java.time.LocalDate.now())
         AbbrField(abbr, { abbr = it }, name)
         FieldLabel(stringResource(R.string.field_area))
         ChipRow {
@@ -139,9 +142,48 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, onS
         FieldLabel(stringResource(R.string.field_description))
         MerakiTextField(description, { description = it }, stringResource(R.string.project_description_hint), minLines = 2)
         FormButtons(name.isNotBlank(), {
-            onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), abbr = abbr.trim().ifBlank { suggestAbbr(name) }, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
+            val g = goal.copy(text = goal.text.trim(), unit = goal.unit.trim(), target = goal.target.takeIf { goal.kind == GoalKind.Quantitative })
+            onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), abbr = abbr.trim().ifBlank { suggestAbbr(name) }, goal = g.takeUnless { it.isBlank }, targetDate = targetDate, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         }, onDelete)
     }
+}
+
+/**
+ * A meta do projeto: o que se quer alcançar, separado da frequência (que fica nas práticas).
+ * Qualitativa (desenvolver algo), concreta (uma entrega) ou quantitativa (um número).
+ */
+@Composable
+private fun GoalEditor(goal: Goal, onChange: (Goal) -> Unit, deadline: LocalDate?, onDeadline: (LocalDate?) -> Unit, today: LocalDate) {
+    FieldLabel(stringResource(R.string.field_goal))
+    Text(stringResource(R.string.goal_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+    ChipRow {
+        Chip(stringResource(R.string.goal_qualitative), goal.kind == GoalKind.Qualitative, { onChange(goal.copy(kind = GoalKind.Qualitative)) })
+        Chip(stringResource(R.string.goal_concrete), goal.kind == GoalKind.Concrete, { onChange(goal.copy(kind = GoalKind.Concrete)) })
+        Chip(stringResource(R.string.goal_quantitative), goal.kind == GoalKind.Quantitative, { onChange(goal.copy(kind = GoalKind.Quantitative)) })
+    }
+    MerakiTextField(
+        goal.text, { onChange(goal.copy(text = it)) },
+        stringResource(
+            when (goal.kind) {
+                GoalKind.Qualitative -> R.string.goal_hint_qualitative
+                GoalKind.Concrete -> R.string.goal_hint_concrete
+                GoalKind.Quantitative -> R.string.goal_hint_quantitative
+            },
+        ),
+        minLines = 2,
+    )
+    if (goal.kind == GoalKind.Quantitative) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Box(Modifier.width(110.dp)) {
+                MerakiTextField(goal.target?.toString() ?: "", { v -> onChange(goal.copy(target = v.filter { it.isDigit() }.take(6).toIntOrNull())) }, stringResource(R.string.goal_target_hint), singleLine = true, number = true)
+            }
+            Box(Modifier.weight(1f)) {
+                MerakiTextField(goal.unit, { onChange(goal.copy(unit = it.take(24))) }, stringResource(R.string.goal_unit_hint), singleLine = true)
+            }
+        }
+    }
+    FieldLabel(stringResource(R.string.field_goal_deadline))
+    DateChooser(deadline, onDeadline, today, stringResource(R.string.deadline_none), quick = emptyList())
 }
 
 @Composable

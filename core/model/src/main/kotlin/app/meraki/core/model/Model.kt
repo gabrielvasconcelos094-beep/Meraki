@@ -43,11 +43,41 @@ data class Project(
     val targetDate: LocalDate? = null,
     /** Abreviação para o widget e o quadro semanal (ex.: "FEA", "1B ADM"). */
     val abbr: String = "",
+    /** O que se quer alcançar com o projeto (a frequência fica nas práticas). */
+    val goal: Goal? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
 ) {
     val isOpen: Boolean get() = state == ProjectState.Active || state == ProjectState.Planned || state == ProjectState.Paused
+
+    /** Pausado, concluído ou arquivado: o que é dele deixa de ser cobrado. */
+    val isDormant: Boolean get() = state == ProjectState.Paused || state == ProjectState.Done || state == ProjectState.Archived
+}
+
+/**
+ * Tipo de meta. Nem toda meta é um número: desenvolver uma capacidade é qualitativo; terminar um
+ * capítulo é concreto; ler 12 livros é quantitativo.
+ */
+@Serializable
+enum class GoalKind { Qualitative, Concrete, Quantitative }
+
+/** Meta de um projeto: o que se quer alcançar (a pergunta "para quê?"). O prazo é o do projeto ([Project.targetDate]). */
+@Serializable
+data class Goal(
+    val kind: GoalKind = GoalKind.Qualitative,
+    val text: String = "",
+    /** Só para metas quantitativas: quanto se quer, quanto já foi e em quê ("capítulos"). */
+    val target: Int? = null,
+    val current: Int = 0,
+    val unit: String = "",
+    /** Quando foi alcançada (marcada pelo usuário; nas quantitativas, também ao chegar ao alvo). */
+    val achievedOn: LocalDate? = null,
+) {
+    val isBlank: Boolean get() = text.isBlank() && target == null
+
+    /** Progresso de 0 a 1, só quando há um número a alcançar. */
+    val progress: Double? get() = target?.takeIf { kind == GoalKind.Quantitative && it > 0 }?.let { (current.toDouble() / it).coerceIn(0.0, 1.0) }
 }
 
 /** Atividade: algo a fazer uma vez. Sem projeto, fica em "A organizar". */
@@ -168,12 +198,48 @@ data class Miss(
     val makeUpOn: LocalDate? = null,
     val resolvedOn: LocalDate? = null,
     val dismissed: Boolean = false,
+    /** O que impediu, nas palavras do usuário. */
+    val note: String = "",
+    /** Marcadores de obstáculo ([Tag]). */
+    val tagIds: List<String> = emptyList(),
+    /** Criada pelo encerramento automático do dia (nada foi marcado). */
+    val auto: Boolean = false,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
 ) {
     val isOpen: Boolean get() = resolvedOn == null && !dismissed && deletedAt == null
 }
+
+/**
+ * Dia neutro: não foi feito, mas não é falha (ex.: segunda sem estudar numa prática de 4× por
+ * semana). Não conta como feito nem como falta; num dia marcado, tira o dia do previsto.
+ */
+@Serializable
+data class Skip(
+    val id: String,
+    val day: LocalDate,
+    val practiceId: String? = null,
+    val taskId: String? = null,
+    val note: String = "",
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val deletedAt: Instant? = null,
+)
+
+/** Marcador de obstáculo ("Visita", "Cansaço"), criado pelo usuário e reutilizável. */
+@Serializable
+data class Tag(
+    val id: String,
+    val name: String,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val deletedAt: Instant? = null,
+)
+
+/** Estilo visual do app. */
+@Serializable
+enum class VisualStyle { Organic, Pixel, Illustrated }
 
 /** Preferências do usuário (vão junto no backup). */
 @Serializable
@@ -189,6 +255,9 @@ data class Settings(
     val silenceOnFocus: Boolean = true,
     /** Mortes já anunciadas ("áreaId@dataDoPlantio"), para a vergonha aparecer uma vez só. */
     val shamed: Set<String> = emptySet(),
+    /** Hora em que o dia vira (0 = meia-noite; 4 = quem dorme tarde). */
+    val dayStartHour: Int = 0,
+    val style: VisualStyle = VisualStyle.Organic,
 )
 
 /** Todo o conteúdo do usuário. É também o formato do backup. */
@@ -201,6 +270,10 @@ data class MerakiData(
     val practices: List<Practice> = emptyList(),
     val entries: List<Entry> = emptyList(),
     val misses: List<Miss> = emptyList(),
+    val skips: List<Skip> = emptyList(),
+    val tags: List<Tag> = emptyList(),
+    /** Último dia já encerrado (o que ficou sem marcação virou falta). Nulo: ainda não começou. */
+    val closedThrough: LocalDate? = null,
     val settings: Settings = Settings(),
 ) {
     val liveAreas get() = areas.filter { it.deletedAt == null }.sortedBy { it.order }
@@ -209,6 +282,8 @@ data class MerakiData(
     val livePractices get() = practices.filter { it.deletedAt == null }
     val liveEntries get() = entries.filter { it.deletedAt == null }
     val openMisses get() = misses.filter { it.isOpen }
+    val liveSkips get() = skips.filter { it.deletedAt == null }
+    val liveTags get() = tags.filter { it.deletedAt == null }.sortedBy { it.name.lowercase() }
 
     fun project(id: String?): Project? = id?.let { pid -> projects.firstOrNull { it.id == pid && it.deletedAt == null } }
     fun area(id: String?): Area? = id?.let { aid -> areas.firstOrNull { it.id == aid && it.deletedAt == null } }
@@ -218,7 +293,16 @@ data class MerakiData(
     fun areaIdOf(practice: Practice): String? = practice.areaId?.takeIf { area(it) != null } ?: project(practice.projectId)?.areaId?.takeIf { area(it) != null }
     fun areaIdOf(task: Task): String? = project(task.projectId)?.areaId?.takeIf { area(it) != null }
 
+    /** Prática em andamento: não pausada e sem um projeto pausado, concluído ou arquivado. */
+    fun isActive(practice: Practice): Boolean = practice.deletedAt == null && !practice.paused && project(practice.projectId)?.isDormant != true
+
+    /** Atividade cobrada: não pertence a um projeto pausado, concluído ou arquivado. */
+    fun isActive(task: Task): Boolean = task.deletedAt == null && project(task.projectId)?.isDormant != true
+
+    fun skipped(practiceId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.practiceId == practiceId && it.day == day }
+    fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
+
     companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
     }
 }

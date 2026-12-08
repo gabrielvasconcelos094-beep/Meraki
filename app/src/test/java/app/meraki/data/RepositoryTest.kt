@@ -1,6 +1,10 @@
 package app.meraki.data
 
 import app.meraki.core.model.EntryKind
+import app.meraki.core.model.Mark
+import app.meraki.core.model.Records
+import app.meraki.core.model.Rhythm
+import app.meraki.core.model.RhythmKind
 import app.meraki.ui.editors.fromForm
 import app.meraki.ui.SampleData
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +38,25 @@ class RepositoryTest {
         r.replaceAll(SampleData.data)
         assertEquals(SampleData.data, repo(dir).data.value)
         assertTrue(dir.listFiles()!!.any { it.name.startsWith("antes-da-restauracao") })
+    }
+
+    /** Um backup da 0.3 (schema 2, sem os campos novos) abre na 0.4 com os valores padrão. */
+    @Test fun schema2BackupOpensWithDefaults() {
+        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "note", "tagIds", "auto")
+        fun strip(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
+            is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonObject(e.filterKeys { it !in newKeys }.mapValues { strip(it.value) })
+            is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { strip(it) })
+            else -> e
+        }
+        val current = kotlinx.serialization.json.Json.parseToJsonElement(Backup.export(SampleData.data, "0.3.2", SampleData.now))
+        val old = strip(current).toString().replace("\"schemaVersion\":3", "\"schemaVersion\":2")
+        assertTrue(old.contains("\"schemaVersion\":2") && !old.contains("dayStartHour"))
+        val backup = (Backup.parse(old) as BackupResult.Ok).backup
+        assertEquals(SampleData.data.misses.size, backup.data.misses.size)
+        assertEquals(0, backup.data.settings.dayStartHour)
+        assertEquals(app.meraki.core.model.VisualStyle.Organic, backup.data.settings.style)
+        assertTrue(backup.data.skips.isEmpty() && backup.data.tags.isEmpty() && backup.data.closedThrough == null)
+        assertTrue(backup.data.misses.all { it.note.isEmpty() && it.tagIds.isEmpty() && !it.auto })
     }
 
     @Test fun garbageIsNotABackup() {
@@ -99,18 +122,86 @@ class RepositoryTest {
         r.savePractice(null) { it.copy(title = "Piano", startDate = SampleData.today.minusWeeks(1)) }
         val pid = r.data.value.livePractices.single().id
         val missed = SampleData.today.minusDays(3)
-        r.cyclePracticeDay(pid, missed) // feito
-        r.cyclePracticeDay(pid, missed) // não feito
+        r.markPractice(pid, missed, Mark.Missed)
         val missId = r.data.value.openMisses.single().id
         val entryId = r.resolveMiss(missId)!!
         assertTrue(r.data.value.openMisses.isEmpty())
         // Apagar o registro da reposição devolve a falta.
         r.deleteEntry(entryId)
         assertEquals(missId, r.data.value.openMisses.single().id)
-        // Na grade, desfazer a reposição também devolve a mesma falta (não cria outra).
+        // Marcar o dia como não feito de novo, depois de uma reposição, devolve a mesma falta (não cria outra).
         r.resolveMiss(missId)
-        r.cyclePracticeDay(pid, missed)
+        r.markPractice(pid, missed, Mark.Missed)
         assertEquals(listOf(missId), r.data.value.openMisses.map { it.id })
+    }
+
+    @Test fun threeStatesSwitchWithoutDuplicatesAndKeepDetails() {
+        val dir = folder.newFolder()
+        val r = repo(dir)
+        r.savePractice(null) { it.copy(title = "Literatura", rhythm = Rhythm(RhythmKind.TimesPerWeek, 4), startDate = SampleData.today.minusWeeks(1)) }
+        val pid = r.data.value.livePractices.single().id
+        val day = SampleData.today
+        r.markPractice(pid, day, Mark.Done)
+        r.markPractice(pid, day, Mark.Done, MerakiRepository.Detail("Li o capítulo 2", 40))
+        assertEquals(1, r.data.value.liveEntries.size)
+        assertEquals("Li o capítulo 2", r.data.value.liveEntries.single().note)
+        assertEquals(40, r.data.value.liveEntries.single().minutes)
+
+        val visita = r.createTag("Visita")!!
+        assertEquals(visita, r.createTag("  visita "))
+        r.markPractice(pid, day, Mark.Missed, MerakiRepository.Detail("Recebi uma visita", tagIds = listOf(visita)))
+        assertTrue(r.data.value.liveEntries.isEmpty())
+        val miss = r.data.value.openMisses.single()
+        assertEquals("Recebi uma visita", miss.note)
+        assertEquals(listOf(visita), miss.tagIds)
+        assertEquals(Mark.Missed, Records.practice(r.data.value, pid, day))
+
+        r.markPractice(pid, day, Mark.Neutral)
+        assertTrue(r.data.value.openMisses.isEmpty())
+        assertEquals(1, r.data.value.liveSkips.size)
+        assertEquals(Mark.Neutral, Records.practice(r.data.value, pid, day))
+
+        // Persistido: abrir de novo lê o mesmo estado.
+        assertEquals(Mark.Neutral, Records.practice(repo(dir).data.value, pid, day))
+
+        r.markPractice(pid, day, null)
+        assertEquals(null, Records.practice(r.data.value, pid, day))
+        assertTrue(r.data.value.liveSkips.isEmpty())
+    }
+
+    @Test fun doneOnAPastDayCorrectsTheAutomaticMiss() {
+        var now = SampleData.now
+        val r = MerakiRepository(MerakiStore(folder.newFolder()), CoroutineScope(Dispatchers.Unconfined), clock = { now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        r.closeDays() // primeira vez: só começa a contar
+        r.savePractice(null) { it.copy(title = "Alongar", rhythm = Rhythm(RhythmKind.Daily), startDate = SampleData.today.minusWeeks(1)) }
+        r.saveTask(null) { it.copy(title = "Ligar", plannedDate = SampleData.today) }
+        assertEquals(0, r.data.value.misses.size)
+        now = now.plus(java.time.Duration.ofDays(2))
+        // Dois dias encerrados: a prática diária falta duas vezes; a atividade, uma.
+        assertEquals(3, r.closeDays())
+        assertEquals(0, r.closeDays())
+        assertTrue(r.data.value.misses.all { it.auto })
+        val pid = r.data.value.livePractices.single().id
+        // O usuário corrige: fez, sim, no primeiro dia.
+        r.markPractice(pid, SampleData.today, Mark.Done)
+        assertEquals(Mark.Done, Records.practice(r.data.value, pid, SampleData.today))
+        assertEquals(2, r.data.value.openMisses.size)
+        val tid = r.data.value.liveTasks.single().id
+        r.markTask(tid, SampleData.today, Mark.Done)
+        assertEquals(SampleData.today, r.data.value.liveTasks.single().doneDay)
+        assertEquals(1, r.data.value.openMisses.size)
+        // Encerrar de novo não recria nada.
+        assertEquals(0, r.closeDays())
+    }
+
+    @Test fun deletingATaskTakesItsOpenMissesAlong() {
+        val r = repo(folder.newFolder())
+        r.saveTask(null) { it.copy(title = "Ligar", plannedDate = SampleData.today) }
+        val tid = r.data.value.liveTasks.single().id
+        r.markTask(tid, SampleData.today, Mark.Missed)
+        assertEquals(1, r.data.value.openMisses.size)
+        r.deleteTask(tid)
+        assertTrue(r.data.value.openMisses.isEmpty())
     }
 
     @Test fun noSessionOnAFutureDay() {

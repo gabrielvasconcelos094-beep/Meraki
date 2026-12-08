@@ -34,14 +34,13 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 interface TodayActions {
-    fun toggleTask(id: String)
+    fun markTask(id: String)
     fun openTask(id: String)
     fun moveTaskTo(task: Task, day: LocalDate)
-    fun togglePractice(id: String, day: LocalDate)
+    fun markPractice(id: String, day: LocalDate)
     fun openPractice(id: String)
     fun openSettings()
     fun addTask(day: LocalDate)
-    fun missTask(task: Task, day: LocalDate)
     fun resolveMiss(id: String)
     fun openMiss(id: String)
     fun openFocus()
@@ -53,7 +52,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
     val tasks = data.liveTasks
     val planned = tasks.filter { it.plannedDate == selected }.sortedWith(compareBy({ it.isDone }, { it.startMinute ?: Int.MAX_VALUE }, { it.createdAt }))
     val practices = data.livePractices
-        .filter { !it.paused && it.rhythm.isScheduledOn(selected) && !it.startDate.isAfter(selected) }
+        .filter { data.isActive(it) && it.rhythm.isScheduledOn(selected) && !it.startDate.isAfter(selected) }
         .sortedBy { p -> p.slots.firstOrNull { it.day == selected.dayOfWeek.value }?.start ?: Int.MAX_VALUE }
     val makeUps = if (isToday) MakeUp.dueToday(data, today) else emptyList()
     val earlier = if (isToday) tasks.filter { t -> !t.isDone && t.plannedDate?.isBefore(today) == true && data.openMisses.none { it.taskId == t.id } }.sortedBy { it.plannedDate } else emptyList()
@@ -109,7 +108,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             SurfaceCard {
                 practices.forEachIndexed { i, p ->
                     if (i > 0) Divider()
-                    PracticeRow(p, data, selected, { actions.togglePractice(p.id, selected) }, { actions.openPractice(p.id) }, today = today)
+                    PracticeRow(p, data, selected, { actions.markPractice(p.id, selected) }, { actions.openPractice(p.id) }, today = today)
                 }
             }
         }
@@ -119,7 +118,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             SurfaceCard {
                 planned.forEachIndexed { i, t ->
                     if (i > 0) Divider()
-                    TaskRow(t, data, today, { actions.toggleTask(t.id) }, { actions.openTask(t.id) })
+                    TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) })
                 }
                 if (planned.isNotEmpty()) Divider()
                 AddRow(stringResource(R.string.action_add_task)) { actions.addTask(selected) }
@@ -132,11 +131,8 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             SurfaceCard {
                 earlier.forEachIndexed { i, t ->
                     if (i > 0) Divider()
-                    TaskRow(t, data, today, { actions.toggleTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true, trailing = {
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Chip(stringResource(R.string.day_today), false, { actions.moveTaskTo(t, today) })
-                            Chip(stringResource(R.string.miss_not_done), false, { actions.missTask(t, t.plannedDate ?: today) })
-                        }
+                    TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true, trailing = {
+                        Chip(stringResource(R.string.day_today), false, { actions.moveTaskTo(t, today) })
                     })
                 }
             }
@@ -147,7 +143,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             SurfaceCard {
                 deadlines.forEachIndexed { i, t ->
                     if (i > 0) Divider()
-                    TaskRow(t, data, today, { actions.toggleTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
+                    TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
                 }
             }
         }
@@ -159,6 +155,18 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
 private fun TodayBannerCard(data: MerakiData, today: LocalDate, hour: Int) {
     val looks = remember(data, today) { data.areaPlants(today).values.map { it.look() } }
     val night = Meraki.colors.isDark
+    if (!Meraki.isPixel) {
+        // Orgânico: a mesma faixa, ilustrada em vetor, com cantos macios e sem moldura pesada.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .pixelPanel(Meraki.colors.sunken, Meraki.colors.line, Meraki.colors.shadow, radius = 24.dp, depth = 5.dp, borderWidth = 1.dp)
+                .clip(RoundedCornerShape(29.dp)),
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(2.35f)) { OrganicScenes.banner(this, hour, night, looks) }
+        }
+        return
+    }
     Box(
         Modifier
             .fillMaxWidth()
@@ -198,7 +206,7 @@ private fun WeekStrip(today: LocalDate, selected: LocalDate, data: MerakiData, o
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(day.weekdayShort().take(3).uppercase(PtBr), style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.85f), color = ink.copy(alpha = 0.8f))
+                Text(day.weekdayShort().take(3).uppercase(PtBr), style = pixelLabel(0.85f), color = ink.copy(alpha = 0.8f))
                 Text(day.dayOfMonth.toString(), style = Meraki.type.title.copy(fontSize = Meraki.type.title.fontSize * 0.9f), color = ink)
                 Box(Modifier.padding(top = 2.dp).size(5.dp).background(if (hasTasks) (if (isSel) c.onBrand else c.accent) else Color.Transparent))
             }

@@ -35,12 +35,14 @@ class FlowTest {
         compose.onNodeWithText("Salvar").performClick()
         compose.onNodeWithText("Comprar sementes").assertIsDisplayed()
         assertEquals(SampleData.today, repo.data.value.liveTasks.single().plannedDate)
-        compose.onNodeWithContentDescription("Marcar Comprar sementes: feito, não fiz ou vazio").performClick()
+        // O toque no círculo abre os três estados; "Feito" já registra.
+        compose.onNodeWithContentDescription("Registrar Comprar sementes").performClick()
+        compose.onNodeWithContentDescription("Feito").performClick()
         assertEquals(1, repo.data.value.liveEntries.size)
-        // Ao concluir, abre a caixinha do diário.
-        compose.onNodeWithText("O que você fez?").assertIsDisplayed()
-        compose.onNode(hasSetTextAction() and hasText("Conte um pouco: o que avançou, o que aprendeu…")).performTextInput("Comprei sementes de manjericão.")
-        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        // A descrição é opcional e fica no registro ao fechar.
+        compose.onNode(hasSetTextAction() and hasText("Como foi? (opcional)")).performTextInput("Comprei sementes de manjericão.")
+        compose.onNodeWithText("Pronto").performScrollTo().performClick()
+        compose.waitForIdle()
         assertEquals("Comprei sementes de manjericão.", repo.data.value.liveEntries.single().note)
     }
 
@@ -58,44 +60,56 @@ class FlowTest {
         assertEquals(9 * 60, repo.data.value.liveTasks.single().startMinute)
     }
 
-    @Test fun taskOnTodayCyclesDoneMissedEmpty() {
+    @Test fun taskOnTodayHasThreeStatesInOneSheet() {
         val repo = start()
-        repo.updateSettings { it.copy(askOnDone = false) }
         repo.saveTask(null) { it.copy(title = "Ligar para a gráfica", plannedDate = SampleData.today) }
-        val mark = compose.onNodeWithContentDescription("Marcar Ligar para a gráfica: feito, não fiz ou vazio")
-        mark.performClick() // ✓
+        compose.onNodeWithContentDescription("Registrar Ligar para a gráfica").performClick()
+        compose.onNodeWithContentDescription("Feito").performClick()
         assertEquals(1, repo.data.value.liveEntries.size)
-        mark.performClick() // ✗
+        // Trocar para "Não feito" na mesma folha, sem fechar nada.
+        compose.onNodeWithContentDescription("Não feito").performClick()
         assertEquals(0, repo.data.value.liveEntries.size)
+        assertEquals(repo.data.value.liveTasks.single().id, repo.data.value.openMisses.single().taskId)
+        compose.onNode(hasSetTextAction() and hasText("O que impediu? (opcional)")).performTextInput("Recebi uma visita")
+        compose.onNodeWithText("Novo marcador").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Ex.: Visita, Cansaço, Imprevisto")).performTextInput("Visita")
+        compose.onNodeWithText("Adicionar").performScrollTo().performClick()
+        compose.onNodeWithText("Pronto").performScrollTo().performClick()
+        compose.waitForIdle()
         val miss = repo.data.value.openMisses.single()
-        assertEquals(repo.data.value.liveTasks.single().id, miss.taskId)
-        // Continua no dia, marcada com o X, em vez de sumir.
+        assertEquals("Recebi uma visita", miss.note)
+        assertEquals(listOf(repo.data.value.liveTags.single().id), miss.tagIds)
+        // Continua no dia, marcada com o X.
         assertEquals(SampleData.today, repo.data.value.liveTasks.single().plannedDate)
-        compose.onNodeWithText("não fiz · na reposição", substring = true).assertIsDisplayed()
-        mark.performClick() // vazio
+        compose.onNodeWithText("na reposição", substring = true).assertIsDisplayed()
+        // Neutro: não é falha, a atividade fica pendente.
+        compose.onNodeWithContentDescription("Registrar Ligar para a gráfica").performClick()
+        compose.onNodeWithContentDescription("Hoje não").performClick()
         assertEquals(0, repo.data.value.openMisses.size)
-        assertEquals(0, repo.data.value.liveEntries.size)
+        assertEquals(1, repo.data.value.liveSkips.size)
+        compose.onNodeWithText("Limpar").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(0, repo.data.value.liveSkips.size)
     }
 
-    @Test fun practiceOnTodayCyclesDoneMissedEmpty() {
+    @Test fun weeklyPracticeNeutralDayIsNotAFailure() {
         val repo = start()
-        repo.updateSettings { it.copy(askOnDone = false) }
-        repo.savePractice(null) { it.copy(title = "Alongar", rhythm = app.meraki.core.model.Rhythm(app.meraki.core.model.RhythmKind.Daily), startDate = SampleData.today.minusWeeks(1)) }
-        val mark = compose.onNodeWithContentDescription("Marcar Alongar: feito, não fiz ou vazio")
-        mark.performClick()
-        assertEquals(1, repo.data.value.liveEntries.size)
-        mark.performClick()
-        assertEquals(0, repo.data.value.liveEntries.size)
-        assertEquals(SampleData.today, repo.data.value.openMisses.single().day)
-        mark.performClick()
+        repo.savePractice(null) { it.copy(title = "Literatura", rhythm = app.meraki.core.model.Rhythm(app.meraki.core.model.RhythmKind.TimesPerWeek, 4), startDate = SampleData.today.minusWeeks(1)) }
+        compose.onNodeWithContentDescription("Registrar Literatura").performClick()
+        compose.onNodeWithContentDescription("Hoje não").performClick()
+        compose.onNodeWithText("A meta da semana (4×) continua", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Pronto").performScrollTo().performClick()
+        compose.waitForIdle()
         assertEquals(0, repo.data.value.openMisses.size)
+        assertEquals(app.meraki.core.model.Mark.Neutral, app.meraki.core.model.Records.practice(repo.data.value, repo.data.value.livePractices.single().id, SampleData.today))
     }
 
     @Test fun scheduleOpensFromTheWeekTab() {
         val repo = start()
         repo.savePractice(null) { it.copy(title = "Piano", rhythm = app.meraki.core.model.Rhythm.weekdays(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.WEDNESDAY), slots = listOf(app.meraki.core.model.Slot(1, 7 * 60), app.meraki.core.model.Slot(3, 7 * 60))) }
         compose.onNodeWithContentDescription("Semana").performClick()
-        compose.onNodeWithText("Ver cronograma semanal").performScrollTo().performClick()
+        // Rolar só até o botão aparecer o deixa sob a barra flutuante: aciona pelo semântico.
+        compose.onNodeWithText("Ver cronograma semanal").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.onNodeWithText("Cronograma semanal").assertIsDisplayed()
         compose.onNodeWithContentDescription("Prévia do cronograma semanal").assertExists()
         compose.onNodeWithText("seg, qua 07:00–08:00").performScrollTo().assertIsDisplayed()
@@ -110,24 +124,24 @@ class FlowTest {
         assertEquals(setOf(3, 6), repo.data.value.settings.makeUpDays)
     }
 
-    @Test fun weekCirclesCycleDoneMissedEmpty() {
+    @Test fun weekCirclesOpenTheSameThreeStates() {
         val repo = start()
-        repo.updateSettings { it.copy(askOnDone = false) }
         repo.savePractice(null) { it.copy(title = "Inglês", rhythm = app.meraki.core.model.Rhythm.weekdays(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.TUESDAY), startDate = SampleData.today.minusWeeks(1)) }
         compose.onNodeWithContentDescription("Semana").performClick()
         compose.onNodeWithText("Inglês").assertIsDisplayed()
-        // Quarta não é dia dessa prática: cinza e sem toque.
+        // Quarta não é dia dessa prática: apagada e sem toque.
         compose.onNodeWithContentDescription("quarta, não é dia").assertIsNotEnabled()
-        val monday = compose.onNodeWithContentDescription("segunda, em aberto")
-        monday.performClick()
-        assertEquals(1, repo.data.value.liveEntries.size)
-        compose.onNodeWithContentDescription("segunda, feito").performClick()
-        assertEquals(0, repo.data.value.liveEntries.size)
+        compose.onNodeWithContentDescription("segunda, em aberto").performClick()
+        compose.onNodeWithContentDescription("Não feito").performClick()
+        compose.onNodeWithText("Pronto").performScrollTo().performClick()
+        compose.waitForIdle()
         assertEquals(1, repo.data.value.openMisses.size)
         // A falta vai para a reposição.
         compose.onNodeWithText("Reposição").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription("segunda, não feito").performClick()
+        compose.onNodeWithContentDescription("segunda, não feito").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Feito").performClick()
         assertEquals(0, repo.data.value.openMisses.size)
+        assertEquals(1, repo.data.value.liveEntries.size)
     }
 
     @Test fun createAreaAndProjectThenPractice() {

@@ -98,25 +98,34 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
         garden.plants.any { it.health != Health.Healthy } -> 1
         else -> 2
     }
+    val pixel = Meraki.isPixel
     val scale = sceneScale()
     val density = LocalDensity.current
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .pixelPanel(Meraki.colors.sunken, Meraki.colors.ink, Meraki.colors.shadow, radius = 16.dp, depth = 5.dp, borderWidth = 3.dp)
-            .padding(3.dp)
-            .clip(RoundedCornerShape(13.dp)),
+            .then(
+                if (pixel) Modifier.pixelPanel(Meraki.colors.sunken, Meraki.colors.ink, Meraki.colors.shadow, radius = 16.dp, depth = 5.dp, borderWidth = 3.dp).padding(3.dp).clip(RoundedCornerShape(13.dp))
+                else Modifier.pixelPanel(Meraki.colors.sunken, Meraki.colors.line, Meraki.colors.shadow, radius = 24.dp, depth = 6.dp, borderWidth = 1.dp).clip(RoundedCornerShape(29.dp)),
+            ),
     ) {
         val w = maxOf(60, constraints.maxWidth / scale)
         val (h, slots) = remember(items, w) { GardenScene.layout(w, items) }
-        val image = remember(items, w, h, care, night, garden.wildflowers) {
-            PixelCanvas(w, h).apply { GardenScene.draw(this, GardenSpec(items, garden.wildflowers, care, night), slots) }.toImageBitmap()
-        }
         val unit: Dp = with(density) { scale.toDp() }
         val left = (constraints.maxWidth - w * scale) / 2
         val leftDp = with(density) { left.toDp() }
-        Canvas(Modifier.fillMaxWidth().height(unit * h)) {
-            drawImage(image, dstOffset = IntOffset(left, 0), dstSize = IntSize(w * scale, h * scale), filterQuality = FilterQuality.None)
+        if (pixel) {
+            val image = remember(items, w, h, care, night, garden.wildflowers) {
+                PixelCanvas(w, h).apply { GardenScene.draw(this, GardenSpec(items, garden.wildflowers, care, night), slots) }.toImageBitmap()
+            }
+            Canvas(Modifier.fillMaxWidth().height(unit * h)) {
+                drawImage(image, dstOffset = IntOffset(left, 0), dstSize = IntSize(w * scale, h * scale), filterQuality = FilterQuality.None)
+            }
+        } else {
+            val spec = remember(items, care, night, garden.wildflowers) { GardenSpec(items, garden.wildflowers, care, night) }
+            Canvas(Modifier.fillMaxWidth().height(unit * h)) {
+                OrganicScenes.garden(this, w, h, scale.toFloat(), left.toFloat(), spec, slots)
+            }
         }
         slots.forEach { slot ->
             val id = slot.item.id
@@ -131,7 +140,7 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
             )
             Text(
                 name,
-                style = PixelLabel.copy(fontSize = PixelLabel.fontSize * 0.66f, lineHeight = PixelLabel.lineHeight * 0.68f),
+                style = pixelLabel(0.66f),
                 color = Color(0xFF3A2E26),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -139,7 +148,10 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
                 modifier = Modifier
                     .offset(x = leftDp + unit * (slot.x + 4), y = unit * (slot.y + slot.h + 1))
                     .width(unit * (slot.w - 8))
-                    .pixelPanel(Color(0xFFFFF4D6), Color(0xFF8A6A48), Color.Transparent, radius = 4.dp, depth = 0.dp, borderWidth = 1.5.dp)
+                    .then(
+                        if (pixel) Modifier.pixelPanel(Color(0xFFFFF4D6), Color(0xFF8A6A48), Color.Transparent, radius = 4.dp, depth = 0.dp, borderWidth = 1.5.dp)
+                        else Modifier.clip(RoundedCornerShape(50)).background(Color(0xE6FFFCF6)),
+                    )
                     .padding(horizontal = 3.dp, vertical = 1.dp),
             )
         }
@@ -155,6 +167,12 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
 
 @Composable
 private fun rememberSprite(key: String, make: () -> PixelCanvas): ImageBitmap = remember(key) { make().toImageBitmap() }
+
+/** Desenho vetorial de um bicho da cena, no tamanho [w]×[h] unidades. */
+@Composable
+private fun VectorSprite(w: Int, h: Int, unit: Dp, modifier: Modifier = Modifier, draw: androidx.compose.ui.graphics.drawscope.DrawScope.(k: Float) -> Unit) {
+    Canvas(modifier.size(unit * w, unit * h)) { draw(size.width / w) }
+}
 
 @Composable
 private fun SpriteImage(image: ImageBitmap, unit: Dp, modifier: Modifier = Modifier) {
@@ -174,7 +192,9 @@ private fun Hummingbird(width: Dp, height: Dp, unit: Dp) {
     val path by t.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "path")
     val x = (width - unit * 16) * path
     val y = height * 0.18f + unit * (6 * sin(path * 6 * PI)).toFloat()
-    SpriteImage(if (flap < 0.5f) f0 else f1, unit, Modifier.offset(x, y).graphicsLayer { scaleX = if (path > 0.5f) -1f else 1f })
+    val m = Modifier.offset(x, y).graphicsLayer { scaleX = if (path > 0.5f) -1f else 1f }
+    if (Meraki.isPixel) SpriteImage(if (flap < 0.5f) f0 else f1, unit, m)
+    else VectorSprite(16, 12, unit, m) { k -> OrganicScenes.hummingbird(this, k, flap < 0.5f) }
 }
 
 /** Fantasma com a plaquinha "Shame on you", flutuando. */
@@ -186,9 +206,10 @@ private fun Ghost(width: Dp, height: Dp, unit: Dp) {
     val bob by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
     val drift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
     Box(Modifier.offset(x = (width - unit * 50) * drift, y = height * 0.12f + unit * (4 * bob))) {
-        SpriteImage(ghost, unit, Modifier.graphicsLayer { alpha = 0.92f })
+        if (Meraki.isPixel) SpriteImage(ghost, unit, Modifier.graphicsLayer { alpha = 0.92f })
+        else VectorSprite(30, 28, unit, Modifier.graphicsLayer { alpha = 0.94f }) { k -> OrganicScenes.ghost(this, k) }
         Box(Modifier.offset(x = unit * 14, y = unit * 12)) {
-            SpriteImage(sign, unit)
+            if (Meraki.isPixel) SpriteImage(sign, unit) else VectorSprite(44, 18, unit) { k -> OrganicScenes.sign(this, k, 44) }
             Text(
                 "SHAME ON YOU",
                 style = PixelLabel.copy(fontSize = (unit.value * 3.4f).sp, lineHeight = (unit.value * 3.6f).sp, fontWeight = FontWeight.Bold),
@@ -212,7 +233,8 @@ private fun FlowerRain(width: Dp, height: Dp, unit: Dp) {
         val p = (fall * speed + phase) % 1f
         val x = (width - unit * 7) * ((x0 + 0.04f * sin(p * 2 * PI * 2).toFloat() + 1f) % 1f)
         val y = (height + unit * 8) * p - unit * 8
-        SpriteImage(flower, unit, Modifier.offset(x, y).rotate(p * 360f))
+        if (Meraki.isPixel) SpriteImage(flower, unit, Modifier.offset(x, y).rotate(p * 360f))
+        else VectorSprite(7, 7, unit, Modifier.offset(x, y).rotate(p * 360f)) { k -> OrganicScenes.petal(this, k) }
     }
 }
 
@@ -224,10 +246,10 @@ private fun PlantCard(p: AreaPlant, onClick: () -> Unit) {
         Modifier.fillMaxWidth().panel().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 64.dp, height = 74.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+        SpeciesPlant(look, Modifier.size(width = 64.dp, height = 74.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(p.name, style = Meraki.type.bodyStrong.copy(fontFamily = Pixelify, fontSize = Meraki.type.reading.fontSize), color = Meraki.colors.ink)
+            Text(p.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = Meraki.colors.ink)
             Text(speciesName(p.species) + " · " + stageName(p.stage, p.species), style = Meraki.type.support, color = Meraki.colors.ink2)
             HealthTag(p)
             p.week.percent?.let { ProgressBar(it / 100f, ProjectPalette.byKey(if (it <= 30) "argila" else "salvia"), segments = 10) }
@@ -282,7 +304,7 @@ fun stageName(stage: PlantStage, s: Species): String = stringResource(
 @Composable
 private fun HowLine(text: String, look: SpeciesLook) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 52.dp, height = 60.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+        SpeciesPlant(look, Modifier.size(width = 52.dp, height = 60.dp))
         Spacer(Modifier.width(14.dp))
         Text(text, style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.weight(1f))
     }
@@ -313,7 +335,7 @@ fun SpeciesPicker(selected: String, onSelect: (String) -> Unit) {
                             .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 56.dp, height = 64.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+                        SpeciesPlant(look, Modifier.size(width = 56.dp, height = 64.dp))
                         Text(name, style = Meraki.type.caption, color = Meraki.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -344,7 +366,8 @@ fun ShameOverlay(plant: AreaPlant, onReplant: () -> Unit, onDismiss: () -> Unit)
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SpriteImage(bell, 5.dp, Modifier.rotate(swing))
+            if (Meraki.isPixel) SpriteImage(bell, 5.dp, Modifier.rotate(swing))
+            else Canvas(Modifier.size(90.dp, 100.dp).rotate(swing)) { OrganicScenes.bell(this) }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 repeat(shown) {
                     Text(
@@ -355,7 +378,7 @@ fun ShameOverlay(plant: AreaPlant, onReplant: () -> Unit, onDismiss: () -> Unit)
                     )
                 }
             }
-            PixelArt(look, SpeciesArt.W, SpeciesArt.H, Modifier.size(width = 120.dp, height = 140.dp), alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
+            SpeciesPlant(look, Modifier.size(width = 120.dp, height = 140.dp))
             Text(stringResource(R.string.shame_body, plant.name), style = Meraki.type.reading, color = Color(0xFFF6EDD6), textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PillButton(stringResource(R.string.shame_later), onDismiss, primary = false)

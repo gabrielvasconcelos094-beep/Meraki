@@ -20,9 +20,12 @@ class MerakiApplication : Application() {
         super.onCreate()
         val scope = CoroutineScope(SupervisorJob())
         repository = MerakiRepository(MerakiStore(filesDir), scope)
+        app.meraki.designsystem.ProjectPalette.style = repository.data.value.settings.style.toUiStyle()
+        repository.closeDays()
         // O widget acompanha os dados: cada mudança (já assentada) redesenha a lista do dia.
         scope.launch {
             repository.data.debounce(600).collect { data ->
+                app.meraki.designsystem.ProjectPalette.style = data.settings.style.toUiStyle()
                 runCatching { TodayWidget.updateAll(this@MerakiApplication, data, repository.today()) }
             }
         }

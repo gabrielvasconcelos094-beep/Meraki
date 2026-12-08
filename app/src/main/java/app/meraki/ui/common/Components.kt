@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,10 +39,18 @@ import androidx.compose.ui.unit.dp
 import app.meraki.designsystem.*
 
 /**
- * Painel em estilo pixel art: cantos pouco arredondados, borda de 2 dp e uma sombra dura
- * deslocada para baixo, sem desfoque.
+ * Painel do app. No estilo pixel: cantos pouco arredondados, borda de 2 dp e sombra dura deslocada
+ * para baixo. No orgânico (padrão): cantos mais macios, borda fina e uma sombra difusa e baixa.
  */
-fun Modifier.pixelPanel(background: Color, border: Color, shadow: Color, radius: Dp = 14.dp, depth: Dp = 4.dp, borderWidth: Dp = 2.dp): Modifier =
+fun Modifier.pixelPanel(background: Color, border: Color, shadow: Color, radius: Dp = 14.dp, depth: Dp = 4.dp, borderWidth: Dp = 2.dp): Modifier = composed {
+    if (LocalUiStyle.current == UiStyle.Pixel) {
+        hardPanel(background, border, shadow, radius, depth, borderWidth)
+    } else {
+        softPanel(background, border, if (shadow.alpha == 0f || depth == 0.dp) null else Meraki.colors.shadow, styledRadius(radius), depth, borderWidth, Meraki.colors.isDark)
+    }
+}
+
+private fun Modifier.hardPanel(background: Color, border: Color, shadow: Color, radius: Dp, depth: Dp, borderWidth: Dp): Modifier =
     this
         .padding(bottom = depth)
         .drawBehind {
@@ -51,6 +60,33 @@ fun Modifier.pixelPanel(background: Color, border: Color, shadow: Color, radius:
             val bw = borderWidth.toPx()
             if (bw > 0f) drawRoundRect(border, topLeft = Offset(bw / 2, bw / 2), size = Size(size.width - bw, size.height - bw), cornerRadius = CornerRadius(radius.toPx() - bw / 2), style = Stroke(bw))
         }
+
+private fun Modifier.softPanel(background: Color, border: Color, shadow: Color?, radius: Dp, depth: Dp, borderWidth: Dp, dark: Boolean): Modifier =
+    this
+        .padding(bottom = depth / 2)
+        .drawBehind {
+            val r = radius.toPx()
+            if (shadow != null) {
+                // Três camadas translúcidas fazem as vezes de um desfoque, sem custo de renderização.
+                val d = depth.toPx() / 2
+                val a = if (dark) 0.22f else 0.07f
+                for (i in 1..3) {
+                    val g = i * 1.2f
+                    drawRoundRect(shadow.copy(alpha = a / i), topLeft = Offset(-g / 2, d * i / 2f), size = Size(size.width + g, size.height + g / 2), cornerRadius = CornerRadius(r + g))
+                }
+            }
+            drawRoundRect(background, cornerRadius = CornerRadius(r))
+            val bw = minOf(borderWidth.toPx(), 1.dp.toPx())
+            if (bw > 0f && border.alpha > 0f) drawRoundRect(border, topLeft = Offset(bw / 2, bw / 2), size = Size(size.width - bw, size.height - bw), cornerRadius = CornerRadius(r - bw / 2), style = Stroke(bw))
+        }
+
+/** Raio de canto no estilo em uso: o orgânico arredonda mais. */
+@Composable
+fun styledRadius(radius: Dp): Dp = if (LocalUiStyle.current == UiStyle.Pixel) radius else if (radius >= 20.dp) radius else radius + 5.dp
+
+/** Forma de recorte que acompanha [pixelPanel], para o toque não vazar dos cantos. */
+@Composable
+fun panelShape(radius: Dp): RoundedCornerShape = RoundedCornerShape(styledRadius(radius))
 
 @Composable
 fun Modifier.panel(background: Color = Meraki.colors.surface, radius: Dp = 16.dp): Modifier =
@@ -101,12 +137,10 @@ fun SurfaceCard(modifier: Modifier = Modifier, background: Color = Meraki.colors
 fun EmptyCard(title: String, body: String, action: (@Composable () -> Unit)? = null) {
     SurfaceCard(padding = PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PixelArt("empty-pot", PlantArt.W, PlantArt.H, Modifier.size(width = 56.dp, height = 78.dp)) {
-                PlantArt.draw(this, 0, PlantArt.H, PlantLook(seed = 3, stage = 1, blossoms = 1, open = 0, resting = false, flower = px(0xE06C8F), pot = px(0xC9693F)))
-            }
+            app.meraki.ui.art.EmptyPotArt(Modifier.size(width = 56.dp, height = 78.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = Meraki.type.bodyStrong.copy(fontFamily = Pixelify, fontSize = Meraki.type.reading.fontSize), color = Meraki.colors.ink)
+                Text(title, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = Meraki.colors.ink)
                 Text(body, style = Meraki.type.support, color = Meraki.colors.ink2)
             }
         }
@@ -124,7 +158,7 @@ fun IconTile(icon: PixelIconData, description: String, onClick: () -> Unit, modi
         modifier
             .size(size + 4.dp, size + 4.dp)
             .pixelPanel(background, Meraki.colors.line, Meraki.colors.shadow, radius = 12.dp, depth = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(panelShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -157,8 +191,8 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     Row(
         modifier
             .heightIn(min = 52.dp)
-            .pixelPanel(bg, border, shadow, radius = 12.dp, depth = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .pixelPanel(bg, border, shadow, radius = if (Meraki.isPixel) 12.dp else 26.dp, depth = 4.dp)
+            .clip(panelShape(if (Meraki.isPixel) 12.dp else 26.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -168,7 +202,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             PixelIcon(icon, fg, size = 16.dp)
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = Meraki.type.label.copy(fontFamily = Pixelify, fontSize = Meraki.type.body.fontSize), color = fg)
+        Text(text, style = Meraki.type.label.copy(fontFamily = if (Meraki.isPixel) Pixelify else Figtree, fontSize = Meraki.type.body.fontSize), color = fg)
     }
 }
 
@@ -184,7 +218,7 @@ fun AddRow(text: String, onClick: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(Meraki.colors.sunken), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(26.dp).clip(if (Meraki.isPixel) RoundedCornerShape(6.dp) else RoundedCornerShape(50)).background(Meraki.colors.sunken), contentAlignment = Alignment.Center) {
             PixelIcon(PixelIcons.Add, Meraki.colors.ink2, size = 14.dp)
         }
         Spacer(Modifier.width(12.dp))
@@ -198,8 +232,8 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
     Row(
         modifier
             .height(44.dp)
-            .pixelPanel(if (selected) c.brand else c.surface, if (selected) darken(c.brand) else c.line, if (selected) darken(c.brand, 0.35f) else c.shadow, radius = 10.dp, depth = 3.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .pixelPanel(if (selected) c.brand else c.surface, if (selected) darken(c.brand) else c.line, if (selected) darken(c.brand, 0.35f) else c.shadow, radius = if (Meraki.isPixel) 10.dp else 22.dp, depth = if (Meraki.isPixel) 3.dp else 0.dp)
+            .clip(panelShape(if (Meraki.isPixel) 10.dp else 22.dp))
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -223,7 +257,8 @@ fun ChipRow(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 fun FieldLabel(text: String) {
-    Text(text.uppercase(PtBr), style = Meraki.type.caption.copy(fontFamily = Pixelify, letterSpacing = Meraki.type.caption.letterSpacing), color = Meraki.colors.ink2, modifier = Modifier.padding(start = 2.dp, top = 8.dp))
+    val style = if (Meraki.isPixel) Meraki.type.caption.copy(fontFamily = Pixelify) else Meraki.type.caption.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.9f, androidx.compose.ui.unit.TextUnitType.Sp))
+    Text(text.uppercase(PtBr), style = style, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 2.dp, top = 8.dp))
 }
 
 /** Campo de texto: fundo rebaixado com borda, sem sublinhado. */
@@ -267,7 +302,7 @@ fun MerakiTextField(
 
 @Composable
 fun ColorSwatch(color: ProjectColor, size: Dp = 12.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(color.accentColor()))
+    Box(Modifier.size(size).clip(if (Meraki.isPixel) RoundedCornerShape(size / 4) else RoundedCornerShape(50)).background(color.accentColor()))
 }
 
 @Composable
@@ -279,12 +314,12 @@ fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
                 Modifier
                     .size(46.dp)
                     .pixelPanel(if (isSel) Meraki.colors.surface else Color.Transparent, if (isSel) Meraki.colors.ink else Color.Transparent, Color.Transparent, radius = 10.dp, depth = 0.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(panelShape(10.dp))
                     .clickable(role = Role.RadioButton, onClickLabel = color.label) { onSelect(color.key) }
                     .semantics { contentDescription = color.label },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(28.dp).pixelPanel(color.accentColor(), darken(color.accentColor(), 0.3f), darken(color.accentColor(), 0.45f), radius = 6.dp, depth = 3.dp))
+                Box(Modifier.size(28.dp).pixelPanel(color.accentColor(), darken(color.accentColor(), 0.3f), darken(color.accentColor(), 0.45f), radius = if (Meraki.isPixel) 6.dp else 14.dp, depth = 3.dp))
             }
         }
     }
@@ -295,6 +330,14 @@ fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
 fun ProgressBar(fraction: Float, color: ProjectColor, modifier: Modifier = Modifier, segments: Int = 12) {
     val accent = color.accentColor()
     val empty = Meraki.colors.sunken
+    if (!Meraki.isPixel) {
+        // Orgânico: uma barra contínua e macia, sem blocos.
+        val f = fraction.coerceIn(0f, 1f)
+        Box(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(empty)) {
+            if (f > 0f) Box(Modifier.fillMaxWidth(maxOf(f, 0.04f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(accent))
+        }
+        return
+    }
     val filled = (fraction.coerceIn(0f, 1f) * segments).let { if (fraction > 0f && it < 1f) 1 else it.toInt() }
     Row(modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         repeat(segments) { i ->
@@ -304,43 +347,50 @@ fun ProgressBar(fraction: Float, color: ProjectColor, modifier: Modifier = Modif
 }
 
 /**
- * Caixa de marcar em pixels, com três estados: vazia, feito (✓) e não feito (✗, vermelho).
- * Cada toque avança: vazio → feito → não feito → vazio.
+ * Botão de registro: vazio, feito (✓ verde), não feito (✗ vermelho) ou neutro (— cinza).
+ * O toque abre a folha de registro com os três estados lado a lado.
  */
 @Composable
-fun CheckMark(done: Boolean, color: ProjectColor, description: String, onClick: () -> Unit, size: Dp = 26.dp, missed: Boolean = false, enabled: Boolean = true) {
-    val accent = color.accentColor()
-    val red = androidx.compose.ui.graphics.Color(0xFFD9534A)
+fun CheckMark(mark: app.meraki.core.model.Mark?, description: String, onClick: () -> Unit, size: Dp = 26.dp, enabled: Boolean = true) {
     val state = stringResource(
-        when {
-            done -> app.meraki.R.string.mark_done
-            missed -> app.meraki.R.string.mark_missed
-            else -> app.meraki.R.string.mark_open
+        when (mark) {
+            app.meraki.core.model.Mark.Done -> app.meraki.R.string.mark_done
+            app.meraki.core.model.Mark.Missed -> app.meraki.R.string.mark_missed
+            app.meraki.core.model.Mark.Neutral -> app.meraki.R.string.mark_neutral
+            null -> app.meraki.R.string.mark_open
         },
     )
-    val (bg, border, shade) = when {
-        done -> Triple(accent, darken(accent, 0.3f), darken(accent, 0.45f))
-        missed -> Triple(red, darken(red, 0.3f), darken(red, 0.45f))
-        else -> Triple(Meraki.colors.surface, Meraki.colors.ink3, Meraki.colors.line)
-    }
+    val fill = markColor(mark)
     Box(
         Modifier
             .size(48.dp)
-            .then(if (enabled) Modifier.clickable(role = Role.Checkbox, onClick = onClick) else Modifier)
+            .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .semantics { contentDescription = description; stateDescription = state; if (!enabled) disabled() },
         contentAlignment = Alignment.Center,
     ) {
+        val round = LocalUiStyle.current != UiStyle.Pixel
         Box(
             Modifier
                 .size(size + 3.dp)
                 .alpha(if (enabled) 1f else 0.4f)
-                .pixelPanel(bg, border, shade, radius = 7.dp, depth = 3.dp, borderWidth = 2.5.dp),
+                .pixelPanel(fill ?: Meraki.colors.surface, fill?.let { darken(it, 0.25f) } ?: Meraki.colors.ink3, fill?.let { darken(it, 0.45f) } ?: Meraki.colors.line, radius = if (round) (size + 3.dp) / 2 else 7.dp, depth = if (round) 0.dp else 3.dp, borderWidth = if (round) 1.75.dp else 2.5.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) PixelIcon(PixelIcons.Check, Color.White, size = size * 0.7f)
-            else if (missed) PixelIcon(PixelIcons.Close, Color.White, size = size * 0.6f)
+            when (mark) {
+                app.meraki.core.model.Mark.Done -> PixelIcon(PixelIcons.Check, Color.White, size = size * 0.7f)
+                app.meraki.core.model.Mark.Missed -> PixelIcon(PixelIcons.Close, Color.White, size = size * 0.6f)
+                app.meraki.core.model.Mark.Neutral -> PixelIcon(PixelIcons.Dash, Color.White, size = size * 0.6f)
+                null -> {}
+            }
         }
     }
+}
+
+fun markColor(mark: app.meraki.core.model.Mark?): Color? = when (mark) {
+    app.meraki.core.model.Mark.Done -> MarkColors.Done
+    app.meraki.core.model.Mark.Missed -> MarkColors.Missed
+    app.meraki.core.model.Mark.Neutral -> MarkColors.Neutral
+    null -> null
 }
 
 @Composable
@@ -353,12 +403,16 @@ fun TopBar(onBack: () -> Unit, backLabel: String, actions: @Composable RowScope.
 }
 
 @Composable
-fun ProjectColor.accentColor(): Color = if (Meraki.colors.isDark) tint else accent
+fun ProjectColor.accentColor(): Color = if (Meraki.colors.isDark && Meraki.isPixel) tint else accent
 
 /** Divisória pontilhada, em pixels. */
 @Composable
 fun Divider() {
     val color = Meraki.colors.lineInCard
+    if (!Meraki.isPixel) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(color))
+        return
+    }
     Box(
         Modifier
             .fillMaxWidth()

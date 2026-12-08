@@ -47,6 +47,19 @@ Ideias do usuário e de um amigo (D-016): aba Semana com círculos por dia e com
 - Não dava para marcar ✗ fora da aba Semana: o quadradinho só alternava feito/vazio, e o "não fiz" da atividade a tirava do dia. Agora todo quadradinho cicla ✓ → ✗ → vazio, o ✗ aparece em vermelho e a falta vai para a reposição; testes de interface para prática e atividade.
 - O PDF passa a ser o cronograma semanal fixo (`Schedule.of`), não o registro da semana; tela "Cronograma semanal" com prévia, lista de dias e horários e exportação.
 
+## Versão 0.4 — atualização e refinamento ✅
+
+Auditoria em `docs/auditoria-0.4.md`; decisões D-017 a D-022.
+
+1. Registro em três estados numa folha (feito, não feito com motivo e marcadores, neutro).
+2. Encerramento automático do dia, idempotente, respeitando o ritmo das práticas.
+3. Virada do dia à meia-noite (ajustável) e data que acompanha o relógio, também no widget.
+4. Marcadores de obstáculo, com gestão em Ajustes e estrutura para estatísticas.
+5. Meta do projeto (qualitativa, concreta ou quantitativa) e textos que explicam cada conceito.
+6. Estilo orgânico escandinavo como padrão; pixel art preservado como opção; ícone com a logo.
+7. Plantas, jardim, faixa do Hoje, canteiros e PDF em ilustração vetorial.
+8. Correções: projetos pausados ou concluídos não cobram mais; faltas órfãs ao excluir; descarte tirado do previsto.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

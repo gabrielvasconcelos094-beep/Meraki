@@ -35,6 +35,7 @@ fun ProjectsScreen(
     onOpenInbox: () -> Unit,
     onEditArea: (String?) -> Unit,
     onNewProject: (String?) -> Unit,
+    onOpenGuide: () -> Unit = {},
 ) {
     val open = data.liveProjects.filter { it.isOpen }.sortedWith(compareBy({ it.state.ordinal != 1 }, { it.name.lowercase() }))
     val closed = data.liveProjects.filter { !it.isOpen }.sortedByDescending { it.updatedAt }
@@ -42,7 +43,10 @@ fun ProjectsScreen(
     var showClosed by rememberSaveable { mutableStateOf(false) }
 
     ScreenColumn {
-        ScreenTitle(stringResource(R.string.projects_title))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScreenTitle(stringResource(R.string.projects_title), Modifier.weight(1f))
+            Chip(stringResource(R.string.guide_open), false, onOpenGuide)
+        }
 
         Row(
             Modifier
