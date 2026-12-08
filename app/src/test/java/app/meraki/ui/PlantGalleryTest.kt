@@ -64,4 +64,29 @@ class PlantGalleryTest {
         }
         compose.onRoot().captureRoboImage("build/preview/closeup.png")
     }
+
+    /** Árvores e plantas no auge, em tamanho grande. */
+    private fun big(looks: List<SpeciesLook>, file: String) {
+        compose.setContent {
+            Canvas(Modifier.fillMaxSize().background(Color(0xFFF5EFE4))) {
+                val cw = size.width / 3; val ch = cw * PlantPainter.H / PlantPainter.W
+                looks.forEachIndexed { i, l -> PlantPainter.draw(this, l, Offset((i % 3) * cw, (i / 3) * ch), Size(cw, ch)) }
+            }
+        }
+        compose.onRoot().captureRoboImage(file)
+    }
+
+    @Test fun trees() = big(
+        listOf("mangueira", "jaqueira", "laranjeira", "goiabeira", "cajueiro", "flamboyant", "ipe_amarelo", "ipe_rosa", "laranjeira").mapIndexed { i, k ->
+            SpeciesLook(k, if (i == 8) 2 else 4, 0, 3L + i)
+        },
+        "build/preview/trees.png",
+    )
+
+    @Test fun smallPlants() = big(
+        listOf("roseira", "girassol", "margarida", "lirio", "begonia", "cacto", "alecrim_dourado", "mangueira", "ipe_amarelo").mapIndexed { i, k ->
+            SpeciesLook(k, 4, if (i == 7) 2 else if (i == 8) 3 else 0, 3L + i, thirsty = false)
+        },
+        "build/preview/small.png",
+    )
 }

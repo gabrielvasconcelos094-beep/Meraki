@@ -3,7 +3,10 @@ package app.meraki.designsystem
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -85,175 +88,312 @@ object OrganicScenes {
     private val wild = listOf(c(0xFFFFFF), c(0xF2B6C6), c(0xC9B6E6), c(0xF7D774), c(0xF4A98A))
 
     /**
-     * O jardim das áreas, como uma paisagem com profundidade: céu em camadas, montanhas na névoa,
-     * colinas com mata, um caminho que some no horizonte, capim mais graúdo perto de quem olha e
-     * moldura de folhagem nos cantos. [k] é o tamanho de uma unidade da cena (em px); [left] o
-     * recuo horizontal. As plantas vão em [slots], com as mesmas medidas da cena de pixels.
+     * O jardim das áreas, como um jardim de verdade, cercado: muro de reboco com pilares e
+     * buganvília, copas de árvores aparecendo por cima, canteiro de flores ao pé do muro,
+     * gramado aparado, caminho de pedras e um canteiro de terra sob cada planta. A luz vem do alto
+     * à esquerda. [k] é o tamanho de uma unidade da cena (em px); [left] o recuo horizontal.
      */
     fun garden(scope: DrawScope, widthUnits: Int, heightUnits: Int, k: Float, left: Float, spec: GardenSpec, slots: List<SceneSlot>) = with(scope) {
         val r = Random(spec.seed)
         val w = size.width
         val h = heightUnits * k
-        val horizon = GardenScene.LAWN_TOP * k - 10 * k
         val night = spec.night
-        val sk = sky(night, 12, spec.care == 0)
+        val grey = spec.care == 0 && !night
+        val wallTop = 12f * k
+        val wallBase = (GardenScene.LAWN_TOP - 6) * k
 
-        // céu: três tons, mais claro perto do horizonte
-        drawRect(Brush.verticalGradient(listOf(sk.top, lerp(sk.top, sk.bottom, 0.55f), sk.bottom), 0f, horizon), Offset.Zero, Size(w, horizon + 2 * k))
+        // --- céu ---
+        val skyTop = when { night -> c(0x1A2638); grey -> c(0xC6CBC7); else -> c(0xB9D9E4) }
+        val skyBottom = when { night -> c(0x36485E); grey -> c(0xE2E0D8); else -> c(0xF4EEDA) }
+        drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom), 0f, wallTop), Offset.Zero, Size(w, wallTop + 2 * k))
         if (night) {
-            repeat((w / (7 * k)).toInt()) { drawCircle(c(0xFFF7D0).copy(alpha = 0.35f + r.nextFloat() * 0.6f), (0.25f + r.nextFloat() * 0.35f) * k, Offset(r.nextFloat() * w, r.nextFloat() * horizon * 0.75f)) }
-            val m = Offset(w - 22 * k, 11 * k)
-            drawCircle(Brush.radialGradient(listOf(c(0xF6EDC6).copy(alpha = 0.35f), Color.Transparent), m, 18 * k), 18 * k, m)
-            drawCircle(c(0xF6EDC6), 5 * k, m)
-            drawCircle(sk.top, 4.2f * k, Offset(m.x + 2.2f * k, m.y - 1.4f * k))
-        } else if (spec.care > 0) {
-            val sun = Offset(w - 24 * k, 9 * k)
-            // raios de luz suaves, em leque
-            if (spec.care >= 2) repeat(4) { i ->
-                val a0 = Math.toRadians(110.0 + i * 16 + r.nextFloat() * 4); val a1 = a0 + Math.toRadians(5.0)
-                val far = w * 0.9f
-                val ray = Path().apply {
-                    moveTo(sun.x, sun.y)
-                    lineTo(sun.x + cos(a0).toFloat() * far, sun.y + sin(a0).toFloat() * far)
-                    lineTo(sun.x + cos(a1).toFloat() * far, sun.y + sin(a1).toFloat() * far)
-                    close()
-                }
-                drawPath(ray, Brush.radialGradient(listOf(c(0xFFF6D8).copy(alpha = 0.22f), Color.Transparent), sun, far))
-            }
-            drawCircle(Brush.radialGradient(listOf(c(0xFFF4CC).copy(alpha = 0.85f), c(0xFFF4CC).copy(alpha = 0.2f), Color.Transparent), sun, 26 * k), 26 * k, sun)
-            drawCircle(c(0xFFEFB8), 5.2f * k, sun)
-            drawCircle(c(0xFFE08C), 4.2f * k, sun)
-            if (spec.care >= 3) drawSparkle(Offset(sun.x - 13 * k, sun.y + 7 * k), 2.6f * k, LogoColors.Gold)
+            repeat((w / (8 * k)).toInt()) { drawCircle(c(0xFFF7D0).copy(alpha = 0.35f + r.nextFloat() * 0.6f), (0.2f + r.nextFloat() * 0.3f) * k, Offset(r.nextFloat() * w, r.nextFloat() * wallTop * 0.6f)) }
+            val m = Offset(w - 18 * k, 5.5f * k)
+            drawCircle(Brush.radialGradient(listOf(c(0xF6EDC6).copy(alpha = 0.35f), Color.Transparent), m, 14 * k), 14 * k, m)
+            drawCircle(c(0xF6EDC6), 3.4f * k, m)
+            drawCircle(skyTop, 2.9f * k, Offset(m.x + 1.6f * k, m.y - 1f * k))
+        } else if (!grey) {
+            val sun = Offset(w * 0.12f, -6 * k)
+            drawCircle(Brush.radialGradient(listOf(c(0xFFF6D6).copy(alpha = 0.9f), Color.Transparent), sun, 40 * k), 40 * k, sun)
         }
-        // nuvens com volume: luz em cima, sombra embaixo
-        repeat(if (spec.care == 0 && !night) 5 else 3) { i ->
-            val cx = w * (0.12f + 0.27f * i) + r.nextFloat() * 12 * k; val cy = (7f + r.nextFloat() * 7f) * k
-            val sc = 0.8f + r.nextFloat() * 0.5f
-            val top = if (night) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.95f)
-            val under = if (night) Color.White.copy(alpha = 0.05f) else lerp(sk.top, Color.White, 0.55f)
-            drawOval(under, Offset(cx - 11 * k * sc, cy - 0.5f * k * sc), Size(22 * k * sc, 4.6f * k * sc))
-            listOf(Triple(-5f, 0f, 3.6f), Triple(0f, -2f, 5f), Triple(5f, -0.6f, 4f), Triple(8.5f, 0.6f, 2.8f)).forEach { (dx, dy, rr) ->
-                drawCircle(Brush.verticalGradient(listOf(top, under), cy + (dy - rr) * k * sc, cy + (dy + rr) * k * sc), rr * k * sc, Offset(cx + dx * k * sc, cy + dy * k * sc))
+
+        // --- copas de árvores além do muro, apagadas pela distância ---
+        val leafy = Foliage.tones(c(0xA9CC86), c(0x5F9152), c(0x2E5A39))
+        val farTones = when { night -> leafy.toward(c(0x1E2C33), 0.6f); grey -> leafy.toward(skyBottom, 0.55f); else -> leafy.toward(skyBottom, 0.38f) }
+        var tx = -5 * k
+        while (tx < w + 6 * k) {
+            val rad = (5.5f + r.nextFloat() * 3.5f) * k
+            Foliage.cluster(this, r, tx, wallTop - rad * 0.25f + r.nextFloat() * 1.5f * k, rad, farTones, Foliage.Shape(1.5f * k, 0.75f * k, droop = 0.2f), 0.95f, 0f, squash = 0.8f)
+            tx += rad * (1.15f + r.nextFloat() * 0.4f)
+        }
+
+        val centersX = slots.map { left + (it.x + it.w / 2f) * k }
+        val pathX = (0..20).map { w * (0.3f + it * 0.02f) }.maxByOrNull { x -> centersX.minOfOrNull { kotlin.math.abs(it - x) } ?: w }!!
+
+        // --- muro de reboco ---
+        val plaster = when { night -> c(0x6A6458); grey -> c(0xD9D4C9); else -> c(0xEFE2CB) }
+        val plasterShade = lerp(plaster, c(0x8A6E55), 0.32f)
+        val cap = when { night -> c(0x5A4A40); else -> c(0xC58E6C) }
+        drawRect(Brush.verticalGradient(listOf(plaster, lerp(plaster, plasterShade, 0.5f), plasterShade), wallTop, wallBase + 2 * k), Offset(0f, wallTop), Size(w, wallBase - wallTop + 2 * k))
+        // manchas do reboco e tijolos aparecendo
+        repeat(14) {
+            val x = r.nextFloat() * w; val y = wallTop + r.nextFloat() * (wallBase - wallTop)
+            val rr = (1.5f + r.nextFloat() * 2.5f) * k
+            drawOval(Brush.radialGradient(listOf((if (r.nextBoolean()) Color.White else c(0x7A5A40)).copy(alpha = 0.07f), Color.Transparent), Offset(x, y), rr), Offset(x - rr, y - rr * 0.5f), Size(rr * 2, rr))
+        }
+        repeat(3) {
+            val bx = r.nextFloat() * (w - 10 * k); val by = wallTop + (3f + r.nextFloat() * 6f) * k
+            for (row in 0 until 3) for (col in 0 until 3 - row % 2) {
+                if (r.nextFloat() < 0.25f) continue
+                val x = bx + (col * 3.2f + (row % 2) * 1.6f) * k; val y = by + row * 1.5f * k
+                drawRoundRect(c(0xB86E50).copy(alpha = if (night) 0.35f else 0.55f), Offset(x, y), Size(2.9f * k, 1.2f * k), CornerRadius(0.2f * k))
+            }
+        }
+        // pilares
+        val pillarXs = buildList { var x = w * 0.06f; while (x < w) { add(x); x += 46 * k } }
+        pillarXs.forEach { px ->
+            drawRect(Brush.horizontalGradient(listOf(lerp(plaster, Color.White, 0.15f), plaster, plasterShade), px - 2.6f * k, px + 2.6f * k), Offset(px - 2.6f * k, wallTop - 2.5f * k), Size(5.2f * k, wallBase - wallTop + 4.5f * k))
+            drawRect(c(0x000000).copy(alpha = 0.10f), Offset(px + 2.6f * k, wallTop), Size(1.2f * k, wallBase - wallTop + 2 * k))
+            drawRoundRect(cap, Offset(px - 3.3f * k, wallTop - 3.6f * k), Size(6.6f * k, 1.6f * k), CornerRadius(0.3f * k))
+            drawRect(lerp(cap, Color.White, 0.25f), Offset(px - 3.3f * k, wallTop - 3.6f * k), Size(6.6f * k, 0.35f * k))
+        }
+        // capa do muro e a sombra que ela faz
+        drawRect(cap, Offset(0f, wallTop - 1.2f * k), Size(w, 1.6f * k))
+        drawRect(lerp(cap, Color.White, 0.25f), Offset(0f, wallTop - 1.2f * k), Size(w, 0.35f * k))
+        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), wallTop + 0.4f * k, wallTop + 2.4f * k), Offset(0f, wallTop + 0.4f * k), Size(w, 2f * k))
+
+        // varal de luzinhas entre os pilares (acesas à noite)
+        val bulbs = mutableListOf<Offset>()
+        pillarXs.zipWithNext().forEach { (a, b) ->
+            val y0 = wallTop - 3.4f * k
+            val wire = Path().apply { moveTo(a, y0); quadraticTo((a + b) / 2, y0 + 6 * k, b, y0) }
+            drawPath(wire, c(0x3A3430).copy(alpha = 0.6f), style = Stroke(0.22f * k))
+            val n = ((b - a) / (5 * k)).toInt()
+            for (i in 1 until n) {
+                val t = i / n.toFloat()
+                val x = (1 - t) * (1 - t) * a + 2 * (1 - t) * t * ((a + b) / 2) + t * t * b
+                val y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (y0 + 6 * k) + t * t * y0
+                bulbs += Offset(x, y + 0.6f * k)
+            }
+        }
+        bulbs.forEach { b ->
+            if (night) drawCircle(Brush.radialGradient(listOf(c(0xFFE2A0).copy(alpha = 0.55f), Color.Transparent), b, 3.2f * k), 3.2f * k, b)
+            drawCircle(if (night) c(0xFFF0C8) else c(0xF3E6C4), 0.45f * k, b)
+        }
+
+        // portão de madeira em arco, onde o caminho chega
+        val gw = 8f * k; val gTop = wallTop + 1.5f * k; val gBottom = wallBase + 2.6f * k
+        val gx0 = pathX - gw / 2
+        val arch = Path().apply {
+            moveTo(gx0 - 1.2f * k, gBottom); lineTo(gx0 - 1.2f * k, gTop + gw / 2)
+            quadraticTo(pathX, gTop - 3.4f * k, gx0 + gw + 1.2f * k, gTop + gw / 2)
+            lineTo(gx0 + gw + 1.2f * k, gBottom); close()
+        }
+        drawPath(arch, lerp(plaster, Color.White, 0.2f))
+        val door = Path().apply {
+            moveTo(gx0, gBottom); lineTo(gx0, gTop + gw / 2)
+            quadraticTo(pathX, gTop - 1.8f * k, gx0 + gw, gTop + gw / 2)
+            lineTo(gx0 + gw, gBottom); close()
+        }
+        val wood = if (night) c(0x4A3626) else c(0x9A6A44)
+        drawPath(door, Brush.horizontalGradient(listOf(lerp(wood, Color.White, 0.15f), wood, lerp(wood, Color.Black, 0.25f)), gx0, gx0 + gw))
+        for (i in 1 until 5) drawLine(lerp(wood, Color.Black, 0.35f), Offset(gx0 + i * gw / 5, gTop), Offset(gx0 + i * gw / 5, gBottom), strokeWidth = 0.18f * k)
+        listOf(0.38f, 0.78f).forEach { f -> drawLine(lerp(wood, Color.Black, 0.3f), Offset(gx0 + 0.4f * k, gTop + (gBottom - gTop) * f), Offset(gx0 + gw - 0.4f * k, gTop + (gBottom - gTop) * f), strokeWidth = 0.55f * k) }
+        drawCircle(c(0x3A2E26), 0.35f * k, Offset(gx0 + gw * 0.82f, gTop + (gBottom - gTop) * 0.58f))
+        drawPath(door, Color.Black.copy(alpha = 0.18f), style = Stroke(0.3f * k))
+
+        // buganvília subindo do canteiro e se espalhando pelo alto do muro
+        val vineGreen = Foliage.tones(c(0x9CC77A), c(0x4F8A45), c(0x25502F)).let { if (night) it.toward(c(0x1B2A30), 0.5f) else if (grey) it.toward(c(0xA8A89A), 0.45f) else it }
+        val bloomT = Foliage.tones(c(0xFFB3D9), c(0xE0408F), c(0x8E1F5A)).let { if (night) it.toward(c(0x2A2038), 0.5f) else if (grey) it.toward(c(0xB0A2A8), 0.6f) else it }
+        listOf(0.14f, 0.86f).map { it + (r.nextFloat() - 0.5f) * 0.06f }.filter { kotlin.math.abs(w * it - pathX) > 14 * k }.forEach { f ->
+            val vx = w * f
+            val span = (22f + r.nextFloat() * 8f) * k
+            // tronco retorcido subindo pela parede
+            val stem = Path().apply { moveTo(vx, wallBase); cubicTo(vx - 2 * k, wallBase - 5 * k, vx + 2 * k, wallTop + 6 * k, vx - 0.5f * k, wallTop + 1 * k) }
+            drawPath(stem, if (night) c(0x3A3028) else c(0x7A5A40), style = Stroke(0.7f * k, cap = StrokeCap.Round))
+            // ramagem: sobe pelo tronco e se abre em leque ao longo da capa do muro, caindo em cachos
+            val spots = buildList {
+                var y = wallBase - 4 * k
+                while (y > wallTop + 2 * k) { add(Offset(vx + (r.nextFloat() - 0.5f) * 3 * k, y)); y -= 3f * k }
+                var x = vx - span / 2
+                while (x < vx + span / 2) {
+                    val d = kotlin.math.abs(x - vx) / (span / 2)
+                    add(Offset(x, wallTop + (0.5f + r.nextFloat() * 1.5f) * k))
+                    if (r.nextFloat() < 0.55f * (1 - d)) add(Offset(x + k, wallTop + (3f + r.nextFloat() * 4f * (1 - d)) * k))
+                    x += 2.8f * k
+                }
+            }
+            spots.forEach { p ->
+                Foliage.cluster(this, r, p.x, p.y, (2.4f + r.nextFloat() * 1.2f) * k, vineGreen, Foliage.Shape(1.2f * k, 0.65f * k, droop = 0.3f), 0.95f, 0.1f, squash = 0.9f)
+            }
+            if (spec.care >= 1) spots.forEachIndexed { i, p ->
+                if (i % 3 != 2) Foliage.cluster(this, r, p.x + 0.5f * k, p.y - 0.3f * k, (1.5f + r.nextFloat()) * k, bloomT, Foliage.Shape(0.85f * k, 0.72f * k, outward = 0.3f, droop = 0f), 0.85f, 0.15f, squash = 0.9f, core = false)
             }
         }
 
-        fun ridge(base: Float, parts: List<Triple<Float, Float, Float>>, color: Brush) {
-            val p = Path().apply {
-                moveTo(0f, horizon + 6 * k)
-                var x = 0f
-                while (x <= w + 3 * k) {
-                    val y = base + parts.sumOf { (amp, f, ph) -> (amp * k * sin(x / (f * k) + ph)).toDouble() }.toFloat()
-                    lineTo(x, y); x += 2 * k
+        // --- canteiro ao pé do muro ---
+        val soilTop = when { night -> c(0x3A2E26); else -> c(0x7A5A40) }
+        drawRect(Brush.verticalGradient(listOf(lerp(soilTop, Color.Black, 0.2f), soilTop), wallBase - 1f * k, wallBase + 3.2f * k), Offset(0f, wallBase - 1f * k), Size(w, 4.2f * k))
+        val shrubTones = listOf(
+            Foliage.tones(c(0xA8CF86), c(0x5E9A4E), c(0x2C5A34)),
+            Foliage.tones(c(0xB9D39A), c(0x7AA164), c(0x3F6640)),
+            Foliage.tones(c(0x94BE7E), c(0x4C8450), c(0x204A33)),
+        ).map { if (night) it.toward(c(0x172630), 0.55f) else if (grey) it.toward(c(0xAAAA9C), 0.45f) else it }
+        val hydrangea = listOf(Foliage.tones(c(0xD6E2FF), c(0x8EA6E8), c(0x4F5FA8)), Foliage.tones(c(0xFFE0EC), c(0xEE9EBE), c(0xA25478)), Foliage.tones(c(0xFFFFFF), c(0xEDE9DD), c(0xB9B2A0)))
+            .map { if (night) it.toward(c(0x232A3C), 0.55f) else if (grey) it.toward(c(0xB4B0A8), 0.55f) else it }
+        var sx = -2 * k
+        while (sx < w + 4 * k) {
+            val rad = (3.6f + r.nextFloat() * 2.4f) * k
+            val y = wallBase - rad * 0.35f
+            if (kotlin.math.abs(sx - pathX) < gw * 0.6f + rad * 0.6f) { sx += rad * 1.2f; continue }
+            Foliage.cluster(this, r, sx, y, rad, shrubTones[r.nextInt(3)], Foliage.Shape(1.4f * k, 0.75f * k), 1f, 0.05f, squash = 0.8f)
+            if (spec.care >= 1) when (r.nextInt(4)) {
+                0 -> repeat(2 + r.nextInt(2)) { i ->
+                    val hx = sx + (i - 1) * rad * 0.55f; val hy = y - rad * 0.35f + (i % 2) * k
+                    Foliage.cluster(this, r, hx, hy, rad * 0.38f, hydrangea[(sx / k).toInt().mod(3)], Foliage.Shape(0.8f * k, 0.7f * k, outward = 0.2f, droop = 0f), 1f, 0.15f, squash = 0.9f, core = false)
                 }
-                lineTo(w, horizon + 6 * k); close()
-            }
-            drawPath(p, color)
-        }
-        val haze = sk.bottom
-        // montanhas ao longe, azuladas pela distância
-        val far = lerp(lerp(sk.hillFar, c(0x8FA6B8), 0.45f), haze, 0.45f)
-        ridge(horizon - 16 * k, listOf(Triple(4.5f, 19f, 0.3f), Triple(2f, 7f, 1.7f), Triple(0.8f, 2.6f, 0.2f)), Brush.verticalGradient(listOf(far, lerp(far, haze, 0.6f)), horizon - 22 * k, horizon))
-        // colina do meio, com uma fileira de árvores
-        val midHill = lerp(sk.hillFar, haze, 0.18f)
-        ridge(horizon - 8 * k, listOf(Triple(2.4f, 13f, 2.2f), Triple(0.9f, 4.5f, 0.5f)), Brush.verticalGradient(listOf(midHill, lerp(midHill, sk.hillNear, 0.5f)), horizon - 11 * k, horizon + 4 * k))
-        // mata na colina: duas fileiras de copas em cachos, a de trás mais apagada pela névoa
-        for (row in 0..1) {
-            val back = row == 0
-            val green = if (back) lerp(sk.hillNear, haze, 0.5f) else lerp(sk.hillNear, Color.Black, 0.12f)
-            val lit = lerp(green, Color.White, if (back) 0.12f else 0.18f)
-            var tx = -3 * k + (if (back) 2 * k else 0f)
-            while (tx < w + 4 * k) {
-                val ty = horizon - 8 * k + 2.4f * k * sin(tx / (13f * k) + 2.2f) + 0.9f * k * sin(tx / (4.5f * k) + 0.5f) + (if (back) -0.8f * k else 0.6f * k)
-                val rr = ((if (back) 1.3f else 1.7f) + r.nextFloat() * 1.3f) * k
-                if (r.nextFloat() < (if (back) 0.85f else 0.55f)) {
-                    listOf(Triple(-0.55f, 0.1f, 0.75f), Triple(0.5f, 0.15f, 0.7f), Triple(0f, -0.45f, 0.85f)).forEach { (dx, dy, f) ->
-                        val cc = Offset(tx + dx * rr, ty - rr * 0.6f + dy * rr)
-                        drawCircle(Brush.verticalGradient(listOf(lit, green), cc.y - rr * f, cc.y + rr * f), rr * f, cc)
+                1 -> repeat(7) { i ->
+                    // lavanda: espigas roxas
+                    val lx = sx + (i - 3) * rad * 0.22f; val ly = y - rad * 0.2f
+                    val top = ly - (4f + r.nextFloat() * 2f) * k
+                    drawLine(lerp(shrubTones[0].c[2], Color.Black, 0.1f), Offset(lx, ly), Offset(lx + (i - 3) * 0.2f * k, top), strokeWidth = 0.2f * k)
+                    repeat(5) { j ->
+                        val t = j / 5f
+                        drawOval((if (night) c(0x5C5480) else c(0x8E7BC8)).let { lerp(it, Color.White, t * 0.25f) }, Offset(lx + (i - 3) * 0.2f * k * (1 - t * 0.0f) - 0.4f * k, top + t * 2.6f * k - 0.3f * k), Size(0.8f * k, 0.9f * k))
                     }
                 }
-                tx += rr * (if (back) 1.5f else 2.1f)
+                2 -> repeat(6) {
+                    val fx = sx + (r.nextFloat() - 0.5f) * rad * 1.4f; val fy = y + (r.nextFloat() - 0.8f) * rad * 0.8f
+                    wildflower(fx, fy, 0.9f * k, if (night) c(0xC9C4B8) else c(0xFFFDF5))
+                }
+                else -> {}
             }
+            sx += rad * (1.3f + r.nextFloat() * 0.5f)
         }
-        // névoa sobre o horizonte
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, haze.copy(alpha = if (night) 0.18f else 0.45f), Color.Transparent), horizon - 9 * k, horizon + 3 * k), Offset(0f, horizon - 9 * k), Size(w, 12 * k))
-        // colina perto
-        ridge(horizon - 3 * k, listOf(Triple(1.6f, 9f, 4.1f)), Brush.verticalGradient(listOf(sk.hillNear, sk.lawnTop), horizon - 5 * k, horizon + 3 * k))
+        // meio-fio de tijolos do canteiro
+        val edge = if (night) c(0x5A4438) else c(0xB97A58)
+        var ex = 0f
+        while (ex < w) {
+            drawRoundRect(Brush.verticalGradient(listOf(lerp(edge, Color.White, 0.2f), edge), wallBase + 2.4f * k, wallBase + 3.6f * k), Offset(ex, wallBase + 2.4f * k), Size(2.8f * k, 1.2f * k), CornerRadius(0.25f * k))
+            ex += 3f * k
+        }
 
-        // gramado
-        drawRect(Brush.verticalGradient(listOf(sk.lawnTop, lerp(sk.lawnTop, sk.lawnBottom, 0.6f), sk.lawnBottom), horizon, h), Offset(0f, horizon), Size(w, h - horizon))
-        // manchas de luz e de sombra (nuvens passando), em perspectiva
-        repeat(6) { i ->
-            val y = horizon + (h - horizon) * (0.1f + r.nextFloat() * 0.85f)
-            val depth = (y - horizon) / (h - horizon)
-            val cx = r.nextFloat() * w; val rx = (18 + 40 * depth) * k; val ry = rx * (0.18f + depth * 0.12f)
-            val tone = if (i % 2 == 0) Color.White.copy(alpha = if (night) 0.03f else 0.13f) else Color.Black.copy(alpha = 0.06f)
-            drawOval(Brush.radialGradient(listOf(tone, Color.Transparent), Offset(cx, y), rx), Offset(cx - rx, y - ry), Size(rx * 2, ry * 2))
+        // --- gramado aparado ---
+        val lawnTop = when { night -> c(0x2E4533); grey -> c(0xA9B392); else -> c(0x9CC478) }
+        val lawnBottom = when { night -> c(0x223628); grey -> c(0x8E9A78); else -> c(0x6FA257) }
+        val lawnY = wallBase + 3.6f * k
+        drawRect(Brush.verticalGradient(listOf(lawnTop, lawnBottom), lawnY, h), Offset(0f, lawnY), Size(w, h - lawnY))
+        // faixas do cortador, em diagonal suave
+        var band = -h
+        var even = false
+        while (band < w + h) {
+            if (even) {
+                val p = Path().apply {
+                    moveTo(band, h); lineTo(band + 10 * k, h)
+                    lineTo(band + 10 * k + (h - lawnY) * 0.35f, lawnY); lineTo(band + (h - lawnY) * 0.35f, lawnY); close()
+                }
+                drawPath(p, Color.White.copy(alpha = if (night) 0.02f else 0.07f))
+            }
+            band += 10 * k; even = !even
         }
-        // caminho de terra que sobe até o horizonte, mais estreito ao longe
-        val pathTone = if (night) c(0x5E5A45) else c(0xD9C9A0)
-        val pathEdge = lerp(pathTone, Color.Black, 0.12f)
-        val px0 = w * (0.38f + r.nextFloat() * 0.24f)
-        val trail = Path().apply {
-            moveTo(px0 - 14 * k, h + 2 * k)
-            cubicTo(px0 - 18 * k, h - (h - horizon) * 0.45f, px0 + 26 * k, h - (h - horizon) * 0.65f, px0 + 9 * k, horizon + 1 * k)
-            lineTo(px0 + 11 * k, horizon + 1 * k)
-            cubicTo(px0 + 30 * k, h - (h - horizon) * 0.65f, px0 - 2 * k, h - (h - horizon) * 0.45f, px0 + 14 * k, h + 2 * k)
-            close()
-        }
-        drawPath(trail, Brush.verticalGradient(listOf(lerp(pathTone, sk.lawnTop, 0.55f), pathTone), horizon, h))
-        drawPath(trail, pathEdge.copy(alpha = 0.35f), style = Stroke(0.5f * k))
-        // pedrinhas na beira do caminho
-        repeat(10) {
-            val t = r.nextFloat()
-            val yy = horizon + (h - horizon) * (0.2f + t * 0.8f)
-            val depth = (yy - horizon) / (h - horizon)
-            val xx = px0 + (if (r.nextBoolean()) -1 else 1) * (6 + 14 * depth) * k + (r.nextFloat() - 0.5f) * 4 * k - (0.3f - depth) * 10 * k
-            val sz = (0.6f + 1.4f * depth) * k
-            drawOval(c(0x000000).copy(alpha = 0.12f), Offset(xx - sz, yy - sz * 0.1f), Size(sz * 2.1f, sz * 0.7f))
-            drawOval(Brush.verticalGradient(listOf(c(0xE4DDCE), c(0x9E9585)), yy - sz, yy + sz * 0.4f), Offset(xx - sz, yy - sz * 0.75f), Size(sz * 2f, sz * 1.3f))
-        }
-        // tufos de capim: maiores e mais escuros perto de quem olha
-        val bladeBase = lerp(sk.lawnBottom, Color.Black, 0.18f)
-        val bladeTip = lerp(sk.lawnTop, Color.White, 0.08f)
-        repeat((widthUnits * heightUnits / 260).coerceAtMost(70)) {
-            // mais tufos perto de quem olha (distribuição puxada para baixo)
-            val y = horizon + 4 * k + kotlin.math.sqrt(r.nextFloat()) * (h - horizon - 4 * k)
-            val depth = (y - horizon) / (h - horizon)
+        // textura de grama: risquinhos claros e escuros
+        val dark = Path(); val light = Path()
+        repeat(((w / k) * ((h - lawnY) / k) * 0.35f).toInt().coerceAtMost(4200)) {
             val x = r.nextFloat() * w
-            tuft(x, y, (1.2f + 2.6f * depth) * k, bladeBase.copy(alpha = 0.45f + depth * 0.4f), bladeTip, r)
+            val y = lawnY + r.nextFloat() * (h - lawnY)
+            val depth = (y - lawnY) / (h - lawnY)
+            val l = (0.5f + depth * 0.9f) * k
+            val p = if (r.nextBoolean()) dark else light
+            p.moveTo(x, y); p.lineTo(x + (r.nextFloat() - 0.5f) * l * 0.6f, y - l)
         }
-        // flores silvestres: uma por atividade concluída na semana
+        drawPath(dark, lerp(lawnBottom, Color.Black, 0.25f).copy(alpha = 0.45f), style = Stroke(0.18f * k, cap = StrokeCap.Round))
+        drawPath(light, lerp(lawnTop, Color.White, 0.2f).copy(alpha = 0.45f), style = Stroke(0.16f * k, cap = StrokeCap.Round))
+        // sombra do muro no gramado
+        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.12f), Color.Transparent), lawnY, lawnY + 6 * k), Offset(0f, lawnY), Size(w, 6 * k))
+
+        // --- caminho de pedras, entre as plantas ---
+        val stone = when { night -> c(0x6E6A62); grey -> c(0xC4C0B6); else -> c(0xD8D0C0) }
+        var py = h + 2 * k
+        while (py > lawnY + 2 * k) {
+            val depth = ((py - lawnY) / (h - lawnY)).coerceIn(0f, 1f)
+            val sw = (2.4f + 3.8f * depth) * k
+            val sh = sw * (0.38f + depth * 0.12f)
+            val x = pathX + sin(py / (13 * k)) * 4 * k * (0.4f + depth) + (r.nextFloat() - 0.5f) * k
+            val poly = Path()
+            val pts = 8
+            for (i in 0 until pts) {
+                val a = i * 2 * PI.toFloat() / pts
+                val j = 0.82f + r.nextFloat() * 0.25f
+                val ptx = x + cos(a) * sw * j; val pty = py + sin(a) * sh * j
+                if (i == 0) poly.moveTo(ptx, pty) else poly.lineTo(ptx, pty)
+            }
+            poly.close()
+            drawOval(Color.Black.copy(alpha = 0.16f), Offset(x - sw, py - sh * 0.4f), Size(sw * 2.05f, sh * 1.6f))
+            drawPath(poly, Brush.linearGradient(listOf(lerp(stone, Color.White, 0.35f), stone, lerp(stone, Color.Black, 0.18f)), Offset(x - sw, py - sh), Offset(x + sw, py + sh)))
+            drawPath(poly, lerp(stone, Color.Black, 0.3f).copy(alpha = 0.35f), style = Stroke(0.15f * k))
+            if (!night) drawOval(c(0x7FA35A).copy(alpha = 0.35f), Offset(x + sw * 0.2f, py + sh * 0.35f), Size(sw * 0.6f, sh * 0.35f))
+            py -= sh * 2.7f + 0.8f * k
+        }
+
+        // flores miúdas no gramado: uma por atividade concluída na semana
         var placed = 0; var tries = 0
         while (placed < spec.wildflowers * 2 && tries < 600) {
             tries++
             val ux = 2 + r.nextInt(maxOf(1, widthUnits - 4)); val uy = GardenScene.LAWN_TOP + 3 + r.nextInt(maxOf(1, heightUnits - GardenScene.LAWN_TOP - 5))
             if (slots.any { ux >= it.x - 2 && ux <= it.x + it.w + 1 && uy >= it.y + it.h - 12 && uy <= it.y + it.h + 1 }) continue
             val x = left + ux * k; val y = uy * k
-            drawLine(lerp(sk.lawnBottom, Color.Black, 0.2f), Offset(x, y + 2.2f * k), Offset(x, y), strokeWidth = 0.3f * k)
-            wildflower(x, y, 1.6f * k, if (night) wild[r.nextInt(wild.size)].copy(alpha = 0.7f) else wild[r.nextInt(wild.size)])
+            if (kotlin.math.abs(x - pathX) < 6 * k) continue
+            drawLine(lerp(lawnBottom, Color.Black, 0.2f), Offset(x, y + 1.8f * k), Offset(x, y), strokeWidth = 0.25f * k)
+            wildflower(x, y, 1.2f * k, if (night) wild[r.nextInt(wild.size)].copy(alpha = 0.7f) else wild[r.nextInt(wild.size)])
             placed++
         }
-        // plantas, de trás para a frente
+
+        // --- canteiros e plantas, de trás para a frente ---
+        val mulch = when { night -> c(0x2E241E); else -> c(0x6B4A32) }
+        val pebble = when { night -> c(0x6A665E); else -> c(0xE2DACB) }
         slots.sortedBy { it.y + it.h }.forEach { s ->
             val item = s.item
             if (item is SceneItem.Tree) {
                 val base = Offset(left + (s.x + s.w / 2f) * k, (s.y + s.h - 1.5f) * k)
-                drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), base, s.w * 0.45f * k), Offset(base.x - s.w * 0.45f * k, base.y - 2.5f * k), Size(s.w * 0.9f * k, 5f * k))
-                PlantPainter.draw(this, item.look, Offset(left + s.x * k, s.y * k), Size(s.w * k, s.h * k))
+                val brx = s.w * 0.24f * k; val bry = 2.4f * k
+                drawOval(Brush.radialGradient(listOf(lerp(mulch, Color.Black, 0.15f), mulch), base, brx), Offset(base.x - brx, base.y - bry), Size(brx * 2, bry * 2))
+                repeat(16) { i ->
+                    val a = i * 2 * PI.toFloat() / 16
+                    val sx2 = base.x + cos(a) * brx; val sy2 = base.y + sin(a) * bry
+                    val sz = (0.9f + r.nextFloat() * 0.4f) * k * (0.8f + 0.25f * sin(a))
+                    drawOval(Brush.verticalGradient(listOf(lerp(pebble, Color.White, 0.3f), lerp(pebble, Color.Black, 0.2f)), sy2 - sz * 0.5f, sy2 + sz * 0.4f), Offset(sx2 - sz, sy2 - sz * 0.5f), Size(sz * 2, sz))
+                }
+                // a planta um pouco maior que a vaga, crescendo para cima
+                val pw = s.w * 1.3f * k; val ph = s.h * 1.3f * k
+                val tl = Offset(base.x - pw / 2, base.y + 0.6f * k - ph * PlantPainter.GROUND / PlantPainter.H)
+                if (night) {
+                    // à noite a planta recebe o luar: escurece e esfria como o resto da cena
+                    drawIntoCanvas { cv ->
+                        cv.saveLayer(androidx.compose.ui.geometry.Rect(tl, Size(pw, ph)), androidx.compose.ui.graphics.Paint().apply { colorFilter = ColorFilter.tint(c(0x7484A6), BlendMode.Modulate) })
+                        PlantPainter.draw(this, item.look, tl, Size(pw, ph), soil = false)
+                        cv.restore()
+                    }
+                } else PlantPainter.draw(this, item.look, tl, Size(pw, ph), soil = false)
             }
         }
         // à noite, tudo sob o mesmo luar azulado
-        if (night) drawRect(c(0x1B2840).copy(alpha = 0.32f), Offset(0f, horizon - 30 * k), Size(w, h - horizon + 30 * k))
-        // moldura: folhagem nos cantos de baixo e capim alto na borda
-        cornerBush(-4 * k, h + 2 * k, k, sk, r, flip = false)
-        cornerBush(w + 4 * k, h + 2 * k, k, sk, r, flip = true)
-        var gx = 0f
-        while (gx < w) {
-            tuft(gx, h + 1 * k, (3.5f + r.nextFloat() * 2.5f) * k, bladeBase.copy(alpha = 0.9f), bladeTip, r)
-            gx += (5 + r.nextFloat() * 6) * k
+        if (night) drawRect(c(0x1B2840).copy(alpha = 0.12f), Offset(0f, wallTop), Size(w, h - wallTop))
+
+        // --- moldura em primeiro plano: arbustos floridos nos cantos ---
+        val near = Foliage.tones(c(0x86B86A), c(0x3F7A44), c(0x173A28)).let { if (night) it.toward(c(0x0E1A20), 0.55f) else if (grey) it.toward(c(0x8E9282), 0.4f) else it }
+        listOf(-3f * k to false, w + 3f * k to true).forEach { (bx, right) ->
+            val dir = if (right) -1 else 1
+            listOf(Triple(0f, -1f, 14f), Triple(9f, 4f, 10f), Triple(16f, 1f, 7f), Triple(4f, 13f, 7f)).forEach { (dx, dy, rr) ->
+                Foliage.cluster(this, r, bx + dir * dx * k, h - dy * k, rr * k, near, Foliage.Shape(2.6f * k, 1.2f * k, droop = 0.2f), 1f, if (right) -0.25f else 0.05f, squash = 0.85f)
+            }
+            if (spec.care >= 2) repeat(4) {
+                val fx = bx + dir * (4f + r.nextFloat() * 10f) * k; val fy = h - (6f + r.nextFloat() * 9f) * k
+                hibiscus(fx, fy, (1.6f + r.nextFloat() * 0.5f) * k, if (night) c(0x8A3A44) else c(0xE5484D))
+            }
         }
+
         // borboletas de dia, vaga-lumes à noite
-        val critters = when (spec.care) { 3 -> 3; 2 -> 1; else -> 0 } + if (night) 3 else 0
+        val critters = when (spec.care) { 3 -> 3; 2 -> 1; else -> 0 } + if (night) 4 else 0
         repeat(critters) {
             val x = left + (6 + r.nextInt(maxOf(1, widthUnits - 12))) * k
             val y = (GardenScene.LAWN_TOP - 6 + r.nextInt(maxOf(1, heightUnits - GardenScene.LAWN_TOP - 10))) * k
@@ -262,10 +402,22 @@ object OrganicScenes {
                 drawCircle(c(0xFFF6C0), 0.45f * k, Offset(x, y))
             } else butterfly(x, y, k, wild[1 + r.nextInt(wild.size - 1)])
         }
-        // vinheta leve: aproxima o olhar do centro
+        // luz quente do alto à esquerda e vinheta leve
+        if (!night && !grey) drawRect(Brush.linearGradient(listOf(c(0xFFF2C8).copy(alpha = 0.18f), Color.Transparent), Offset.Zero, Offset(w * 0.7f, h * 0.8f)), Offset.Zero, Size(w, h))
         val center = Offset(w / 2, h * 0.55f)
-        drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = if (night) 0.28f else 0.1f)), center, maxOf(w, h) * 0.75f), Offset.Zero, Size(w, h))
-        if (spec.care == 0 && !night) drawRect(c(0x8C8C80).copy(alpha = 0.12f), Offset.Zero, Size(w, h))
+        drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = if (night) 0.28f else 0.12f)), center, maxOf(w, h) * 0.75f), Offset.Zero, Size(w, h))
+        if (grey) drawRect(c(0x8C8C80).copy(alpha = 0.12f), Offset.Zero, Size(w, h))
+    }
+
+    /** Hibisco de cinco pétalas largas, com a coluna de estames. */
+    private fun DrawScope.hibiscus(x: Float, y: Float, rad: Float, color: Color) {
+        for (i in 0 until 5) {
+            val a = i * 2 * PI / 5 - PI / 2
+            val px = x + cos(a).toFloat() * rad * 0.55f; val py = y + sin(a).toFloat() * rad * 0.5f
+            drawCircle(Brush.radialGradient(listOf(lerp(color, Color.White, 0.25f), color, lerp(color, Color.Black, 0.3f)), Offset(px, py), rad * 0.7f), rad * 0.58f, Offset(px, py))
+        }
+        drawCircle(lerp(color, Color.Black, 0.45f), rad * 0.25f, Offset(x, y))
+        drawLine(c(0xF6D55C), Offset(x, y), Offset(x + rad * 0.5f, y - rad * 0.6f), strokeWidth = rad * 0.08f, cap = StrokeCap.Round)
     }
 
     /** Tufo de capim: cinco folhas finas que se abrem a partir da base, com a ponta mais clara. */
@@ -282,29 +434,6 @@ object OrganicScenes {
                 close()
             }
             drawPath(blade, Brush.verticalGradient(listOf(lerp(base, tip, 0.55f).copy(alpha = base.alpha), base), ey, y))
-        }
-    }
-
-    /** Arbusto de canto, em primeiro plano: folhas grandes e escuras que emolduram a cena. */
-    private fun DrawScope.cornerBush(x: Float, y: Float, k: Float, sk: Sky, r: Random, flip: Boolean) {
-        val dark = lerp(sk.lawnBottom, Color.Black, 0.35f)
-        val mid = lerp(sk.lawnBottom, Color.Black, 0.18f)
-        val light = lerp(sk.lawnTop, Color.White, 0.05f)
-        val dir = if (flip) -1f else 1f
-        repeat(9) { i ->
-            val ang = (-70f + i * 14f + (r.nextFloat() - 0.5f) * 8f) * dir
-            val len = (20f + r.nextFloat() * 12f) * k
-            val wid = len * 0.28f
-            rotate(ang, Offset(x, y)) {
-                val leaf = Path().apply {
-                    moveTo(x, y)
-                    cubicTo(x - wid, y - len * 0.3f, x - wid * 0.7f, y - len * 0.8f, x, y - len)
-                    cubicTo(x + wid * 0.7f, y - len * 0.8f, x + wid, y - len * 0.3f, x, y)
-                    close()
-                }
-                drawPath(leaf, Brush.linearGradient(listOf(if (i % 3 == 0) light else mid, dark), Offset(x - wid, y - len), Offset(x + wid, y)))
-                drawLine(dark.copy(alpha = 0.6f), Offset(x, y - len * 0.05f), Offset(x, y - len * 0.85f), strokeWidth = 0.35f * k)
-            }
         }
     }
 

@@ -72,6 +72,12 @@ Auditoria em `docs/auditoria-0.5.md`; decisões D-023 a D-027.
 6. Regra única de cor e paleta com 19 cores.
 7. Exemplo de literatura no guia.
 
+### 0.5.1 — jardim e plantas redesenhados
+
+- Folhagem pintada folha a folha (`Foliage`): cada cacho de copa tem dezenas de folhas em cinco tons (sombra azulada, luz quente), copas montadas em grade com borda ondulada, galhos visíveis nos vãos, cachos de trás mais escuros.
+- Árvores, roseira, begônia, girassol (sementes em espiral), margaridas, lírios, cacto (gomos e aréolas) e alecrim-dourado refeitos; sem brilhos de jogo.
+- O jardim virou um jardim cercado: muro de reboco com pilares, portão de madeira, buganvília, varal de luzinhas (acesas à noite), canteiro de flores ao pé do muro, gramado aparado, caminho de pedras até o portão, canteiro de terra sob cada planta e arbustos floridos em primeiro plano. À noite as plantas recebem o luar.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.
