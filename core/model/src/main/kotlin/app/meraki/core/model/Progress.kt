@@ -6,18 +6,22 @@ import kotlin.math.floor
 import kotlin.math.min
 
 /**
- * Um compromisso numa semana, em três partes que somam o previsto ([target]):
- * - [done]: o que foi feito;
- * - [lost]: o que já não dá mais para fazer nesta semana (o dia passou, ou não sobram dias para
- *   cumprir a frequência);
- * - [open]: o que ainda pode ser feito. Em aberto nunca é cobrado.
- *
- * Numa prática, a unidade é a sessão; numa atividade, a própria atividade (1).
+ * Um compromisso numa semana, contado em ocorrências (sessões de uma prática; a própria
+ * atividade, 1) até uma data de corte (D-028):
+ * - [target]: o previsto na semana inteira;
+ * - [due]: o que já era devido até a data de corte (hoje inteiro entra; o futuro, não);
+ * - [done]: o que foi feito até a data de corte (o feito antes da hora conta: entra também no devido);
+ * - [lost]: o que já ficou para trás sem volta nesta semana (aviso de sede no jardim).
  */
-data class Tally(val target: Double, val done: Double, val lost: Double) {
-    val open: Double get() = (target - done - lost).coerceAtLeast(0.0)
-    val doneShare: Double get() = if (target <= 0) 0.0 else (done / target).coerceIn(0.0, 1.0)
-    val lostShare: Double get() = if (target <= 0) 0.0 else (lost / target).coerceIn(0.0, 1.0)
+data class Tally(val target: Double, val done: Double, val due: Double, val lost: Double = 0.0) {
+    /** Ainda por vir na semana (não pesa no percentual). */
+    val ahead: Double get() = (target - due).coerceAtLeast(0.0)
+
+    /** Devido e ainda não feito. */
+    val pending: Double get() = (due - done).coerceAtLeast(0.0)
+
+    /** Feito em relação à semana inteira (histórico, constância e comemorações). */
+    val weekShare: Double get() = if (target <= 0) 0.0 else (done / target).coerceIn(0.0, 1.0)
 }
 
 enum class ItemKind { Practice, Task }
@@ -26,29 +30,34 @@ enum class ItemKind { Practice, Task }
 data class WeekItem(val kind: ItemKind, val id: String, val areaId: String?, val projectId: String?, val tally: Tally)
 
 /**
- * Parte feita, perdida e em aberto de um conjunto de compromissos, com o mesmo peso para cada um
- * (uma prática de 7× e uma atividade valem igual: cada compromisso é um compromisso).
+ * Soma das ocorrências de um conjunto de compromissos (semana, área ou projeto). O percentual é
+ * feito ÷ devido até a data de corte, somando ocorrências: não é média de percentuais, então a
+ * semana é exatamente a combinação das áreas e dos projetos.
  */
-data class Share(val done: Double, val lost: Double, val items: Int, val sessionsDone: Int = 0, val sessionsTarget: Int = 0) {
-    val open: Double get() = (1.0 - done - lost).coerceAtLeast(0.0)
+data class Share(val done: Double, val due: Double, val target: Double, val lost: Double, val items: Int) {
+    /** Feito ÷ devido; nulo quando nada era devido até a data de corte (sem número, sem dado). */
+    val ratio: Double? get() = if (due <= 0) null else (done / due).coerceIn(0.0, 1.0)
 
-    /** Percentual feito, arredondado para baixo: o indicador nunca mostra mais do que houve. */
-    val donePercent: Int get() = floor(done * 100 + 1e-9).toInt()
-    val lostPercent: Int get() = floor(lost * 100 + 1e-9).toInt()
-    val openPercent: Int get() = (100 - donePercent - lostPercent).coerceAtLeast(0)
+    /** Percentual, arredondado para baixo: o indicador nunca mostra mais do que houve. */
+    val percent: Int? get() = ratio?.let { floor(it * 100 + 1e-9).toInt() }
+
+    /** Ocorrências que ainda vêm na semana. */
+    val ahead: Double get() = (target - due).coerceAtLeast(0.0)
+
+    /** Parte da semana inteira já feita (comemorações e histórico). */
+    val weekRatio: Double get() = if (target <= 0) 0.0 else (done / target).coerceIn(0.0, 1.0)
+    val lostRatio: Double get() = if (target <= 0) 0.0 else (lost / target).coerceIn(0.0, 1.0)
 
     companion object {
-        /** Média por compromisso; nulo quando não há nada previsto (sem número, sem dado). */
+        /** Soma dos compromissos; nulo quando não há nenhum. */
         fun of(items: List<WeekItem>): Share? {
             if (items.isEmpty()) return null
-            val n = items.size.toDouble()
-            val practices = items.filter { it.kind == ItemKind.Practice }
             return Share(
-                done = items.sumOf { it.tally.doneShare } / n,
-                lost = items.sumOf { it.tally.lostShare } / n,
+                done = items.sumOf { it.tally.done },
+                due = items.sumOf { it.tally.due },
+                target = items.sumOf { it.tally.target },
+                lost = items.sumOf { it.tally.lost },
                 items = items.size,
-                sessionsDone = practices.sumOf { it.tally.done.toInt() },
-                sessionsTarget = practices.sumOf { it.tally.target.toInt() },
             )
         }
     }
@@ -57,14 +66,15 @@ data class Share(val done: Double, val lost: Double, val items: Int, val session
 /** O retrato de uma semana: compromissos, indicadores separados e números de apoio. */
 data class WeekProgress(
     val weekStart: LocalDate,
+    /** Data de corte: hoje, ou o último dia de uma semana já encerrada. */
+    val cut: LocalDate,
     val items: List<WeekItem>,
-    /** Plano da semana: práticas e atividades com data, cada uma com o mesmo peso. */
+    /** Plano da semana: práticas e atividades com data, somadas em ocorrências. */
     val plan: Share?,
-    /** Regularidade das práticas: sessões em relação à frequência de cada uma. */
     val practices: Share?,
-    /** Atividades planejadas para a semana. */
     val tasks: Share?,
     val byArea: Map<String?, Share>,
+    val byProject: Map<String?, Share>,
     val sessions: Int,
     val tasksDone: Int,
     /** Atividades sem data concluídas na semana: contam no diário, não no plano. */
@@ -94,64 +104,69 @@ object Progress {
         data.misses.any { it.deletedAt == null && it.dismissed && it.practiceId == practiceId && it.day == day }
 
     /**
-     * Uma prática na semana de [weekStart], vista em [today]. Nulo quando nada é previsto (prática
-     * pausada, ainda não começada ou com meta zero numa semana parcial).
+     * Uma prática na semana de [weekStart], vista em [today] (a data de corte é hoje, ou o fim da
+     * semana se ela já passou). Nulo quando nada é previsto (prática pausada, ainda não começada ou
+     * com meta zero numa semana parcial).
      *
-     * - Dias marcados e todo dia: cada dia marcado é uma sessão prevista. Dia neutro (ou falta
-     *   descartada) sai do previsto. Dia que passou sem sessão é perdido; hoje e os próximos, em aberto.
-     * - N× por semana: a meta é a da semana (proporcional se a prática começou no meio). Nenhum dia
-     *   isolado é perdido: perde-se só o que já não cabe nos dias que restam (dias neutros e dias
-     *   marcados como "não fiz" não estão disponíveis).
+     * - Dias marcados e todo dia: cada dia marcado é uma ocorrência. Devido = dias marcados até hoje,
+     *   hoje inteiro; dia neutro sai do previsto. Uma reposição conta no dia que ela repõe.
+     * - N× por semana (D-029): nenhum dia isolado é devido e várias sessões no mesmo dia valem, então
+     *   a meta só pode se perder quando a semana acaba. Até a véspera do último dia, devido = feito
+     *   (não há cobrança antecipada; o feito conta); no último dia, a meta inteira é devida.
      */
     fun practice(data: MerakiData, p: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
         if (!data.isActive(p)) return null
         val end = weekStart.plusDays(6)
         val from = maxOf(weekStart, p.startDate)
         if (from.isAfter(end)) return null
-        val sessionDays = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(end) }
-            .map { it.countsOn }.toSet()
-        val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.toList()
+        val cut = minOf(today, end)
+        val entries = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(cut) }
         return when (p.rhythm.kind) {
             RhythmKind.Daily, RhythmKind.Weekdays -> {
-                val counted = days.filter { d -> p.rhythm.isScheduledOn(d) && (d in sessionDays || !(data.skipped(p.id, d) || dismissedMiss(data, p.id, d))) }
+                val sessionDays = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(end) }
+                    .map { it.countsOn }.toSet()
+                val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }
+                val counted = days.filter { d -> p.rhythm.isScheduledOn(d) && (d in sessionDays || !(data.skipped(p.id, d) || dismissedMiss(data, p.id, d))) }.toList()
                 if (counted.isEmpty()) return null
                 val target = counted.size
-                val done = min(target, sessionDays.size)
+                val done = min(target, entries.map { it.countsOn }.distinct().size)
+                val dueDays = counted.count { !it.isAfter(cut) }
                 val lostDays = counted.count { d -> d !in sessionDays && (d.isBefore(today) || explicitMiss(data, p.id, d)) }
-                Tally(target.toDouble(), done.toDouble(), min(lostDays, target - done).toDouble())
+                Tally(target.toDouble(), done.toDouble(), min(target, maxOf(dueDays, done)).toDouble(), min(lostDays, target - done).toDouble())
             }
             RhythmKind.TimesPerWeek -> {
                 val target = weeklyTarget(p, weekStart)
                 if (target <= 0) return null
-                val done = min(target, sessionDays.size)
-                val available = days.count { d ->
-                    !d.isBefore(today) && d !in sessionDays && !data.skipped(p.id, d) && !explicitMiss(data, p.id, d)
-                }
-                Tally(target.toDouble(), done.toDouble(), (target - done - available).coerceAtLeast(0).toDouble())
+                val done = min(target, entries.size)
+                val due = if (today.isBefore(end)) done else target
+                val lost = if (today.isAfter(end)) target - done else 0
+                Tally(target.toDouble(), done.toDouble(), due.toDouble(), lost.toDouble())
             }
         }
     }
 
     /**
      * Uma atividade na semana. Entra no plano se tem data na semana ou se foi marcada como "não
-     * fiz" num dia da semana. Feita até o fim da semana conta feita; com o dia passado (ou marcada
-     * como não feita), perdida; senão, em aberto. Dia neutro tira a atividade do plano.
+     * fiz" num dia da semana. É devida quando a data chega (hoje inteiro) ou quando já foi feita
+     * (feita antes da hora conta); feita depois do fim da semana não conta como feita nela.
+     * Dia neutro tira a atividade do plano.
      */
     fun task(data: MerakiData, t: Task, weekStart: LocalDate, today: LocalDate): Tally? {
         if (!data.isActive(t)) return null
         val end = weekStart.plusDays(6)
+        val cut = minOf(today, end)
         val inWeek = { d: LocalDate? -> d != null && !d.isBefore(weekStart) && !d.isAfter(end) }
         val planned = t.plannedDate?.takeIf { inWeek(it) }
         val missDay = data.misses.firstOrNull { it.taskId == t.id && it.deletedAt == null && !it.dismissed && inWeek(it.day) && !it.day.isAfter(today) }?.day
         if (planned == null && missDay == null) return null
         if (planned != null && missDay == null && (data.skippedTask(t.id, planned) ||
                 data.misses.any { it.taskId == t.id && it.deletedAt == null && it.dismissed && it.day == planned })) return null
-        val doneInTime = t.doneDay != null && !t.doneDay.isAfter(end) && !t.doneDay.isAfter(today)
-        return when {
-            doneInTime -> Tally(1.0, 1.0, 0.0)
-            missDay != null || planned!!.isBefore(today) -> Tally(1.0, 0.0, 1.0)
-            else -> Tally(1.0, 0.0, 0.0)
-        }
+        val dueDay = planned ?: missDay!!
+        val doneInTime = t.doneDay != null && !t.doneDay.isAfter(cut)
+        val done = if (doneInTime) 1.0 else 0.0
+        val due = if (doneInTime || !dueDay.isAfter(cut)) 1.0 else 0.0
+        val lost = if (!doneInTime && (missDay != null || dueDay.isBefore(today))) 1.0 else 0.0
+        return Tally(1.0, done, due, lost)
     }
 
     fun items(data: MerakiData, weekStart: LocalDate, today: LocalDate): List<WeekItem> =
@@ -159,7 +174,7 @@ object Progress {
             data.liveTasks.mapNotNull { t -> task(data, t, weekStart, today)?.let { WeekItem(ItemKind.Task, t.id, data.areaIdOf(t), t.projectId, it) } }
 
     fun week(data: MerakiData, anyDay: LocalDate, today: LocalDate): WeekProgress {
-        val ws = Week.start(anyDay)
+        val ws = data.weekStart(anyDay)
         val we = ws.plusDays(6)
         val cut = minOf(today, we)
         val items = items(data, ws, today)
@@ -168,11 +183,13 @@ object Progress {
         val taskIds = items.filter { it.kind == ItemKind.Task }.map { it.id }.toSet()
         return WeekProgress(
             weekStart = ws,
+            cut = cut,
             items = items,
             plan = Share.of(items),
             practices = Share.of(items.filter { it.kind == ItemKind.Practice }),
             tasks = Share.of(items.filter { it.kind == ItemKind.Task }),
             byArea = items.groupBy { it.areaId }.mapValues { Share.of(it.value)!! },
+            byProject = items.groupBy { it.projectId }.mapValues { Share.of(it.value)!! },
             sessions = entries.count { it.kind == EntryKind.Practice },
             tasksDone = entries.count { it.kind == EntryKind.Task },
             extraTasks = data.liveTasks.count { t -> t.doneDay?.let(inWeek) == true && t.id !in taskIds },
@@ -183,17 +200,18 @@ object Progress {
     }
 
     /**
-     * Beija-flor com 90 % do plano feito; chuva de flores com tudo feito; fantasma quando metade do
-     * plano já se perdeu (a partir de quarta). Precisa de pelo menos dois compromissos.
+     * Comemorações olham a semana inteira (senão, fazer só o de segunda já daria chuva de flores):
+     * beija-flor com 90 % da semana feita; chuva de flores com tudo feito; fantasma quando metade
+     * da semana já se perdeu (a partir do terceiro dia). Precisa de pelo menos dois compromissos.
      */
     fun mood(week: WeekProgress, today: LocalDate): Mood {
         val s = week.plan ?: return Mood.None
         if (s.items < 2) return Mood.None
         val daysIn = ChronoUnit.DAYS.between(week.weekStart, today)
         return when {
-            s.done >= 0.999 -> Mood.FlowerRain
-            s.done >= 0.9 -> Mood.Hummingbird
-            s.lost >= 0.5 && daysIn >= 2 -> Mood.Ghost
+            s.weekRatio >= 0.999 -> Mood.FlowerRain
+            s.weekRatio >= 0.9 -> Mood.Hummingbird
+            s.lostRatio >= 0.5 && daysIn >= 2 -> Mood.Ghost
             else -> Mood.None
         }
     }

@@ -262,7 +262,7 @@ private fun PlantCard(p: AreaPlant, onClick: () -> Unit) {
             Text(p.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = Meraki.colors.ink)
             Text(speciesName(p.species) + " · " + stageName(p.stage, p.species), style = Meraki.type.support, color = Meraki.colors.ink2)
             HealthTag(p)
-            p.week?.let { ShareBar(it.done, it.lost, height = 6.dp) }
+            p.week?.let { ShareBar(it.ratio ?: 0.0, 0.0, height = 6.dp) }
         }
         PixelIcon(PixelIcons.Next, Meraki.colors.ink3, size = 16.dp)
     }

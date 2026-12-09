@@ -233,7 +233,7 @@ Texto livre + **marcadores** (`Tag`) reutilizáveis num "não feito": escolher o
 - **Plantas ilustradas em vetor** (`PlantPainter`): as 15 espécies com silhueta própria, volume em camadas, luz do alto à esquerda, flores e frutos com brilho; mesmos estágios e estados de saúde. Jardim, faixa do Hoje, canteiros dos projetos, bichos (beija-flor, fantasma, chuva de flores, sino) e o PDF também ganharam versão vetorial. O widget acompanha o estilo.
 - **Ícone do app** feito com a logo enviada pelo usuário, sem alterá-la (camada adaptativa sobre o creme da própria logo, e camada monocromática para ícones temáticos).
 
-## D-023 · Percentuais em três partes: feito, perdido, em aberto 🟡 (proposta)
+## D-023 · Percentuais em três partes: feito, perdido, em aberto 🟡 (proposta) · substituída por D-028
 
 - Cada compromisso da semana (prática ou atividade com data na semana) **pesa igual** no plano.
 - "Em aberto" (ainda alcançável) nunca é cobrado; "perdido" só quando já não cabe na semana.
@@ -258,3 +258,47 @@ Prática e atividade usam a cor do projeto; sem projeto, a cor própria da prát
 ## D-027 · Compartilhar o jardim como imagem 🟡 (proposta)
 
 PNG de 1440 px desenhado fora da tela (sem barras nem botões), com nomes das plantas, data e "Meraki", enviado pela folha de compartilhamento do Android via `FileProvider` (pasta de cache). Nenhuma permissão nova.
+
+## D-028 · Percentual até a data de corte, por ocorrências ✅ (aprovada pelo usuário, v0.6)
+
+Análise em `docs/analise-0.6.md`. Substitui D-023 e retoma o "previsto até hoje" de D-016.
+
+- Percentual = Σ feito ÷ Σ devido até a data de corte (hoje, ou o fim de uma semana já encerrada). Hoje conta inteiro; o futuro não entra e aparece à parte ("mais 5 até dom").
+- Cada sessão de prática e cada atividade com data vale uma ocorrência: uma prática diária pesa mais que uma atividade única.
+- Feito antes da hora entra no feito e no devido. Sem nada devido, sem número.
+- A mesma soma vale para semana, área e projeto (nunca média de percentuais).
+- Comemorações do jardim e constância olham a semana inteira (feito ÷ previsto).
+
+## D-029 · Práticas "N× por semana" nunca são cobradas antes da hora ✅ (aprovada com esclarecimento do usuário)
+
+- Várias sessões no mesmo dia valem (as três no último dia, se for preciso); "+ uma sessão" no registro do dia.
+- Até a véspera do último dia da semana, devido = feito (o feito conta, nada é cobrado); no último dia, a meta inteira passa a ser devida.
+- Só se perde quando a semana acaba; o jardim também não fica com sede antes disso.
+- Não se confundem com reposições: não geram card de reposição (D-033).
+
+## D-030 · Primeiro dia da semana configurável ✅ (aprovada)
+
+Segunda ou domingo, em Ajustes. Vale na hora para tudo: Semana, faixa do Hoje, metas da semana, reposição, jardim, constância, diário, cronograma e PDF. Reposições já encerradas não reabrem; as estatísticas passadas se reagrupam.
+
+## D-031 · Reposição dentro da semana ✅ (aprovada) · substitui a reposição de D-016
+
+- A falta vai sozinha para o próximo dia de reposição da mesma semana; sem nenhum, para o último dia; falta no último dia só pode ser reposta nele.
+- Dá para escolher outro dia, de hoje até o fim da semana, e um horário opcional.
+- No fim da semana, o que não foi reposto se encerra como **não reposto** (`expiredOn`), mesmo com o app fechado (o encerramento roda ao abrir e na virada do dia). Não passa para a semana seguinte e nunca reabre.
+- Sem "Descartar".
+
+## D-032 · Semana encerrada fica como ficou ✅ (aprovada)
+
+Dias de semanas encerradas não se remarcam. Exceção: uma atividade atrasada ainda pode ser feita, e conta no dia em que foi feita.
+
+## D-033 · "N× por semana" sem reposição ✅ (aprovada)
+
+O que faltou para a meta no fim da semana vira "não realizado", já encerrado, datado no último dia da semana.
+
+## D-034 · Saúde da planta por semanas ✅ (aprovada)
+
+Cada coisa da área (prática ou projeto) tem uma dívida de 0 a 3: +1 por semana encerrada sem cumprir o previsto, −1 por semana cumprida, sem mudança em semana sem nada previsto. Conta desde a primeira semana inteira depois do plantio. A média da área dá doente (≥ 0,5 ou alguma ≥ 2), muito doente (≥ 1,5) e morta (≥ 2,5). Com sede: na semana corrente, uma falta esperando reposição ou algo já perdido. A planta se recupera aos poucos com semanas bem cuidadas.
+
+## D-035 · Percentual semanal do projeto ✅ (aprovada)
+
+Uma linha na tela do projeto ("Esta semana: 50% até hoje (1 de 2)"), separada do "x de y atividades".

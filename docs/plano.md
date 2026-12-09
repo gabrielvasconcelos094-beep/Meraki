@@ -78,6 +78,18 @@ Auditoria em `docs/auditoria-0.5.md`; decisões D-023 a D-027.
 - Árvores, roseira, begônia, girassol (sementes em espiral), margaridas, lírios, cacto (gomos e aréolas) e alecrim-dourado refeitos; sem brilhos de jogo.
 - O jardim virou um jardim cercado: muro de reboco com pilares, portão de madeira, buganvília, varal de luzinhas (acesas à noite), canteiro de flores ao pé do muro, gramado aparado, caminho de pedras até o portão, canteiro de terra sob cada planta e arbustos floridos em primeiro plano. À noite as plantas recebem o luar.
 
+## Versão 0.6 — percentuais até hoje e reposição dentro da semana ✅
+
+Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
+
+1. Percentual = feito ÷ devido até hoje, por ocorrências, em semana, área e projeto; o futuro aparece à parte.
+2. "N× por semana": várias sessões no mesmo dia, nada cobrado antes do último dia, nada perdido antes do fim da semana.
+3. Explicação em Ajustes › Sobre › "Como são calculadas as porcentagens", com exemplo.
+4. Reposição automática dentro da semana, com dia e horário ajustáveis; encerra no fim da semana sem passar adiante; sem descarte.
+5. Primeiro dia da semana (segunda ou domingo) em Ajustes, aplicado em tudo, inclusive no PDF.
+6. Semanas encerradas ficam como ficaram; atividade atrasada ainda pode ser feita hoje.
+7. Saúde da planta por semanas (dívida 0–3, recuperação gradual); percentual semanal na tela do projeto.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

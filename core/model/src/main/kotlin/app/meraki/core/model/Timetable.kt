@@ -91,11 +91,11 @@ object Timetable {
             }
         }
         val free = if (!flexible) emptyList() else {
-            val ws = Week.start(day)
+            val ws = data.weekStart(day)
             data.livePractices.filter { p -> data.isActive(p) && !day.isBefore(p.startDate) && p.rhythm.kind == RhythmKind.TimesPerWeek }.mapNotNull { p ->
                 val week = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(ws.plusDays(6)) }
                 val doneToday = week.any { it.countsOn == day }
-                if (!doneToday && week.map { it.countsOn }.distinct().size >= p.rhythm.timesPerWeek) null
+                if (!doneToday && week.size >= p.rhythm.timesPerWeek) null
                 else DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), doneToday)
             }
         }

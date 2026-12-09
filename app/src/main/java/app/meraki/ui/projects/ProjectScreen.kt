@@ -80,6 +80,16 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
                     ProgressBar(done.size.toFloat() / tasks.size, color)
                     Text(stringResource(R.string.project_tasks_done_long, done.size, tasks.size), style = Meraki.type.caption, color = Meraki.colors.ink2)
                 }
+                // Andamento da semana (D-035), à parte do total de atividades: a mesma conta da aba Semana.
+                val week = remember(data, today, project.id) { app.meraki.core.model.Progress.week(data, today, today).byProject[project.id] }
+                if (week != null) {
+                    val pct = week.percent
+                    Text(
+                        if (pct == null) stringResource(R.string.project_week_none)
+                        else stringResource(R.string.project_week_line, "$pct%", (week.done + 1e-9).toInt(), (week.due + 1e-9).toInt()),
+                        style = Meraki.type.caption, color = Meraki.colors.ink2,
+                    )
+                }
             }
             if (project.description.isNotBlank()) {
                 Text(project.description, style = Meraki.type.reading, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 4.dp))

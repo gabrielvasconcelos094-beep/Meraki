@@ -40,7 +40,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () -> Unit = {}, onOpenGuide: () -> Unit = {}, onBack: () -> Unit) {
+fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () -> Unit = {}, onOpenGuide: () -> Unit = {}, onOpenPercent: () -> Unit = {}, onBack: () -> Unit) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<BackupFile?>(null) }
@@ -103,13 +103,27 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
             }
         }
 
+        SectionLabel(stringResource(R.string.settings_week_title), icon = PixelIcons.Week)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChipRow {
+                    listOf(1, 7).forEach { d ->
+                        Chip(java.time.DayOfWeek.of(d).getDisplayName(java.time.format.TextStyle.FULL, PtBr).replaceFirstChar { it.uppercase() }, st.weekStartsOn == d, {
+                            repo.updateSettings { it.copy(weekStartsOn = d) }
+                        })
+                    }
+                }
+                Text(stringResource(R.string.settings_week_body), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            }
+        }
+
         SectionLabel(stringResource(R.string.settings_makeup_title), icon = PixelIcons.Week)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.settings_makeup_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                MakeUpDaysChips(st.makeUpDays) { d ->
+                MakeUpDaysChips(st.makeUpDays, { d ->
                     repo.updateSettings { s -> s.copy(makeUpDays = if (d in s.makeUpDays) s.makeUpDays - d else s.makeUpDays + d) }
-                }
+                }, st.weekStartsOn)
                 if (st.makeUpDays.isEmpty()) Text(stringResource(R.string.settings_makeup_none), style = Meraki.type.caption, color = Meraki.colors.ink3)
             }
         }
@@ -179,7 +193,9 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         SectionLabel(stringResource(R.string.about_title), icon = PixelIcons.Flower)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Text(stringResource(R.string.about_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+            PillButton(stringResource(R.string.about_percent_button), onOpenPercent, primary = false, icon = PixelIcons.Week)
+            Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), style = Meraki.type.caption, color = Meraki.colors.ink3)
         }
     }

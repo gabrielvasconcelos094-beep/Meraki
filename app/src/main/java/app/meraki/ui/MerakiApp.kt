@@ -103,7 +103,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             "today" -> { route = ROUTE_TABS; tab = Destination.Today }
         }
     }
-    var weekStart by remember(today) { mutableStateOf(Week.start(today)) }
+    var weekStart by remember(today, data.settings.weekStartsOn) { mutableStateOf(data.weekStart(today)) }
     val ctx = LocalContext.current
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
@@ -173,7 +173,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
 
     Box(Modifier.fillMaxSize().background(Meraki.colors.ground)) {
         when {
-            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onOpenSchedule = { route = ROUTE_SCHEDULE }, onOpenGuide = { sheet = Sheet.Guide }) { route = ROUTE_TABS }
+            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onOpenSchedule = { route = ROUTE_SCHEDULE }, onOpenGuide = { sheet = Sheet.Guide }, onOpenPercent = { sheet = Sheet.Percent }) { route = ROUTE_TABS }
             route == ROUTE_SCHEDULE -> ScheduleScreen(
                 data, today,
                 onBack = { route = ROUTE_TABS },

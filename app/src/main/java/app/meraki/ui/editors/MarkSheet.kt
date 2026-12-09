@@ -41,6 +41,8 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
     var minutes by remember(sheet) { mutableStateOf(record.minutes) }
     var tags by remember(sheet) { mutableStateOf(record.tagIds) }
     val future = day.isAfter(today)
+    // Semana encerrada fica como ficou (D-032); uma atividade atrasada ainda pode ser feita hoje.
+    val frozen = day.isBefore(data.weekStart(today))
 
     fun detail() = MerakiRepository.Detail(note.trim(), minutes, if (mark == Mark.Missed) tags else emptyList())
     fun save(m: Mark?) {
@@ -57,16 +59,26 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
         Text(title, style = Meraki.type.title, color = Meraki.colors.ink)
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        val doneEnabled = !(future && practice != null)
+        val doneEnabled = !(future && practice != null) && !(frozen && (practice != null || mark == Mark.Done))
         StateButton(Mark.Done, stringResource(R.string.mark_done_label), PixelIcons.Check, mark == Mark.Done, doneEnabled, Modifier.weight(1f)) { mark = Mark.Done; save(Mark.Done) }
-        StateButton(Mark.Missed, stringResource(R.string.mark_missed_label), PixelIcons.Close, mark == Mark.Missed, !future, Modifier.weight(1f)) { mark = Mark.Missed; save(Mark.Missed) }
-        StateButton(Mark.Neutral, stringResource(R.string.mark_neutral_label), PixelIcons.Dash, mark == Mark.Neutral, true, Modifier.weight(1f)) { mark = Mark.Neutral; save(Mark.Neutral) }
+        StateButton(Mark.Missed, stringResource(R.string.mark_missed_label), PixelIcons.Close, mark == Mark.Missed, !future && !frozen, Modifier.weight(1f)) { mark = Mark.Missed; save(Mark.Missed) }
+        StateButton(Mark.Neutral, stringResource(R.string.mark_neutral_label), PixelIcons.Dash, mark == Mark.Neutral, !frozen, Modifier.weight(1f)) { mark = Mark.Neutral; save(Mark.Neutral) }
     }
     if (future) Text(stringResource(R.string.mark_future_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
+    if (frozen) Text(stringResource(if (practice == null && mark != Mark.Done) R.string.mark_frozen_task else R.string.mark_frozen), style = Meraki.type.caption, color = Meraki.colors.ink3)
 
     when (mark) {
         null -> Text(stringResource(R.string.mark_choose), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         Mark.Done -> {
+            // "N× por semana": várias sessões no mesmo dia valem para a meta (D-029).
+            if (practice != null && practice.rhythm.kind == RhythmKind.TimesPerWeek && !frozen) {
+                val count = data.liveEntries.count { it.practiceId == practice.id && it.countsOn == day }
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.habit_sessions_count, count), style = Meraki.type.bodyStrong, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
+                    if (count > 1) Chip(stringResource(R.string.habit_sessions_remove), false, { repo.removeSession(practice.id, day) })
+                    Chip(stringResource(R.string.habit_sessions_add), false, { repo.addSession(practice.id, day) })
+                }
+            }
             MerakiTextField(note, { note = it }, stringResource(R.string.mark_done_hint), style = Meraki.type.reading, minLines = 2)
             FieldLabel(stringResource(R.string.field_minutes))
             ChipRow {

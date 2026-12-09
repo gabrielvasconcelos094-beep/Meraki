@@ -134,7 +134,7 @@ fun PracticeRow(
 ) {
     val color = data.colorOf(practice)
     val mark = Records.practice(data, practice.id, day)
-    val sessions = Constancy.sessionsInWeek(practice.id, data.liveEntries, day)
+    val sessions = Constancy.sessionsInWeek(practice.id, data.liveEntries, day, data.settings.weekStartsOn)
     val expected = practice.rhythm.expectedPerWeek
     val doneToday = data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day }
     val areaId = data.areaIdOf(practice)
@@ -169,8 +169,6 @@ fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: () -> Uni
     val task = data.task(miss.taskId)
     val title = practice?.title ?: task?.title ?: return
     val color = practice?.let { data.colorOf(it) } ?: data.colorOf(data.project(task?.projectId))
-    val strikes = MakeUp.strikes(miss, data.settings, today)
-    val due = MakeUp.dueOn(miss, data.settings)
     RowShell(onClick) {
         Box(Modifier.padding(start = 10.dp).size(30.dp).pixelPanel(Missed, darken(Missed, 0.3f), androidx.compose.ui.graphics.Color.Transparent, radius = 8.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
             PixelIcon(PixelIcons.Close, androidx.compose.ui.graphics.Color.White, size = 14.dp)
@@ -181,17 +179,22 @@ fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: () -> Uni
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ColorSwatch(color, 10.dp)
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.miss_meta, miss.day.weekdayShort() + " " + miss.day.short(), due.relative(today)), style = Meraki.type.support, color = Meraki.colors.ink2)
-            }
-            if (strikes > 0) {
-                Text(
-                    stringResource(when (strikes) { 1 -> R.string.miss_strike_1; 2 -> R.string.miss_strike_2; else -> R.string.miss_strike_3 }),
-                    style = Meraki.type.caption,
-                    color = Missed,
-                )
+                Text(stringResource(R.string.miss_meta, miss.day.weekdayShort() + " " + miss.day.short(), makeUpWhen(miss, data, today)), style = Meraki.type.support, color = Meraki.colors.ink2)
             }
         }
         Chip(stringResource(R.string.miss_do_now), false, onResolve)
+    }
+}
+
+/** Quando repor: "repor qua · 19:00", "repor hoje" ou "atrasada · repor até sáb". */
+@Composable
+fun makeUpWhen(miss: Miss, data: MerakiData, today: LocalDate): String {
+    val end = MakeUp.deadline(data, miss)
+    val due = MakeUp.dueOn(data, miss) ?: end
+    return when {
+        due.isBefore(today) -> stringResource(R.string.miss_late, end.relative(today))
+        miss.makeUpAt != null -> stringResource(R.string.miss_when_at, due.relative(today), miss.makeUpAt!!.hhmm())
+        else -> stringResource(R.string.miss_when, due.relative(today))
     }
 }
 

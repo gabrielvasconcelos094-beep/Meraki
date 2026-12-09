@@ -144,14 +144,18 @@ object WeekPdf {
         // fundo da grade
         fill.color = if (organic) 0xFFFFFCF6.toInt() else 0xFFFFFDF5.toInt()
         c.drawRoundRect(RectF(left, top, right, bottom), 12f, 12f, fill)
+        // coluna d mostra o dia da semana wd(d), a partir do primeiro dia escolhido em Ajustes
+        val firstDay = data.settings.weekStartsOn
+        fun wd(d: Int) = (firstDay - 1 + d) % 7 + 1
+        fun weekend(d: Int) = wd(d) >= 6
         for (d in 0..6) {
             val x = left + d * colW
-            if (d >= 5) { fill.color = if (organic) 0xFFF4EFE3.toInt() else 0xFFF7EED6.toInt(); c.drawRect(x, gridTop, x + colW, bottom - 1f, fill) }
+            if (weekend(d)) { fill.color = if (organic) 0xFFF4EFE3.toInt() else 0xFFF7EED6.toInt(); c.drawRect(x, gridTop, x + colW, bottom - 1f, fill) }
             // cabeçalho do dia: só o dia da semana, sem data, porque vale para qualquer semana
-            fill.color = if (organic) (if (d >= 5) 0xFFE2E6D2.toInt() else 0xFFEFEBDD.toInt()) else if (d >= 5) 0xFFE8D6AC.toInt() else 0xFFF1E3C2.toInt()
+            fill.color = if (organic) (if (weekend(d)) 0xFFE2E6D2.toInt() else 0xFFEFEBDD.toInt()) else if (weekend(d)) 0xFFE8D6AC.toInt() else 0xFFF1E3C2.toInt()
             c.drawRoundRect(RectF(x + 3f, top + 3f, x + colW - 3f, top + headH - 3f), 7f, 7f, fill)
             text.typeface = titleFace; text.textSize = 12f; text.color = ink
-            val label = DayOfWeek.of(d + 1).getDisplayName(TextStyle.SHORT, PtBr).removeSuffix(".").uppercase(PtBr)
+            val label = DayOfWeek.of(wd(d)).getDisplayName(TextStyle.SHORT, PtBr).removeSuffix(".").uppercase(PtBr)
             c.drawText(label, x + (colW - text.measureText(label)) / 2f, top + headH / 2f + 4f, text)
         }
         // faixa "sem hora"
@@ -162,7 +166,7 @@ object WeekPdf {
             c.drawLine(left, gridTop, right, gridTop, stroke)
             for (d in 0..6) {
                 val x = left + d * colW
-                allDay[d].take(bandRows).forEachIndexed { i, item ->
+                allDay[wd(d) - 1].take(bandRows).forEachIndexed { i, item ->
                     val pc = color(item.colorKey)
                     val r = RectF(x + 4f, top + headH + 4f + i * 14f, x + colW - 4f, top + headH + 4f + i * 14f + 11f)
                     fill.color = pc.tint.toArgb(); c.drawRoundRect(r, 4f, 4f, fill)
@@ -193,7 +197,7 @@ object WeekPdf {
         // blocos
         for (d in 0..6) {
             val x0 = left + d * colW
-            lanes(blocks.filter { it.weekday == d + 1 }).forEach { (b, lane, lanesCount) ->
+            lanes(blocks.filter { it.weekday == wd(d) }).forEach { (b, lane, lanesCount) ->
                 val w = (colW - 6f) / lanesCount
                 val r = RectF(x0 + 3f + lane * w, y(b.start) + 1.5f, x0 + 3f + (lane + 1) * w - 2f, y(b.end) - 1.5f)
                 if (r.height() < 9f) r.bottom = r.top + 9f

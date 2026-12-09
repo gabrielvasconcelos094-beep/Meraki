@@ -36,7 +36,8 @@ object SampleData {
         for (w in 1..8) for (d in listOf(0L, 2L, 4L)) sessions += entry(++n, EntryKind.Practice, monday.minusWeeks(w.toLong()).plusDays(d), "Corrida", "saude", "corrida", minutes = 35)
         sessions += entry(++n, EntryKind.Practice, monday, "Corrida", "saude", "corrida", minutes = 30)
         // Piano: dias fixos, irregular.
-        for (w in listOf(1, 3, 4)) sessions += entry(++n, EntryKind.Practice, monday.minusWeeks(w.toLong()).plusDays(1), "Piano", "piano", "piano", minutes = 40)
+        for (w in 1..4) sessions += entry(++n, EntryKind.Practice, monday.minusWeeks(w.toLong()).plusDays(1), "Piano", "piano", "piano", minutes = 40)
+        for (w in 2..4) sessions += entry(++n, EntryKind.Practice, monday.minusWeeks(w.toLong()).plusDays(3), "Piano", "piano", "piano", minutes = 40)
         sessions += entry(++n, EntryKind.Practice, today, "Piano", "piano", "piano", minutes = 25)
         // Leitura: diária, quase constante.
         for (d in 1..40) if (d % 5 != 0) sessions += entry(++n, EntryKind.Practice, today.minusDays(d.toLong()), "Leitura", null, "leitura", minutes = 20)
@@ -80,12 +81,12 @@ object SampleData {
                 practice("ingles-p", "Inglês com podcast", "ingles", "ceu", Rhythm(RhythmKind.TimesPerWeek, 4), 0),
             ),
             entries = sessions + notes,
-            // Piano na quinta passada ficou sem fazer e a reposição de sábado passou: Música adoece.
+            // Piano na quinta passada ficou sem fazer e a semana acabou sem reposição: Música adoece.
             misses = listOf(Miss(id = "m1", day = monday.minusDays(4), practiceId = "piano", createdAt = t0, updatedAt = t0)),
         )
     }
 
-    /** Música sem cuidado há semanas: três reposições perdidas, a planta morre. */
+    /** Música sem cuidado há semanas: três semanas seguidas sem cumprir, a planta morre. */
     val dead: MerakiData by lazy {
         val monday = today.with(DayOfWeek.MONDAY)
         val misses = (1..4).map { w -> Miss(id = "d$w", day = monday.minusWeeks(w.toLong()).plusDays(1), practiceId = "piano", createdAt = t0, updatedAt = t0) }

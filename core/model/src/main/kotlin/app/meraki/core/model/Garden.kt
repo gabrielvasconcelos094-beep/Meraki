@@ -31,8 +31,8 @@ enum class Species(val key: String, val fruits: Boolean, val tree: Boolean) {
 
 /**
  * Saúde de uma planta. "Com sede" é o primeiro aviso, leve: algo da área ficou para trás nesta
- * semana (um dia marcado passou, a frequência já não cabe nos dias que restam ou há uma falta
- * esperando reposição). Some quando a falta é reposta. Doença e morte vêm das reposições perdidas.
+ * semana (um dia marcado passou ou há uma falta esperando reposição). Some quando a falta é
+ * reposta. Doença e morte vêm das semanas encerradas sem cumprir o previsto (D-034).
  */
 enum class Health { Healthy, Thirsty, Sick, VerySick, Dead }
 
@@ -47,7 +47,7 @@ data class AreaPlant(
     val health: Health,
     /** Cuidado acumulado, de 0 a 1 (média móvel das semanas). */
     val care: Double,
-    /** Esta semana: feito, perdido e em aberto (nulo se nada era previsto). */
+    /** Esta semana até hoje: feito, devido e previsto (nulo se nada é previsto). */
     val week: Share?,
     /** Quantas coisas da área estão adoecendo a planta. */
     val failing: Int,
@@ -69,44 +69,49 @@ object GardenBuilder {
     private const val HALF_LIFE_WEEKS = 3.0
     private val alpha = 1 - 0.5.pow(1 / HALF_LIFE_WEEKS)
 
+    /** Teto da dívida de uma coisa da área: três semanas descuidadas. */
+    const val MAX_DEBT = 3
+
     /**
-     * Saúde de uma área: cada coisa da área (prática ativa ou projeto em andamento) recebe a pior
-     * marca das suas faltas abertas (0 a 3 reposições perdidas). A planta reflete a média: se só
-     * um de três projetos vai mal, ela adoece, mas não morre. Morre quando quase tudo na área
-     * passou três reposições sem ser feito.
+     * Saúde de uma área (D-034). Cada coisa da área (prática ativa ou projeto em andamento) tem uma
+     * dívida de 0 a 3, contada semana a semana desde o plantio: uma semana encerrada com algo não
+     * feito soma 1; uma semana bem cuidada desconta 1; semana sem nada previsto não mexe. Faltas não
+     * repostas não passam para a semana seguinte: a consequência fica só aqui, e a planta se
+     * recupera aos poucos com semanas bem cuidadas. A planta reflete a média das dívidas: se só um
+     * de três projetos vai mal, ela adoece, mas não morre.
      *
      * Antes de adoecer, a planta pode ficar com sede: quando ao menos um quarto das coisas da área
-     * ficou para trás nesta semana (dia marcado que passou, frequência que já não cabe na semana,
-     * atividade com a data vencida) ou tem uma falta esperando reposição. Em aberto não conta.
+     * tem, nesta semana, uma falta esperando reposição ou algo que já ficou para trás.
      */
     fun health(data: MerakiData, areaId: String, today: LocalDate): Triple<Health, Int, Int> {
         val practices = data.livePractices.filter { data.isActive(it) && data.areaIdOf(it) == areaId }
         val projects = data.liveProjects.filter { it.areaId == areaId && it.state == ProjectState.Active }
         if (practices.isEmpty() && projects.isEmpty()) return Triple(Health.Healthy, 0, 0)
-        val strikes = mutableMapOf<String, Int>()
-        val thirsty = mutableSetOf<String>()
-        val planted = data.area(areaId)?.plantedOn
-        val keyOfPractice = { id: String? -> id?.takeIf { pid -> practices.any { it.id == pid } }?.let { "practice:$it" } }
-        val keyOfTask = { id: String? -> data.task(id)?.projectId?.takeIf { pid -> projects.any { it.id == pid } }?.let { "project:$it" } }
-        data.openMisses.forEach { m ->
-            if (planted != null && m.day.isBefore(planted)) return@forEach
-            val key = (if (m.practiceId != null) keyOfPractice(m.practiceId) else keyOfTask(m.taskId)) ?: return@forEach
-            val s = MakeUp.strikes(m, data.settings, today)
-            if (s > (strikes[key] ?: 0)) strikes[key] = s
-            if (s == 0) thirsty += key
+        val practiceIds = practices.map { it.id }.toSet()
+        val projectIds = projects.map { it.id }.toSet()
+        val keyOf = { item: WeekItem ->
+            when {
+                item.kind == ItemKind.Practice && item.id in practiceIds -> "practice:${item.id}"
+                item.kind == ItemKind.Task && item.projectId in projectIds -> "project:${item.projectId}"
+                else -> null
+            }
         }
-        // o que já ficou para trás nesta semana (o que ainda está em aberto não pesa)
-        val ws = Week.start(today)
-        Progress.items(data, ws, today).filter { it.tally.lost > 0 }.forEach { item ->
-            val key = if (item.kind == ItemKind.Practice) keyOfPractice(item.id) else keyOfTask(item.id)
+        val debt = debts(data, areaId, today, keyOf)
+        val thirsty = mutableSetOf<String>()
+        MakeUp.open(data, today).forEach { m ->
+            val key = if (m.practiceId != null) "practice:${m.practiceId}".takeIf { m.practiceId in practiceIds }
+            else data.task(m.taskId)?.projectId?.takeIf { it in projectIds }?.let { "project:$it" }
             if (key != null) thirsty += key
         }
+        // o que já ficou para trás nesta semana (o que ainda está por vir não pesa)
+        Progress.items(data, data.weekStart(today), today).filter { it.tally.lost > 0 }.forEach { item -> keyOf(item)?.let { thirsty += it } }
+        val sick = debt.filterValues { it > 0 }
         // Um projeto conta como item à parte só quando o trabalho dele não está nas práticas
-        // (ou quando ele mesmo tem faltas): senão, um projeto "vazio" diluiria a falta da prática.
-        val itemCount = practices.size + projects.count { p -> practices.none { it.projectId == p.id } || "project:${p.id}" in strikes || "project:${p.id}" in thirsty }
+        // (ou quando ele mesmo vai mal): senão, um projeto "vazio" diluiria a falta da prática.
+        val itemCount = practices.size + projects.count { p -> practices.none { it.projectId == p.id } || "project:${p.id}" in sick || "project:${p.id}" in thirsty }
         if (itemCount == 0) return Triple(Health.Healthy, 0, 0)
-        val mean = strikes.values.sum().toDouble() / itemCount
-        val worst = strikes.values.maxOrNull() ?: 0
+        val mean = sick.values.sum().toDouble() / itemCount
+        val worst = sick.values.maxOrNull() ?: 0
         val health = when {
             mean >= 2.5 -> Health.Dead
             mean >= 1.5 -> Health.VerySick
@@ -114,8 +119,39 @@ object GardenBuilder {
             thirsty.size / itemCount.toDouble() >= 0.25 -> Health.Thirsty
             else -> Health.Healthy
         }
-        val failing = if (health == Health.Thirsty) thirsty.size else strikes.count { it.value > 0 }
+        val failing = if (health == Health.Thirsty) thirsty.size else sick.size
         return Triple(health, failing, itemCount)
+    }
+
+    /**
+     * Dívida de cada coisa da área ao fim da última semana encerrada. Começa na primeira semana
+     * inteira depois do plantio (no máximo um ano atrás) e olha cada semana inteira: previsto não cumprido soma, cumprido
+     * desconta.
+     */
+    fun debts(data: MerakiData, areaId: String, today: LocalDate, keyOf: (WeekItem) -> String?): Map<String, Int> {
+        val planted = data.area(areaId)?.let { plantedOn(it) } ?: return emptyMap()
+        val current = data.weekStart(today)
+        // Replantada (ou criada) no meio de uma semana: começa a contar na semana seguinte.
+        val first = data.weekStart(planted).let { if (it == planted) it else it.plusWeeks(1) }
+        var week = maxOf(first, current.minusWeeks(52))
+        val debt = mutableMapOf<String, Int>()
+        while (week.isBefore(current)) {
+            val after = week.plusDays(7)
+            val byKey = mutableMapOf<String, Pair<Double, Double>>()
+            Progress.items(data, week, after).forEach { item ->
+                val key = keyOf(item) ?: return@forEach
+                val (d, t) = byKey[key] ?: (0.0 to 0.0)
+                byKey[key] = (d + item.tally.done) to (t + item.tally.target)
+            }
+            byKey.forEach { (key, dt) ->
+                val (done, target) = dt
+                if (target <= 0) return@forEach
+                val now = debt[key] ?: 0
+                debt[key] = if (done + 1e-9 < target) (now + 1).coerceAtMost(MAX_DEBT) else (now - 1).coerceAtLeast(0)
+            }
+            week = week.plusWeeks(1)
+        }
+        return debt
     }
 
     /** Uma área numa semana: feito, perdido e em aberto dos compromissos dela. */
@@ -127,14 +163,14 @@ object GardenBuilder {
      * área. A semana corrente só entra se melhorar o valor: o que está em aberto não desconta.
      */
     fun care(data: MerakiData, areaId: String, since: LocalDate, today: LocalDate): Double {
-        val current = Week.start(today)
-        var week = maxOf(Week.start(since), current.minusWeeks(52))
+        val current = data.weekStart(today)
+        var week = maxOf(data.weekStart(since), current.minusWeeks(52))
         var value: Double? = null
         while (week.isBefore(current)) {
-            areaWeek(data, areaId, week, week.plusDays(7))?.done?.let { r -> value = value?.let { it + alpha * (r - it) } ?: r }
+            areaWeek(data, areaId, week, week.plusDays(7))?.weekRatio?.let { r -> value = value?.let { it + alpha * (r - it) } ?: r }
             week = week.plusWeeks(1)
         }
-        val now = areaWeek(data, areaId, current, today)?.done
+        val now = areaWeek(data, areaId, current, today)?.weekRatio
         val withNow = if (now == null) value else (value?.let { it + alpha * (now - it) } ?: now)
         return maxOf(value ?: 0.0, withNow ?: 0.0)
     }
@@ -155,7 +191,7 @@ object GardenBuilder {
     fun plantedOn(area: Area): LocalDate = area.plantedOn ?: area.createdAt.atZone(java.time.ZoneOffset.UTC).toLocalDate()
 
     fun build(data: MerakiData, today: LocalDate): Garden {
-        val weekStart = Week.start(today)
+        val weekStart = data.weekStart(today)
         val plants = data.liveAreas.map { area ->
             val since = plantedOn(area)
             val (health, failing, items) = health(data, area.id, today)

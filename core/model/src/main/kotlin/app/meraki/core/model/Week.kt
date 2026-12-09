@@ -6,7 +6,12 @@ import java.time.LocalDate
 enum class DayMark { Locked, Off, Future, Open, Done, Missed, Neutral }
 
 object Week {
-    fun start(day: LocalDate): LocalDate = Constancy.weekStart(day)
+    /** Primeiro dia da semana que contém [day]; [firstDay] é o dia em que a semana começa (1 = segunda … 7 = domingo). */
+    fun start(day: LocalDate, firstDay: Int = 1): LocalDate =
+        day.minusDays(((day.dayOfWeek.value - firstDay.coerceIn(1, 7) + 7) % 7).toLong())
+
+    /** Último dia da semana (o anterior ao [firstDay]). */
+    fun lastDayOfWeek(firstDay: Int): Int = (firstDay + 5) % 7 + 1
 
     /** Marca de um dia na grade de uma prática. */
     fun mark(data: MerakiData, practice: Practice, day: LocalDate, today: LocalDate): DayMark {
@@ -25,40 +30,51 @@ object Week {
     }
 }
 
-/** Reposição: faltas, dias de repor e quantas reposições já passaram sem a falta ser reposta. */
+/**
+ * Reposição (D-031): uma falta pode ser reposta só dentro da semana em que aconteceu. O Meraki
+ * sugere o próximo dia de reposição da mesma semana (ou o último dia dela); a pessoa pode escolher
+ * outro dia até o fim da semana e um horário. Quando a semana termina, o que não foi reposto fecha
+ * como "não reposto" ([Miss.expiredOn]) e não passa para a semana seguinte.
+ *
+ * Práticas "N× por semana" não têm reposição: a flexibilidade da frequência já é a reposição, e
+ * várias sessões no mesmo dia valem (D-033).
+ */
 object MakeUp {
-    /** Próximo dia de reposição depois de [day] (ou o próprio dia seguinte, se não houver dias marcados). */
-    fun nextDay(day: LocalDate, settings: Settings): LocalDate {
-        if (settings.makeUpDays.isEmpty()) return day.plusDays(1)
-        var d = day.plusDays(1)
-        while (d.dayOfWeek.value !in settings.makeUpDays) d = d.plusDays(1)
-        return d
-    }
+    /** A falta pede reposição? As de práticas "N× por semana", não. */
+    fun applies(data: MerakiData, miss: Miss): Boolean =
+        miss.practiceId?.let { id -> data.practices.firstOrNull { it.id == id }?.rhythm?.kind != RhythmKind.TimesPerWeek } ?: true
 
-    /** Quando a falta está marcada para ser reposta. */
-    fun dueOn(miss: Miss, settings: Settings): LocalDate = miss.makeUpOn ?: nextDay(miss.day, settings)
+    /** Último dia para repor: o fim da semana da falta. */
+    fun deadline(data: MerakiData, miss: Miss): LocalDate = data.weekEnd(miss.day)
 
-    /**
-     * Reposições perdidas (0 a 3): quantas oportunidades de repor já passaram sem a falta ser
-     * reposta. A primeira é o dia escolhido (ou o próximo dia de reposição); depois, cada dia de
-     * reposição seguinte (ou cada semana, se não houver dias marcados).
-     */
-    fun strikes(miss: Miss, settings: Settings, today: LocalDate): Int {
-        if (!miss.isOpen) return 0
-        val first = dueOn(miss, settings)
-        if (!first.isBefore(today)) return 0
-        var count = 1
-        var d = first
-        while (count < 3) {
-            d = if (settings.makeUpDays.isEmpty()) d.plusDays(7) else nextDay(d, settings)
-            if (d.isBefore(today)) count++ else break
+    /** Dia sugerido: o próximo dia de reposição da mesma semana; sem nenhum, o último dia dela. Nulo se a falta foi no último dia. */
+    fun suggested(data: MerakiData, miss: Miss): LocalDate? {
+        val end = deadline(data, miss)
+        var d = miss.day.plusDays(1)
+        while (!d.isAfter(end)) {
+            if (d.dayOfWeek.value in data.settings.makeUpDays) return d
+            d = d.plusDays(1)
         }
-        return count
+        return if (miss.day.isBefore(end)) end else null
     }
 
-    /** Faltas que aparecem em Hoje: as marcadas para hoje e as atrasadas. */
+    /** Dia marcado para repor (o escolhido ou o sugerido); nulo: só resta o próprio dia da falta. */
+    fun dueOn(data: MerakiData, miss: Miss): LocalDate? = miss.makeUpOn ?: suggested(data, miss)
+
+    /** O dia marcado já passou, mas a semana ainda não acabou. */
+    fun late(data: MerakiData, miss: Miss, today: LocalDate): Boolean = dueOn(data, miss)?.isBefore(today) == true
+
+    /** Reposições em aberto: faltas que pedem reposição e cuja semana ainda não acabou. */
+    fun open(data: MerakiData, today: LocalDate): List<Miss> =
+        data.openMisses.filter { applies(data, it) && !today.isAfter(deadline(data, it)) }.sortedBy { it.day }
+
+    /** As que aparecem em Hoje: marcadas para hoje ou atrasadas. */
     fun dueToday(data: MerakiData, today: LocalDate): List<Miss> =
-        data.openMisses.filter { !dueOn(it, data.settings).isAfter(today) }.sortedBy { it.day }
+        open(data, today).filter { m -> dueOn(data, m)?.isAfter(today) != true }
+
+    /** Faltas abertas cuja semana já terminou até [lastClosed]: fecham como não repostas. */
+    fun expiring(data: MerakiData, lastClosed: LocalDate): List<Miss> =
+        data.openMisses.filter { !deadline(data, it).isAfter(lastClosed) }
 }
 
 /**
@@ -67,14 +83,14 @@ object MakeUp {
  *
  * - Prática de todo dia ou de dias marcados: cada dia marcado sem sessão, sem falta e sem dia
  *   neutro vira uma falta daquele dia.
- * - Prática "N× por semana": nenhum dia isolado é falha. Quando a semana termina, só o que faltou
- *   para a meta da semana vira falta (datada no último dia da semana), descontadas as faltas que
- *   o usuário já marcou nela.
+ * - Prática "N× por semana": nenhum dia isolado é falha, e várias sessões no mesmo dia valem.
+ *   Quando a semana termina, o que faltou para a meta vira "não realizado" (datado no último dia
+ *   da semana e já encerrado: não há reposição), descontadas as faltas já marcadas nela.
  * - Atividade com data: se o dia passou sem ser feita, sem falta e sem dia neutro, vira falta.
  * - Nada de práticas pausadas nem de projetos pausados, concluídos ou arquivados.
  */
 object DayClose {
-    data class Pending(val day: LocalDate, val practiceId: String? = null, val taskId: String? = null)
+    data class Pending(val day: LocalDate, val practiceId: String? = null, val taskId: String? = null, val closed: Boolean = false)
 
     /** Faltas a criar para os dias de [from] a [to], inclusive. */
     fun pending(data: MerakiData, from: LocalDate, to: LocalDate): List<Pending> {
@@ -92,13 +108,13 @@ object DayClose {
                         !data.skipped(p.id, d)
                     if (owed) out += Pending(d, practiceId = p.id)
                 }
-                RhythmKind.TimesPerWeek -> days.filter { it.dayOfWeek.value == 7 }.forEach { sunday ->
-                    val ws = sunday.minusDays(6)
+                RhythmKind.TimesPerWeek -> days.filter { it.dayOfWeek.value == Week.lastDayOfWeek(data.settings.weekStartsOn) }.forEach { last ->
+                    val ws = last.minusDays(6)
                     val goal = Progress.weeklyTarget(p, ws)
                     if (goal <= 0) return@forEach
-                    val done = entries.filter { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(sunday) }.map { it.countsOn }.distinct().size
-                    val marked = misses.count { it.practiceId == p.id && !it.day.isBefore(ws) && !it.day.isAfter(sunday) }
-                    repeat((goal - done - marked).coerceAtLeast(0)) { out += Pending(sunday, practiceId = p.id) }
+                    val done = entries.count { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(last) }
+                    val marked = misses.count { it.practiceId == p.id && !it.day.isBefore(ws) && !it.day.isAfter(last) }
+                    repeat((goal - done - marked).coerceAtLeast(0)) { out += Pending(last, practiceId = p.id, closed = true) }
                 }
             }
         }

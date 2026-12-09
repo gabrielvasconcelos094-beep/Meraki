@@ -29,34 +29,43 @@ class GardenTest {
         assertEquals(PlantStage.Young, GardenBuilder.build(data, monday.plusDays(2)).plants.single().stage)
     }
 
-    @Test fun missNotMadeUpMakesThePlantSickThenDead() {
-        // Reposição aos sábados. Falta na terça 3/11; primeira reposição no sábado 7/11.
-        val data = MerakiData(areas = listOf(area()), practices = listOf(inArea("p")), misses = listOf(miss("m", monday.plusDays(1), practiceId = "p")))
+    @Test fun weeksEndingUndoneMakeThePlantSickThenDead() {
+        // prática de todo dia, nenhuma sessão: cada semana encerrada soma um ponto de dívida
+        val data = MerakiData(areas = listOf(area()), practices = listOf(inArea("p")))
         fun health(day: LocalDate) = GardenBuilder.build(data, day).plants.single().health
-        assertEquals(Health.Thirsty, health(monday.plusDays(5))) // sábado: ainda dá para repor, mas já tem sede
-        assertEquals(Health.Dead, health(monday.plusDays(20))) // três sábados perdidos e só uma coisa na área
-        assertEquals(1, MakeUp.strikes(data.misses.single(), data.settings, monday.plusDays(6)))
-        assertEquals(2, MakeUp.strikes(data.misses.single(), data.settings, monday.plusDays(13)))
-        assertEquals(3, MakeUp.strikes(data.misses.single(), data.settings, monday.plusDays(20)))
+        assertEquals(Health.Thirsty, health(monday.plusDays(5))) // sábado: dias passaram, ainda é esta semana
+        assertEquals(Health.Sick, health(monday.plusDays(7)))
+        assertEquals(Health.VerySick, health(monday.plusDays(14)))
+        assertEquals(Health.Dead, health(monday.plusDays(21)))
+    }
+
+    @Test fun wellCaredWeeksHealGradually() {
+        // duas semanas ruins, depois semanas cumpridas: a dívida desce um ponto por semana
+        val entries = (14 until 35).map { session("p", monday.plusDays(it.toLong())) }
+        val data = MerakiData(areas = listOf(area()), practices = listOf(inArea("p")), entries = entries)
+        fun health(day: LocalDate) = GardenBuilder.build(data, day).plants.single().health
+        assertEquals(Health.VerySick, health(monday.plusDays(14)))
+        assertEquals(Health.Sick, health(monday.plusDays(21)))
+        assertEquals(Health.Healthy, health(monday.plusDays(28)))
     }
 
     @Test fun oneFailingThingAmongThreeOnlyMakesThePlantSick() {
-        val data = MerakiData(
-            areas = listOf(area()),
-            practices = listOf(inArea("p1"), inArea("p2"), inArea("p3")),
-            misses = listOf(miss("m", monday.plusDays(1), practiceId = "p1")),
-        )
-        assertEquals(Health.Sick, GardenBuilder.build(data, monday.plusDays(30)).plants.single().health)
+        val entries = (0 until 35).flatMap { listOf(session("p2", monday.plusDays(it.toLong())), session("p3", monday.plusDays(it.toLong()))) }
+        val data = MerakiData(areas = listOf(area()), practices = listOf(inArea("p1"), inArea("p2"), inArea("p3")), entries = entries)
+        assertEquals(Health.Sick, GardenBuilder.build(data, monday.plusDays(28)).plants.single().health)
     }
 
-    @Test fun madeUpMissHealsThePlant() {
-        val m = miss("m", monday.plusDays(1), practiceId = "p").copy(resolvedOn = monday.plusDays(12))
-        val data = MerakiData(areas = listOf(area()), practices = listOf(inArea("p")), misses = listOf(m))
-        assertEquals(Health.Healthy, GardenBuilder.build(data, monday.plusDays(28)).plants.single().health) // segunda: nada da semana ficou para trás
+    @Test fun madeUpMissKeepsTheWeekClean() {
+        val p = practice("p", Rhythm(RhythmKind.Weekdays, days = setOf(2))).copy(areaId = "a") // só às terças
+        val base = MerakiData(areas = listOf(area()), practices = listOf(p), misses = listOf(miss("m", monday.plusDays(1), practiceId = "p")))
+        assertEquals(Health.Sick, GardenBuilder.build(base, monday.plusDays(7)).plants.single().health)
+        val madeUp = session("p", monday.plusDays(3)).copy(makeUpFor = monday.plusDays(1))
+        val data = base.copy(misses = base.misses.map { it.copy(resolvedOn = monday.plusDays(3)) }, entries = listOf(madeUp))
+        assertEquals(Health.Healthy, GardenBuilder.build(data, monday.plusDays(7)).plants.single().health)
     }
 
-    @Test fun replantedPlantIgnoresOldMisses() {
-        val data = MerakiData(areas = listOf(area(planted = monday.plusDays(25))), practices = listOf(inArea("p")), misses = listOf(miss("m", monday.plusDays(1), practiceId = "p")))
+    @Test fun replantedPlantIgnoresOldWeeks() {
+        val data = MerakiData(areas = listOf(area(planted = monday.plusDays(25))), practices = listOf(inArea("p")))
         assertEquals(Health.Healthy, GardenBuilder.build(data, monday.plusDays(28)).plants.single().health)
     }
 
@@ -69,12 +78,11 @@ class GardenTest {
         assertEquals(Health.Healthy, GardenBuilder.build(data.copy(entries = listOf(madeUp)), wednesday).plants.single().health)
     }
 
-    @Test fun aWeeklyPracticeThatCanStillBeMetIsNotThirsty() {
+    @Test fun aWeeklyPracticeIsNeverThirstyBeforeTheWeekEnds() {
         val p = practice("p", Rhythm(RhythmKind.TimesPerWeek, 3)).copy(areaId = "a")
         val data = MerakiData(areas = listOf(area()), practices = listOf(p))
-        // terça, sem sessão: ainda cabem 3 sessões em 6 dias
-        assertEquals(Health.Healthy, GardenBuilder.build(data, monday.plusDays(1)).plants.single().health)
-        // sábado, sem sessão: só restam 2 dias para 3 sessões
-        assertEquals(Health.Thirsty, GardenBuilder.build(data, monday.plusDays(5)).plants.single().health)
+        assertEquals(Health.Healthy, GardenBuilder.build(data, monday.plusDays(5)).plants.single().health) // sábado
+        assertEquals(Health.Healthy, GardenBuilder.build(data, monday.plusDays(6)).plants.single().health) // domingo: ainda dá
+        assertEquals(Health.Sick, GardenBuilder.build(data, monday.plusDays(7)).plants.single().health) // a semana acabou sem nada
     }
 }

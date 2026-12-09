@@ -222,10 +222,14 @@ Como as faltas não acumulam mais, a "contagem de reposições perdidas" deixa d
 | # | Decisão | Recomendação |
 |---|---|---|
 | D-028 | Percentual = Σ feito ÷ Σ devido até hoje (hoje inteiro), por ocorrências, em semana, área e projeto; substitui D-023 | Sim |
-| D-029 | "N× por semana": devido = mínimo para a meta ainda caber; feito antes da hora conta | Sim (a alternativa "proporcional aos dias" cobra quem escolheu flexibilidade) |
+| D-029 | "N× por semana": devido = mínimo para a meta ainda caber; feito antes da hora conta (**revista na aprovação**: ver nota abaixo) | Sim (a alternativa "proporcional aos dias" cobra quem escolheu flexibilidade) |
 | D-030 | Início da semana configurável (segunda ou domingo), aplicado em tudo, inclusive no PDF | Sim, com a troca valendo na hora |
 | D-031 | Reposição: dia sugerido automático dentro da semana, horário opcional, ajuste até o fim da semana; fecha como não reposta no fim da semana; sem "Descartar" (substitui parte de D-016) | Sim |
 | D-032 | Semana fechada congelada para remarcações | Sim |
 | D-033 | "N× por semana" sem card de reposição; o que faltou na semana vira não realizado no fechamento | Sim |
 | D-034 | Saúde da planta por contagem semanal 0–3 (+1 semana com reposição não feita, −1 semana limpa) | Sim |
 | D-035 | Percentual semanal do projeto na tela do projeto (uma linha), separado do "x de y atividades" | Sim |
+
+## 6. Resultado da aprovação (v0.6)
+
+Todas as decisões foram aprovadas e implementadas na 0.6.0 (`docs/decisoes.md`). Uma mudança em relação à proposta: com várias sessões permitidas no mesmo dia, a regra "devido = meta − dias que restam" cobraria antes da hora. A regra adotada (D-029) é: até a véspera do último dia, devido = feito; no último dia, a meta inteira; perda só quando a semana acaba.

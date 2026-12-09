@@ -206,6 +206,8 @@ O texto do registro é uma **cópia** (*snapshot*): renomear ou excluir a ativid
 
 Algo previsto que não foi feito num dia: uma sessão de prática ou uma atividade. Vai para a **reposição**. Tem o dia da falta, o dia escolhido para repor (ou o próximo dia de reposição dos Ajustes) e termina reposta (`resolvedOn`, com um registro marcado "reposição de…") ou descartada. Cada oportunidade de reposição que passa conta como uma *reposição perdida* (até 3), e isso pesa na saúde da planta da área.
 
+**v0.6 (D-031 a D-033):** a reposição vale só dentro da semana da falta: vai sozinha para o próximo dia de reposição da semana (ou o último dia), com dia e horário ajustáveis até o fim da semana. No fim da semana, o que não foi reposto se encerra como *não reposto* (`expiredOn`) e não passa adiante; não há descarte. Práticas "N× por semana" não geram reposição. A saúde da planta passa a vir das semanas (D-034).
+
 ### 3.6c Estados de um registro do dia (v0.4, D-017)
 
 Cada prática num dia, e cada atividade no seu dia, tem um de quatro estados: **vazio** (ainda nada), **feito** (`Entry`), **não feito** (`Miss`, com o que impediu e marcadores `Tag`) e **neutro** (`Skip`: "hoje não", sem falha). Ao virar o dia, o que era devido e ficou vazio vira não feito automaticamente (D-018), sem nunca trocar um registro manual.
@@ -219,6 +221,8 @@ O que um projeto quer alcançar, diferente da **frequência** (ritmo de uma prá
 ### 3.6e Indicadores da semana (v0.5, D-023)
 
 Cada compromisso tem alvo, feito, perdido e em aberto; o em aberto nunca é cobrado. O plano é a média dos compromissos com peso igual. Sem compromisso, sem número. A planta da área fica **com sede** quando algo da semana já se perdeu (D-024).
+
+**v0.6 (D-028/D-029):** o percentual é feito ÷ devido até a data de corte (hoje inteiro), somando ocorrências; o futuro fica de fora. Práticas "N× por semana" aceitam várias sessões por dia e só passam a ser devidas no último dia da semana. Semana, área e projeto usam a mesma soma. O primeiro dia da semana é configurável (D-030).
 
 ### 3.7 Fora do MVP, mas previsto no modelo
 

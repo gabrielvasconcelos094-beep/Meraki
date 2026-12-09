@@ -81,6 +81,13 @@ class ScreensScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText("Nova meta").performScrollTo()
     }
+    @Test fun percentHelp() = capture(Destination.Today, dark = false, name = "porcentagens") {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Como são calculadas as porcentagens").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Um exemplo, numa terça").performScrollTo()
+    }
     @Test fun guide() = capture(Destination.Today, dark = false, name = "guia") {
         compose.onNodeWithContentDescription("Ajustes").performClick()
         compose.waitForIdle()

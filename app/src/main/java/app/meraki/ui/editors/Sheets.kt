@@ -1,5 +1,6 @@
 package app.meraki.ui.editors
 
+import app.meraki.ui.rows.hhmm
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,8 @@ sealed interface Sheet {
     /** Uma meta de um projeto (nova, com [goalId] nulo). */
     data class Goal(val projectId: String, val goalId: String? = null) : Sheet
     data object Guide : Sheet
+    /** Como são calculadas as porcentagens (Ajustes › Sobre). */
+    data object Percent : Sheet
 }
 
 enum class CaptureTab { Task, Practice, Note, Project }
@@ -119,11 +122,12 @@ fun EditorSheet(
                 }
                 is Sheet.Mark -> MarkContent(sheet, data, repo, today, onClose)
                 Sheet.Guide -> GuideContent()
+                Sheet.Percent -> PercentContent()
                 is Sheet.Goal -> data.project(sheet.projectId)?.let { project ->
                     val goal = project.goals.firstOrNull { it.id == sheet.goalId }
                     Heading(stringResource(if (goal == null) R.string.sheet_new_goal else R.string.sheet_edit_goal))
                     Text(project.name, style = Meraki.type.support, color = Meraki.colors.ink2)
-                    GoalForm(goal, today, { g -> repo.saveGoal(project.id, g); onClose() }, goal?.let { g -> { repo.deleteGoal(project.id, g.id); onClose() } })
+                    GoalForm(goal, today, { g -> repo.saveGoal(project.id, g); onClose() }, goal?.let { g -> { repo.deleteGoal(project.id, g.id); onClose() } }, data.settings.weekStartsOn)
                 }
                 is Sheet.Plant -> data.area(sheet.areaId)?.let { area ->
                     PlantContent(area, data, today, repo, onClose, onEditArea = { onOpen(Sheet.Area(area.id)) })
@@ -236,32 +240,40 @@ private fun DescribeContent(entry: Entry, repo: MerakiRepository, onClose: () ->
 @Composable
 private fun MissContent(miss: Miss, data: MerakiData, repo: MerakiRepository, today: LocalDate, onClose: () -> Unit, onDescribe: (String) -> Unit) {
     val title = data.practice(miss.practiceId)?.title ?: data.task(miss.taskId)?.title ?: ""
-    val due = MakeUp.dueOn(miss, data.settings)
+    val end = MakeUp.deadline(data, miss)
     Heading(stringResource(R.string.miss_sheet_title))
     Text(title, style = Meraki.type.reading, color = Meraki.colors.ink)
-    Text(stringResource(R.string.miss_sheet_body, miss.day.weekdayName() + ", " + miss.day.dayMonth(), due.relative(today)), style = Meraki.type.support, color = Meraki.colors.ink2)
-    FieldLabel(stringResource(R.string.miss_choose_day))
-    var picked by remember { mutableStateOf(due) }
-    val next = (0L..7L).map { today.plusDays(it) }
+    Text(
+        stringResource(R.string.miss_sheet_body, miss.day.weekdayName() + ", " + miss.day.dayMonth(), app.meraki.ui.rows.makeUpWhen(miss, data, today), end.weekdayName()),
+        style = Meraki.type.support, color = Meraki.colors.ink2,
+    )
+    // Só os dias que restam na semana da falta (D-033): a reposição não atravessa a semana.
+    val days = generateSequence(today) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.toList()
+    if (days.size > 1) {
+        FieldLabel(stringResource(R.string.miss_choose_day))
+        var picked by remember { mutableStateOf(MakeUp.dueOn(data, miss)?.coerceAtLeast(today) ?: end) }
+        ChipRow {
+            days.forEach { d ->
+                val isMakeUpDay = d.dayOfWeek.value in data.settings.makeUpDays
+                Chip(
+                    (if (d == today) stringResource(R.string.day_today) else d.weekdayShort()) + " " + d.dayOfMonth + (if (isMakeUpDay) " ★" else ""),
+                    d == picked,
+                    { picked = d; repo.rescheduleMiss(miss.id, d, miss.makeUpAt) },
+                )
+            }
+        }
+        Text(stringResource(R.string.miss_star_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
+    }
+    FieldLabel(stringResource(R.string.miss_choose_time))
+    var at by remember { mutableStateOf(miss.makeUpAt) }
+    val day = (MakeUp.dueOn(data, miss) ?: end).coerceAtLeast(today)
     ChipRow {
-        next.forEach { d ->
-            val isMakeUpDay = d.dayOfWeek.value in data.settings.makeUpDays
-            Chip(
-                (if (d == today) stringResource(R.string.day_today) else d.weekdayShort()) + " " + d.dayOfMonth + (if (isMakeUpDay) " ★" else ""),
-                d == picked,
-                { picked = d; repo.rescheduleMiss(miss.id, d) },
-            )
+        Chip(stringResource(R.string.miss_time_none), at == null, { at = null; repo.rescheduleMiss(miss.id, day, null) })
+        listOf(7 * 60, 12 * 60, 18 * 60, 19 * 60, 20 * 60, 21 * 60).forEach { m ->
+            Chip(m.hhmm(), at == m, { at = m; repo.rescheduleMiss(miss.id, day, m) })
         }
     }
-    DateChooser(picked.takeIf { it !in next }, { it?.let { d -> picked = d; repo.rescheduleMiss(miss.id, d) } }, today, null, quick = emptyList())
-    Text(stringResource(R.string.miss_star_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        var confirm by remember { mutableStateOf(false) }
-        PillButton(
-            stringResource(if (confirm) R.string.miss_dismiss_confirm else R.string.miss_dismiss),
-            { if (confirm) { repo.dismissMiss(miss.id); onClose() } else confirm = true },
-            primary = false, danger = true,
-        )
         Spacer(Modifier.weight(1f))
         PillButton(stringResource(R.string.miss_do_now), {
             val id = repo.resolveMiss(miss.id)
@@ -269,7 +281,7 @@ private fun MissContent(miss: Miss, data: MerakiData, repo: MerakiRepository, to
             if (id != null) onDescribe(id)
         }, icon = PixelIcons.Check)
     }
-    Text(stringResource(R.string.miss_dismiss_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
+    Text(stringResource(R.string.miss_week_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
 }
 
 @Composable
@@ -287,7 +299,7 @@ private fun PlantContent(area: app.meraki.core.model.Area, data: MerakiData, tod
     }
     FieldLabel(stringResource(R.string.plant_care))
     ProgressBar(plant.care.toFloat(), ProjectPalette.byKey("salvia"), segments = 20)
-    Text(stringResource(R.string.plant_care_help, (plant.care * 100).toInt(), plant.week?.let { "${it.donePercent}%" } ?: "–"), style = Meraki.type.support, color = Meraki.colors.ink2)
+    Text(stringResource(R.string.plant_care_help, (plant.care * 100).toInt(), plant.week?.percent?.let { "$it%" } ?: "–"), style = Meraki.type.support, color = Meraki.colors.ink2)
     Text(
         stringResource(if (plant.species.fruits) R.string.plant_peak_fruit else R.string.plant_peak_flower),
         style = Meraki.type.support, color = Meraki.colors.ink2,
@@ -297,6 +309,58 @@ private fun PlantContent(area: app.meraki.core.model.Area, data: MerakiData, tod
         Spacer(Modifier.weight(1f))
         if (plant.health == Health.Dead) PillButton(stringResource(R.string.plant_replant), { repo.replant(area.id); onClose() }, icon = PixelIcons.Flower)
     }
+}
+
+/**
+ * Como são calculadas as porcentagens (D-028/D-029): o que conta, por que o futuro fica de fora,
+ * como hoje entra, a regra do "N× por semana", projetos e áreas, e um exemplo com números.
+ */
+@Composable
+private fun PercentContent() {
+    Heading(stringResource(R.string.about_percent_title))
+    listOf(
+        R.string.pct_what to R.string.pct_what_body,
+        R.string.pct_future to R.string.pct_future_body,
+        R.string.pct_today to R.string.pct_today_body,
+        R.string.pct_times to R.string.pct_times_body,
+        R.string.pct_scopes to R.string.pct_scopes_body,
+        R.string.pct_makeup to R.string.pct_makeup_body,
+    ).forEach { (title, body) ->
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+            Text(stringResource(body), style = Meraki.type.support, color = Meraki.colors.ink2)
+        }
+    }
+    Text(stringResource(R.string.pct_formula), style = Meraki.type.bodyStrong, color = Meraki.colors.accent)
+    Spacer(Modifier.height(4.dp))
+    Text(stringResource(R.string.pct_example_title), style = Meraki.type.title, color = Meraki.colors.ink)
+    Text(stringResource(R.string.pct_example_intro), style = Meraki.type.support, color = Meraki.colors.ink2)
+    val bg = Meraki.colors.sunken
+    Column(
+        Modifier.fillMaxWidth().pixelPanel(bg, darken(bg, 0.1f), Color.Transparent, radius = 16.dp, depth = 0.dp).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(
+            R.string.pct_ex_1 to "1 / 2",
+            R.string.pct_ex_2 to "1 / 1",
+            R.string.pct_ex_3 to "1 / 1",
+            R.string.pct_ex_4 to "1 / 1",
+            R.string.pct_ex_5 to "0 / 1",
+            R.string.pct_ex_6 to "—",
+        ).forEach { (line, value) ->
+            Row(verticalAlignment = Alignment.Top) {
+                Text(stringResource(line), style = Meraki.type.support, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                Text(value, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+            }
+        }
+        Divider()
+        Row {
+            Text(stringResource(R.string.pct_ex_total), style = Meraki.type.bodyStrong, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
+            Text("4 / 6 = 66%", style = Meraki.type.bodyStrong, color = Meraki.colors.accent)
+        }
+    }
+    Text(stringResource(R.string.pct_example_after), style = Meraki.type.support, color = Meraki.colors.ink2)
 }
 
 /** Como o Meraki se organiza: cada elemento com a pergunta que ele responde. */

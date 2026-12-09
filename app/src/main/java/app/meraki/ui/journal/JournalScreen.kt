@@ -19,7 +19,7 @@ import java.time.LocalDate
 @Composable
 fun JournalScreen(data: MerakiData, today: LocalDate, onOpenEntry: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val weekStart = Constancy.weekStart(today)
+    val weekStart = data.weekStart(today)
     val week = data.liveEntries.filter { !it.day.isBefore(weekStart) && !it.day.isAfter(today) }
     val minutes = week.sumOf { it.minutes ?: 0 }
     val found = remember(data, query) { data.liveEntries.filter { it.matches(query, data) } }

@@ -154,8 +154,8 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, tod
  * Qualitativa (desenvolver algo), concreta (uma entrega) ou quantitativa (um número).
  */
 @Composable
-fun GoalForm(initial: Goal?, today: LocalDate, onSave: (Goal) -> Unit, onDelete: (() -> Unit)?) {
-    var goal by remember { mutableStateOf(initial ?: Goal(period = GoalPeriod.Week).let { g -> Goal.range(GoalPeriod.Week, today).let { (a, b) -> g.copy(start = a, end = b) } }) }
+fun GoalForm(initial: Goal?, today: LocalDate, onSave: (Goal) -> Unit, onDelete: (() -> Unit)?, firstDay: Int = 1) {
+    var goal by remember { mutableStateOf(initial ?: Goal(period = GoalPeriod.Week).let { g -> Goal.range(GoalPeriod.Week, today, firstDay).let { (a, b) -> g.copy(start = a, end = b) } }) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.goal_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         ChipRow {
@@ -189,7 +189,7 @@ fun GoalForm(initial: Goal?, today: LocalDate, onSave: (Goal) -> Unit, onDelete:
             listOf(GoalPeriod.Week to R.string.goal_period_week, GoalPeriod.Month to R.string.goal_period_month, GoalPeriod.Custom to R.string.goal_period_custom).forEach { (p, label) ->
                 Chip(stringResource(label), goal.period == p, {
                     goal = if (p == GoalPeriod.Custom) goal.copy(period = p, start = goal.start ?: today, end = goal.end)
-                    else Goal.range(p, goal.start ?: today).let { (a, b) -> goal.copy(period = p, start = a, end = b) }
+                    else Goal.range(p, goal.start ?: today, firstDay).let { (a, b) -> goal.copy(period = p, start = a, end = b) }
                 })
             }
         }

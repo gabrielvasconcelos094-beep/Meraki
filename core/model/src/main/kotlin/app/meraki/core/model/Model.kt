@@ -117,8 +117,8 @@ data class Goal(
 
     companion object {
         /** Início e fim de um período que contém [day] ([GoalPeriod.Custom] devolve nulos). */
-        fun range(period: GoalPeriod, day: LocalDate): Pair<LocalDate?, LocalDate?> = when (period) {
-            GoalPeriod.Week -> Week.start(day).let { it to it.plusDays(6) }
+        fun range(period: GoalPeriod, day: LocalDate, firstDay: Int = 1): Pair<LocalDate?, LocalDate?> = when (period) {
+            GoalPeriod.Week -> Week.start(day, firstDay).let { it to it.plusDays(6) }
             GoalPeriod.Month -> day.withDayOfMonth(1) to day.withDayOfMonth(day.lengthOfMonth())
             GoalPeriod.Custom -> null to null
         }
@@ -239,8 +239,15 @@ data class Miss(
     val day: LocalDate,
     val practiceId: String? = null,
     val taskId: String? = null,
-    /** Dia escolhido para repor; sem escolha, o próximo dia de reposição. */
+    /** Dia escolhido para repor; sem escolha, o próximo dia de reposição da mesma semana. */
     val makeUpOn: LocalDate? = null,
+    /** Horário escolhido para repor (minutos desde a meia-noite); opcional. */
+    val makeUpAt: Int? = null,
+    /**
+     * A semana da falta terminou sem reposição: fica no histórico como "não reposta". Reposição
+     * não passa para a semana seguinte (D-031).
+     */
+    val expiredOn: LocalDate? = null,
     val resolvedOn: LocalDate? = null,
     val dismissed: Boolean = false,
     /** O que impediu, nas palavras do usuário. */
@@ -253,7 +260,7 @@ data class Miss(
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
 ) {
-    val isOpen: Boolean get() = resolvedOn == null && !dismissed && deletedAt == null
+    val isOpen: Boolean get() = resolvedOn == null && !dismissed && deletedAt == null && expiredOn == null
 }
 
 /**
@@ -302,6 +309,8 @@ data class Settings(
     val shamed: Set<String> = emptySet(),
     /** Hora em que o dia vira (0 = meia-noite; 4 = quem dorme tarde). */
     val dayStartHour: Int = 0,
+    /** Dia em que a semana começa (1 = segunda … 7 = domingo). */
+    val weekStartsOn: Int = 1,
     val style: VisualStyle = VisualStyle.Organic,
 )
 
@@ -350,6 +359,10 @@ data class MerakiData(
 
     /** Atividade cobrada: não pertence a um projeto pausado, concluído ou arquivado. */
     fun isActive(task: Task): Boolean = task.deletedAt == null && project(task.projectId)?.isDormant != true
+
+    /** Primeiro dia da semana que contém [day], conforme os ajustes. */
+    fun weekStart(day: LocalDate): LocalDate = Week.start(day, settings.weekStartsOn)
+    fun weekEnd(day: LocalDate): LocalDate = weekStart(day).plusDays(6)
 
     fun skipped(practiceId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.practiceId == practiceId && it.day == day }
     fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }

@@ -42,7 +42,22 @@ class DayCloseTest {
         // Ao fechar o domingo, só o que faltou para a meta: 4 − 1 = 3.
         val end = DayClose.pending(data, sunday, sunday)
         assertEquals(3, end.size)
-        assertTrue(end.all { it.day == sunday && it.practiceId == "lit" })
+        assertTrue(end.all { it.day == sunday && it.practiceId == "lit" && it.closed })
+    }
+
+    @Test fun praticaSemanalContaVariasSessoesNoMesmoDia() {
+        val p = practice("lit", Rhythm(RhythmKind.TimesPerWeek, 3))
+        val three = (0 until 3).map { session("lit", sunday).copy(id = "s$it") }
+        assertTrue(DayClose.pending(MerakiData(practices = listOf(p), entries = three), monday, sunday).isEmpty())
+    }
+
+    @Test fun praticaSemanalFechaNoUltimoDiaDaSemanaEscolhida() {
+        // semana começando no domingo: o último dia é o sábado
+        val p = practice("lit", Rhythm(RhythmKind.TimesPerWeek, 2), start = monday.minusDays(1))
+        val data = MerakiData(settings = Settings(weekStartsOn = 7), practices = listOf(p))
+        val end = DayClose.pending(data, monday, sunday)
+        assertEquals(2, end.size)
+        assertTrue(end.all { it.day == sunday.minusDays(1) })
     }
 
     @Test fun praticaSemanalDesuntaFaltasJaMarcadasEDiasNeutrosNaoMudamAMeta() {
@@ -90,9 +105,9 @@ class DayCloseTest {
         val p = practice("a", daily)
         val wednesday = monday.plusDays(2)
         val base = MerakiData(practices = listOf(p), entries = listOf(session("a", monday)))
-        assertEquals(Tally(7.0, 1.0, 1.0), Progress.practice(base, p, monday, wednesday)) // terça perdida
+        assertEquals(Tally(7.0, 1.0, 3.0, 1.0), Progress.practice(base, p, monday, wednesday)) // seg a qua devidas; terça perdida
         val withSkip = base.copy(skips = listOf(skip(monday.plusDays(1), practiceId = "a")))
-        assertEquals(Tally(6.0, 1.0, 0.0), Progress.practice(withSkip, p, monday, wednesday)) // terça neutra sai do previsto
+        assertEquals(Tally(6.0, 1.0, 2.0, 0.0), Progress.practice(withSkip, p, monday, wednesday)) // terça neutra sai do previsto
         assertEquals(DayMark.Neutral, Week.mark(withSkip, p, monday.plusDays(1), wednesday))
     }
 

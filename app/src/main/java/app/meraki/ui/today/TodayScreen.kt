@@ -178,17 +178,17 @@ private fun TodayBannerCard(data: MerakiData, today: LocalDate, hour: Int) {
     }
 }
 
-/** A semana do dia escolhido, de segunda a domingo. Um ponto marca dias com atividades planejadas. */
+/** A semana do dia escolhido, a partir do primeiro dia escolhido em Ajustes. Um ponto marca dias com atividades planejadas. */
 @Composable
 private fun WeekStrip(today: LocalDate, selected: LocalDate, data: MerakiData, onSelect: (LocalDate) -> Unit) {
-    val monday = selected.with(DayOfWeek.MONDAY)
+    val first = data.weekStart(selected)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(28.dp, 44.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onSelect(selected.minusWeeks(1)) },
             contentAlignment = Alignment.Center,
         ) { PixelIcon(PixelIcons.Previous, Meraki.colors.ink2, size = 16.dp, description = stringResource(R.string.a11y_previous_week)) }
         for (offset in 0L..6L) {
-            val day = monday.plusDays(offset)
+            val day = first.plusDays(offset)
             val isSel = day == selected
             val isToday = day == today
             val hasTasks = data.liveTasks.any { it.plannedDate == day && !it.isDone }

@@ -1,5 +1,9 @@
 package app.meraki.data
 
+import app.meraki.core.model.Progress
+
+import app.meraki.core.model.MakeUp
+
 import app.meraki.core.model.EntryKind
 import app.meraki.core.model.Mark
 import app.meraki.core.model.Records
@@ -132,9 +136,9 @@ class RepositoryTest {
 
     @Test fun undoingAMakeUpReopensTheMiss() {
         val r = repo(folder.newFolder())
-        r.savePractice(null) { it.copy(title = "Piano", startDate = SampleData.today.minusWeeks(1)) }
+        r.savePractice(null) { it.copy(title = "Piano", rhythm = Rhythm(RhythmKind.Daily), startDate = SampleData.today.minusWeeks(1)) }
         val pid = r.data.value.livePractices.single().id
-        val missed = SampleData.today.minusDays(3)
+        val missed = SampleData.today.minusDays(1)
         r.markPractice(pid, missed, Mark.Missed)
         val missId = r.data.value.openMisses.single().id
         val entryId = r.resolveMiss(missId)!!
@@ -223,6 +227,73 @@ class RepositoryTest {
         val pid = r.data.value.livePractices.single().id
         assertNull(r.togglePracticeOn(pid, SampleData.today.plusDays(1)))
         assertTrue(r.data.value.liveEntries.isEmpty())
+    }
+
+    // Reposições dentro da semana (D-031 a D-033). SampleData.today é terça, 8/12/2026.
+
+    @Test fun makeUpsExpireAtTheEndOfTheWeekAndNeverCarryOver() {
+        var now = SampleData.now
+        val r = MerakiRepository(MerakiStore(folder.newFolder()), CoroutineScope(Dispatchers.Unconfined), clock = { now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        r.closeDays()
+        r.savePractice(null) { it.copy(title = "Piano", rhythm = Rhythm(RhythmKind.Daily), startDate = SampleData.today.minusWeeks(1)) }
+        val pid = r.data.value.livePractices.single().id
+        r.markPractice(pid, SampleData.today, Mark.Missed)
+        assertEquals(1, MakeUp.open(r.data.value, SampleData.today).size)
+        // segunda seguinte, com o app fechado no meio: tudo da semana se encerra, nada passa adiante
+        now = now.plus(java.time.Duration.ofDays(6))
+        r.closeDays()
+        val d = r.data.value
+        assertTrue(MakeUp.open(d, r.today()).isEmpty())
+        assertTrue(d.misses.filter { it.day.isBefore(d.weekStart(r.today())) }.all { it.expiredOn == SampleData.today.plusDays(5) })
+        // encerrada não reabre: nem repor, nem remarcar a semana passada
+        assertNull(r.resolveMiss(d.misses.first().id))
+        r.markPractice(pid, SampleData.today, Mark.Done)
+        assertEquals(Mark.Missed, Records.practice(r.data.value, pid, SampleData.today))
+    }
+
+    @Test fun rescheduleStaysInsideTheWeekAndKeepsTheTime() {
+        val r = repo(folder.newFolder())
+        r.savePractice(null) { it.copy(title = "Piano", rhythm = Rhythm(RhythmKind.Daily), startDate = SampleData.today.minusWeeks(1)) }
+        val pid = r.data.value.livePractices.single().id
+        r.markPractice(pid, SampleData.today.minusDays(1), Mark.Missed)
+        val id = r.data.value.openMisses.single().id
+        r.rescheduleMiss(id, SampleData.today.plusDays(10), 19 * 60)
+        val m = r.data.value.misses.single()
+        assertEquals(SampleData.today.plusDays(5), m.makeUpOn) // domingo, fim da semana
+        assertEquals(19 * 60, m.makeUpAt)
+        r.rescheduleMiss(id, SampleData.today.minusDays(3))
+        assertEquals(SampleData.today, r.data.value.misses.single().makeUpOn) // nunca antes de hoje
+    }
+
+    @Test fun severalSessionsOnTheSameDayForWeeklyPractices() {
+        val r = repo(folder.newFolder())
+        r.savePractice(null) { it.copy(title = "Corrida", rhythm = Rhythm(RhythmKind.TimesPerWeek, 3), startDate = SampleData.today.minusWeeks(1)) }
+        val pid = r.data.value.livePractices.single().id
+        r.markPractice(pid, SampleData.today, Mark.Done)
+        r.addSession(pid, SampleData.today)
+        r.addSession(pid, SampleData.today)
+        assertEquals(3, r.data.value.liveEntries.count { it.practiceId == pid })
+        val tally = Progress.practice(r.data.value, r.data.value.livePractices.single(), r.data.value.weekStart(SampleData.today), SampleData.today)!!
+        assertEquals(3.0, tally.done, 1e-9)
+        r.removeSession(pid, SampleData.today)
+        assertEquals(2, r.data.value.liveEntries.count { it.practiceId == pid })
+        assertNull(r.addSession(pid, SampleData.today.plusDays(1))) // dia que não chegou
+    }
+
+    @Test fun lateTaskFromAClosedWeekCanStillBeDoneToday() {
+        val r = repo(folder.newFolder())
+        r.saveTask(null) { it.copy(title = "Ligar", plannedDate = SampleData.today.minusDays(4)) }
+        val tid = r.data.value.liveTasks.single().id
+        r.markTask(tid, SampleData.today.minusDays(4), Mark.Neutral) // semana passada: não muda
+        assertTrue(r.data.value.skips.isEmpty())
+        r.markTask(tid, SampleData.today.minusDays(4), Mark.Done)
+        assertEquals(SampleData.today, r.data.value.liveTasks.single().doneDay)
+    }
+
+    @Test fun weekStartChangesGoalsRightAway() {
+        val r = repo(folder.newFolder())
+        r.updateSettings { it.copy(weekStartsOn = 7) }
+        assertEquals(SampleData.today.minusDays(2), r.data.value.weekStart(SampleData.today)) // domingo
     }
 
     private fun form(title: String, start: Int?, minutes: Int) = app.meraki.core.model.Task(

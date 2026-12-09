@@ -16,6 +16,7 @@ import app.meraki.core.model.Records
 import app.meraki.core.model.Skip
 import app.meraki.core.model.Tag
 import app.meraki.core.model.DayClose
+import app.meraki.core.model.MakeUp
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -142,7 +143,7 @@ class MerakiRepository(
     fun repeatGoal(projectId: String, goalId: String, today: LocalDate) = edit { d, now ->
         d.copy(projects = d.projects.replace({ it.id == projectId }) { p ->
             val g = p.goals.firstOrNull { it.id == goalId } ?: return@replace p
-            val (start, end) = Goal.range(g.period, today)
+            val (start, end) = Goal.range(g.period, today, d.settings.weekStartsOn)
             p.copy(goals = p.goals + g.copy(id = newId(), current = 0, achievedOn = null, closedOn = null, start = start ?: today, end = end), updatedAt = now)
         })
     }
@@ -225,9 +226,9 @@ class MerakiRepository(
             when {
                 existing.isNotEmpty() -> {
                     created = null
-                    removeSessions(d, existing, now)
+                    if (day.isBefore(d.weekStart(dayOf(now)))) d else removeSessions(d, existing, now)
                 }
-                day.isAfter(dayOf(now)) -> d
+                day.isAfter(dayOf(now)) || day.isBefore(d.weekStart(dayOf(now))) -> d
                 else -> {
                     created = entryId
                     d.copy(
@@ -270,6 +271,8 @@ class MerakiRepository(
         edit { d, now ->
             val today = dayOf(now)
             if (d.practice(practiceId) == null || (day.isAfter(today) && (mark == Mark.Done || mark == Mark.Missed))) return@edit d
+            // Semana encerrada não se remarca (D-032): o que passou fica como ficou.
+            if (day.isBefore(d.weekStart(today))) return@edit d
             val current = Records.practice(d, practiceId, day)
             val sessions = d.entries.filter { it.practiceId == practiceId && it.countsOn == day && it.deletedAt == null }
             if (current == mark && mark != null) {
@@ -295,7 +298,7 @@ class MerakiRepository(
                     c.copy(entries = c.entries + sessionEntry(c, newId, practiceId, day, now, null).copy(note = detail.note, minutes = detail.minutes))
                 }
                 Mark.Missed -> {
-                    val existing = c.misses.firstOrNull { it.practiceId == practiceId && it.day == day && it.deletedAt == null && it.resolvedOn == null }
+                    val existing = c.misses.firstOrNull { it.practiceId == practiceId && it.day == day && it.deletedAt == null && it.resolvedOn == null && it.expiredOn == null }
                     if (existing != null) c.copy(misses = c.misses.replace({ it.id == existing.id }) { it.copy(dismissed = false, note = detail.note, tagIds = detail.tagIds, auto = false, updatedAt = now) })
                     else c.copy(misses = c.misses + Miss(id = newId(), day = day, practiceId = practiceId, note = detail.note, tagIds = detail.tagIds, createdAt = now, updatedAt = now))
                 }
@@ -310,12 +313,16 @@ class MerakiRepository(
      * já passou conta naquele dia (corrige um dia que ficou vermelho); feita hoje repõe as faltas
      * abertas. Devolve o registro criado.
      */
-    fun markTask(taskId: String, day: LocalDate, mark: Mark?, detail: Detail = Detail()): String? {
+    fun markTask(taskId: String, markedDay: LocalDate, mark: Mark?, detail: Detail = Detail()): String? {
         var result: String? = null
         val newId = newId()
         edit { d, now ->
             val task = d.task(taskId) ?: return@edit d
             val today = dayOf(now)
+            // Semana encerrada não se remarca (D-032); uma atividade atrasada ainda pode ser feita, hoje.
+            val frozen = markedDay.isBefore(d.weekStart(today))
+            if (frozen && (mark != Mark.Done || task.isDone)) return@edit d
+            val day = if (frozen) today else markedDay
             if (mark == Mark.Missed && day.isAfter(today)) return@edit d
             val current = Records.task(d, task, day)
             if (current == mark && mark != null) {
@@ -340,7 +347,7 @@ class MerakiRepository(
             if (mark != Mark.Missed) {
                 // A falta do próprio dia some; as de dias anteriores, num estado neutro ou limpo,
                 // ficam no histórico como descartadas (sem pesar na planta).
-                c = c.copy(misses = c.misses.replace({ it.taskId == taskId && it.deletedAt == null && it.resolvedOn == null }) { m ->
+                c = c.copy(misses = c.misses.replace({ it.taskId == taskId && it.deletedAt == null && it.resolvedOn == null && it.expiredOn == null }) { m ->
                     when {
                         m.day == day -> m.copy(deletedAt = now, updatedAt = now)
                         mark == Mark.Done -> m
@@ -366,7 +373,7 @@ class MerakiRepository(
                     )
                 }
                 Mark.Missed -> {
-                    val existing = c.misses.firstOrNull { it.taskId == taskId && it.deletedAt == null && it.resolvedOn == null }
+                    val existing = c.misses.firstOrNull { it.taskId == taskId && it.deletedAt == null && it.resolvedOn == null && it.expiredOn == null }
                     if (existing != null) c.copy(misses = c.misses.replace({ it.id == existing.id }) { it.copy(dismissed = false, note = detail.note, tagIds = detail.tagIds, auto = false, updatedAt = now) })
                     else c.copy(misses = c.misses + Miss(id = newId(), day = day, taskId = taskId, note = detail.note, tagIds = detail.tagIds, createdAt = now, updatedAt = now))
                 }
@@ -407,27 +414,42 @@ class MerakiRepository(
      * Encerra os dias que já terminaram: o que estava previsto e ficou sem marcação vira falta
      * ([DayClose]). Idempotente: guarda até onde já encerrou e não duplica nem sobrescreve o que o
      * usuário marcou. Na primeira vez (dados de versões anteriores), só começa a contar a partir de
-     * hoje, para não cobrar o passado de uma vez. Devolve quantas faltas criou.
+     * hoje, para não cobrar o passado de uma vez. Depois, as reposições cuja semana acabou são
+     * encerradas como não repostas (D-031): não passam para a semana seguinte, nunca reabrem.
+     * Roda ao abrir o app e na virada do dia, então a semana se encerra mesmo com o app fechado.
+     * Devolve quantas faltas criou.
      */
     fun closeDays(): Int {
         var created = 0
         edit { d, now ->
             val yesterday = dayOf(now).minusDays(1)
             val from = d.closedThrough?.plusDays(1)
-            when {
+            val closed = when {
                 from == null -> d.copy(closedThrough = yesterday)
                 from.isAfter(yesterday) -> d
                 else -> {
                     val pending = DayClose.pending(d, from, yesterday)
                     created = pending.size
                     d.copy(
-                        misses = d.misses + pending.map { Miss(id = newId(), day = it.day, practiceId = it.practiceId, taskId = it.taskId, auto = true, createdAt = now, updatedAt = now) },
+                        misses = d.misses + pending.map {
+                            Miss(
+                                id = newId(), day = it.day, practiceId = it.practiceId, taskId = it.taskId, auto = true,
+                                expiredOn = it.day.takeIf { _ -> it.closed }, createdAt = now, updatedAt = now,
+                            )
+                        },
                         closedThrough = yesterday,
                     )
                 }
             }
+            expire(closed, yesterday, now)
         }
         return created
+    }
+
+    private fun expire(d: MerakiData, lastClosed: LocalDate, now: Instant): MerakiData {
+        val ids = MakeUp.expiring(d, lastClosed).map { it.id }.toSet()
+        if (ids.isEmpty()) return d
+        return d.copy(misses = d.misses.replace({ it.id in ids }) { it.copy(expiredOn = MakeUp.deadline(d, it), updatedAt = now) })
     }
 
     private fun sessionEntry(d: MerakiData, id: String, practiceId: String, day: LocalDate, now: Instant, makeUpFor: LocalDate?): Entry {
@@ -442,9 +464,9 @@ class MerakiRepository(
 
     // Reposição
 
-    /** Repõe uma falta hoje. Devolve o registro criado. */
+    /** Repõe uma falta hoje, se a semana dela ainda não acabou. Devolve o registro criado. */
     fun resolveMiss(missId: String): String? {
-        val miss = _data.value.misses.firstOrNull { it.id == missId && it.isOpen } ?: return null
+        val miss = MakeUp.open(_data.value, today()).firstOrNull { it.id == missId } ?: return null
         if (miss.taskId != null) {
             val task = _data.value.task(miss.taskId) ?: return null
             return if (task.isDone) null else toggleTask(task.id)
@@ -460,12 +482,47 @@ class MerakiRepository(
         return entryId
     }
 
-    fun rescheduleMiss(missId: String, day: LocalDate) = edit { d, now ->
-        d.copy(misses = d.misses.replace({ it.id == missId }) { it.copy(makeUpOn = day, updatedAt = now) })
+    /**
+     * Muda o dia (e, se quiser, o horário em minutos desde a meia-noite) de uma reposição. O dia
+     * fica entre hoje e o fim da semana da falta (D-033): a reposição não atravessa a semana.
+     */
+    fun rescheduleMiss(missId: String, day: LocalDate, at: Int? = null) = edit { d, now ->
+        val miss = d.misses.firstOrNull { it.id == missId && it.isOpen } ?: return@edit d
+        val today = dayOf(now)
+        val end = MakeUp.deadline(d, miss)
+        if (today.isAfter(end)) return@edit d
+        val clamped = minOf(maxOf(day, today), end)
+        d.copy(misses = d.misses.replace({ it.id == missId }) { it.copy(makeUpOn = clamped, makeUpAt = at?.coerceIn(0, 24 * 60 - 1), updatedAt = now) })
     }
 
-    fun dismissMiss(missId: String) = edit { d, now ->
-        d.copy(misses = d.misses.replace({ it.id == missId }) { it.copy(dismissed = true, updatedAt = now) })
+    // Sessões extras (práticas "N× por semana")
+
+    /**
+     * Mais uma sessão de uma prática no dia: várias no mesmo dia valem para a meta da semana
+     * (D-029). Só em dias da semana corrente que já chegaram.
+     */
+    fun addSession(practiceId: String, day: LocalDate): String? {
+        val id = newId()
+        var created: String? = null
+        edit { d, now ->
+            val today = dayOf(now)
+            if (d.practice(practiceId) == null || day.isAfter(today) || day.isBefore(d.weekStart(today))) return@edit d
+            created = id
+            d.copy(
+                entries = d.entries + sessionEntry(d, id, practiceId, day, now, null),
+                misses = d.misses.replace({ it.practiceId == practiceId && it.day == day && it.isOpen }) { it.copy(deletedAt = now, updatedAt = now) },
+                skips = d.skips.replace({ it.practiceId == practiceId && it.day == day && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
+            )
+        }
+        return created
+    }
+
+    /** Tira a última sessão do dia (as outras ficam). */
+    fun removeSession(practiceId: String, day: LocalDate) = edit { d, now ->
+        if (day.isBefore(d.weekStart(dayOf(now)))) return@edit d
+        val last = d.entries.filter { it.practiceId == practiceId && it.countsOn == day && it.deletedAt == null }.maxByOrNull { it.createdAt }
+            ?: return@edit d
+        removeSessions(d, listOf(last), now)
     }
 
     // Preferências
