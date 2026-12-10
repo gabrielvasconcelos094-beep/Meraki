@@ -2,6 +2,21 @@ package app.meraki.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -159,7 +174,7 @@ fun IconTile(icon: PixelIconData, description: String, onClick: () -> Unit, modi
             .size(size + 4.dp, size + 4.dp)
             .pixelPanel(background, Meraki.colors.line, Meraki.colors.shadow, radius = 12.dp, depth = 4.dp)
             .clip(panelShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .tapFeel(Role.Button, true, onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -193,7 +208,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .heightIn(min = 52.dp)
             .pixelPanel(bg, border, shadow, radius = if (Meraki.isPixel) 12.dp else 26.dp, depth = 4.dp)
             .clip(panelShape(if (Meraki.isPixel) 12.dp else 26.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .tapFeel(Role.Button, enabled, onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -204,6 +219,23 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         }
         Text(text, style = Meraki.type.label.copy(fontFamily = if (Meraki.isPixel) Pixelify else Figtree, fontSize = Meraki.type.body.fontSize), color = fg)
     }
+}
+
+/**
+ * Toque com sensação física: o elemento afunda um pouco enquanto o dedo está sobre ele, volta com
+ * uma mola leve e dá um estalinho tátil ao confirmar. Substitui `clickable` nos botões e chips.
+ */
+fun Modifier.tapFeel(role: Role, enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && enabled) 0.95f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "press")
+    val haptic = LocalHapticFeedback.current
+    this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(interactionSource = source, indication = LocalIndication.current, enabled = enabled, role = role) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
 }
 
 fun darken(c: Color, t: Float = 0.22f): Color = Color(mix(c.px(), 0xFF1E1410.toInt(), t))
@@ -234,7 +266,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             .height(44.dp)
             .pixelPanel(if (selected) c.brand else c.surface, if (selected) darken(c.brand) else c.line, if (selected) darken(c.brand, 0.35f) else c.shadow, radius = if (Meraki.isPixel) 10.dp else 22.dp, depth = if (Meraki.isPixel) 3.dp else 0.dp)
             .clip(panelShape(if (Meraki.isPixel) 10.dp else 22.dp))
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .tapFeel(Role.RadioButton, true, onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -332,7 +364,7 @@ fun ProgressBar(fraction: Float, color: ProjectColor, modifier: Modifier = Modif
     val empty = Meraki.colors.sunken
     if (!Meraki.isPixel) {
         // Orgânico: uma barra contínua e macia, sem blocos.
-        val f = fraction.coerceIn(0f, 1f)
+        val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(450), label = "progress")
         Box(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(empty)) {
             if (f > 0f) Box(Modifier.fillMaxWidth(maxOf(f, 0.04f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(accent))
         }
@@ -361,10 +393,16 @@ fun CheckMark(mark: app.meraki.core.model.Mark?, description: String, onClick: (
         },
     )
     val fill = markColor(mark)
+    val animatedFill by animateColorAsState(fill ?: Meraki.colors.surface, tween(180), label = "markFill")
+    // quando o registro muda para um estado, o círculo "pula" um pouquinho
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(mark) {
+        if (mark != null) { pop.snapTo(0.78f); pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) }
+    }
     Box(
         Modifier
             .size(48.dp)
-            .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (enabled) Modifier.tapFeel(Role.Button, true, onClick) else Modifier)
             .semantics { contentDescription = description; stateDescription = state; if (!enabled) disabled() },
         contentAlignment = Alignment.Center,
     ) {
@@ -372,8 +410,9 @@ fun CheckMark(mark: app.meraki.core.model.Mark?, description: String, onClick: (
         Box(
             Modifier
                 .size(size + 3.dp)
+                .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
                 .alpha(if (enabled) 1f else 0.4f)
-                .pixelPanel(fill ?: Meraki.colors.surface, fill?.let { darken(it, 0.25f) } ?: Meraki.colors.ink3, fill?.let { darken(it, 0.45f) } ?: Meraki.colors.line, radius = if (round) (size + 3.dp) / 2 else 7.dp, depth = if (round) 0.dp else 3.dp, borderWidth = if (round) 1.75.dp else 2.5.dp),
+                .pixelPanel(if (fill != null) animatedFill else Meraki.colors.surface, fill?.let { darken(it, 0.25f) } ?: Meraki.colors.ink3, fill?.let { darken(it, 0.45f) } ?: Meraki.colors.line, radius = if (round) (size + 3.dp) / 2 else 7.dp, depth = if (round) 0.dp else 3.dp, borderWidth = if (round) 1.75.dp else 2.5.dp),
             contentAlignment = Alignment.Center,
         ) {
             when (mark) {

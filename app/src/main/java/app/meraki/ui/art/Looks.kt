@@ -4,11 +4,11 @@ import app.meraki.core.model.AreaPlant
 import app.meraki.core.model.Garden
 import app.meraki.core.model.GardenBuilder
 import app.meraki.core.model.Health
+import app.meraki.core.model.PlantStage
 import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Project
 import app.meraki.core.model.ProjectState
 import app.meraki.core.model.Species
-import app.meraki.designsystem.PlanterLook
 import app.meraki.designsystem.ProjectPalette
 import app.meraki.designsystem.SpeciesLook
 import app.meraki.designsystem.px
@@ -44,16 +44,16 @@ fun MerakiData.garden(today: LocalDate): Garden {
 /** Plantas de todas as áreas, indexadas pelo id da área. */
 fun MerakiData.areaPlants(today: LocalDate): Map<String, AreaPlant> = garden(today).plants.associateBy { it.areaId }
 
-/** Canteiro de um projeto: florindo conforme as atividades são concluídas. */
-fun MerakiData.planterLook(project: Project, monthAgo: LocalDate): PlanterLook {
-    val tasks = liveTasks.filter { it.projectId == project.id }
-    return PlanterLook(
-        seed = seedOf(project.id),
-        flower = flowerColor(project.colorKey),
-        done = tasks.count { it.isDone },
-        total = tasks.size,
-        finished = project.state == ProjectState.Done,
-        moss = liveEntries.count { it.projectId == project.id && !it.day.isBefore(monthAgo) }.coerceAtMost(8),
-        planned = project.state == ProjectState.Planned,
-    )
+/**
+ * Desenho da planta de um projeto (D-036): a espécie e a saúde vêm da área, como no Jardim.
+ * Planejado → broto; concluído → no auge e saudável; em andamento ou pausado → como a área.
+ */
+fun MerakiData.projectPlantLook(project: Project, today: LocalDate): SpeciesLook? {
+    val plant = project.areaId?.let { areaPlants(today)[it] } ?: return null
+    val base = plant.look()
+    return when (project.state) {
+        ProjectState.Planned -> base.copy(stage = PlantStage.Sprout.ordinal, health = 0, thirsty = false)
+        ProjectState.Done -> base.copy(stage = PlantStage.Peak.ordinal, health = 0, thirsty = false)
+        else -> base
+    }
 }

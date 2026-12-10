@@ -302,3 +302,8 @@ Cada coisa da área (prática ou projeto) tem uma dívida de 0 a 3: +1 por seman
 ## D-035 · Percentual semanal do projeto ✅ (aprovada)
 
 Uma linha na tela do projeto ("Esta semana: 50% até hoje (1 de 2)"), separada do "x de y atividades".
+
+## D-036 · A planta do projeto é a da área 🟡 (proposta, desenho delegado pelo usuário)
+
+O canteiro de madeira dos projetos era da época em que cada projeto era um canteiro (D-014). Desde D-034 quem cresce é a planta da **área**. Por isso o cartão e o cabeçalho do projeto passam a mostrar a **espécie da área do projeto**, igual à do Jardim (mesmo estágio e mesma saúde). Projeto só planejado aparece como broto; projeto concluído, no auge. Projeto sem área mostra o vaso com a muda. A cor do projeto continua no cartão, nas barras e nos rótulos. O andamento das atividades segue na barra de progresso: a planta não mostra um segundo número.
+Alternativa descartada por ora: cada projeto crescer a própria planta (dois critérios de crescimento para a mesma espécie confundiriam o Jardim).

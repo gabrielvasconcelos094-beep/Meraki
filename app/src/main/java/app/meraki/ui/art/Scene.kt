@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
+import app.meraki.core.model.MerakiData
+import app.meraki.core.model.Project
+import java.time.LocalDate
 
 /** Escala de um pixel da arte em pixels reais: grande o bastante para ler como pixel art. */
 @Composable
@@ -48,11 +51,15 @@ fun PixelScene(
     }
 }
 
-/** Canteiro de um projeto, no estilo em uso. */
+/**
+ * A planta de um projeto: a mesma espécie da área do projeto, do jeito que ela aparece no Jardim
+ * (mesmo estágio e mesma saúde). Um projeto só planejado ainda é broto; um concluído está no auge.
+ * Sem área, fica o vaso com a muda.
+ */
 @Composable
-fun PlanterArt(look: PlanterLook, modifier: Modifier) {
-    if (Meraki.isPixel) PixelArt(look, 32, 22, modifier, alignBottom = true) { GardenScene.planter(this, 1, 21, look) }
-    else Canvas(modifier) { OrganicScenes.planter(this, look) }
+fun ProjectPlant(project: Project, data: MerakiData, today: LocalDate, modifier: Modifier) {
+    val look = remember(data, today, project.id) { data.projectPlantLook(project, today) }
+    if (look != null) SpeciesPlant(look, modifier) else EmptyPotArt(modifier)
 }
 
 /** Vaso com uma muda, para os estados vazios. */

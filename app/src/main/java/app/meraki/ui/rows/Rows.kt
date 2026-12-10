@@ -20,8 +20,7 @@ import app.meraki.core.model.*
 import app.meraki.designsystem.*
 import app.meraki.ui.art.areaPlants
 import app.meraki.ui.art.look
-import app.meraki.ui.art.planterLook
-import app.meraki.ui.art.PlanterArt
+import app.meraki.ui.art.ProjectPlant
 import app.meraki.ui.common.*
 import java.time.LocalDate
 import java.time.ZoneId
@@ -262,14 +261,13 @@ val Missed = MarkColors.Missed
 
 fun Int.hhmm(): String = "%02d:%02d".format((this / 60) % 24, this % 60)
 
-/** Cartão de projeto: o canteiro do projeto à esquerda, florindo com as atividades concluídas. */
+/** Cartão de projeto: a planta do projeto (a espécie da área) à esquerda. */
 @Composable
 fun ProjectCard(project: Project, data: MerakiData, today: LocalDate, onClick: () -> Unit) {
     val color = data.colorOf(project)
     val tasks = data.liveTasks.filter { it.projectId == project.id }
     val done = tasks.count { it.isDone }
     val practices = data.livePractices.count { it.projectId == project.id }
-    val planter = remember(data, today, project.id) { data.planterLook(project, today.minusDays(29)) }
     val bg = if (Meraki.colors.isDark) color.darkSurface else color.tint
     Row(
         Modifier
@@ -280,7 +278,7 @@ fun ProjectCard(project: Project, data: MerakiData, today: LocalDate, onClick: (
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlanterArt(planter, Modifier.size(width = 72.dp, height = 50.dp))
+        ProjectPlant(project, data, today, Modifier.size(width = 72.dp, height = 84.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(if (project.abbr.isNotBlank()) "${project.name} · ${project.abbr}" else project.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = if (Meraki.colors.isDark) color.tint else color.deep, maxLines = 2, overflow = TextOverflow.Ellipsis)

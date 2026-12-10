@@ -15,8 +15,7 @@ import app.meraki.core.model.*
 import app.meraki.core.model.MerakiData
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.*
-import app.meraki.ui.art.planterLook
-import app.meraki.ui.art.PlanterArt
+import app.meraki.ui.art.ProjectPlant
 import app.meraki.ui.common.*
 import app.meraki.ui.rows.*
 import app.meraki.ui.journal.DiaryDays
@@ -62,7 +61,6 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
             Text(stringResource(R.string.inbox_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         } else {
             val color = data.colorOf(project)
-            val planter = remember(data, today, project.id) { data.planterLook(project, today.minusDays(29)) }
             val bg = if (Meraki.colors.isDark) color.darkSurface else color.tint
             Column(
                 Modifier.fillMaxWidth().pixelPanel(bg, darken(bg, 0.18f), darken(bg, 0.25f), radius = 18.dp).padding(18.dp),
@@ -74,7 +72,7 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
                         Text(sub.uppercase(), style = PixelLabel, color = if (Meraki.colors.isDark) color.tint else color.deep)
                         Text(project.name, style = Meraki.type.display.copy(fontSize = Meraki.type.display.fontSize * 0.82f, lineHeight = Meraki.type.display.lineHeight * 0.85f), color = Meraki.colors.ink)
                     }
-                    PlanterArt(planter, Modifier.size(width = 96.dp, height = 66.dp))
+                    ProjectPlant(project, data, today, Modifier.size(width = 92.dp, height = 108.dp))
                 }
                 if (tasks.isNotEmpty()) {
                     ProgressBar(done.size.toFloat() / tasks.size, color)

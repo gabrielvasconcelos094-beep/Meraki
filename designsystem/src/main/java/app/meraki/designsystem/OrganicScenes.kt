@@ -21,8 +21,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Cenas do estilo orgânico, em vetor: o jardim das áreas, a faixa do Hoje, o canteiro de um
- * projeto e o vaso dos estados vazios. Usam as mesmas medidas (em unidades) das cenas de pixels,
+ * Cenas do estilo orgânico, em vetor: o jardim das áreas, a faixa do Hoje
+ * e o vaso dos estados vazios. Usam as mesmas medidas (em unidades) das cenas de pixels,
  * para que o toque e os rótulos fiquem nos mesmos lugares.
  */
 object OrganicScenes {
@@ -278,38 +278,11 @@ object OrganicScenes {
             ex += 3f * k
         }
 
-        // --- gramado aparado ---
+        // --- gramado ---
         val lawnTop = when { night -> c(0x2E4533); grey -> c(0xA9B392); else -> c(0x9CC478) }
         val lawnBottom = when { night -> c(0x223628); grey -> c(0x8E9A78); else -> c(0x6FA257) }
         val lawnY = wallBase + 3.6f * k
-        drawRect(Brush.verticalGradient(listOf(lawnTop, lawnBottom), lawnY, h), Offset(0f, lawnY), Size(w, h - lawnY))
-        // faixas do cortador, em diagonal suave
-        var band = -h
-        var even = false
-        while (band < w + h) {
-            if (even) {
-                val p = Path().apply {
-                    moveTo(band, h); lineTo(band + 10 * k, h)
-                    lineTo(band + 10 * k + (h - lawnY) * 0.35f, lawnY); lineTo(band + (h - lawnY) * 0.35f, lawnY); close()
-                }
-                drawPath(p, Color.White.copy(alpha = if (night) 0.02f else 0.07f))
-            }
-            band += 10 * k; even = !even
-        }
-        // textura de grama: risquinhos claros e escuros
-        val dark = Path(); val light = Path()
-        repeat(((w / k) * ((h - lawnY) / k) * 0.35f).toInt().coerceAtMost(4200)) {
-            val x = r.nextFloat() * w
-            val y = lawnY + r.nextFloat() * (h - lawnY)
-            val depth = (y - lawnY) / (h - lawnY)
-            val l = (0.5f + depth * 0.9f) * k
-            val p = if (r.nextBoolean()) dark else light
-            p.moveTo(x, y); p.lineTo(x + (r.nextFloat() - 0.5f) * l * 0.6f, y - l)
-        }
-        drawPath(dark, lerp(lawnBottom, Color.Black, 0.25f).copy(alpha = 0.45f), style = Stroke(0.18f * k, cap = StrokeCap.Round))
-        drawPath(light, lerp(lawnTop, Color.White, 0.2f).copy(alpha = 0.45f), style = Stroke(0.16f * k, cap = StrokeCap.Round))
-        // sombra do muro no gramado
-        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.12f), Color.Transparent), lawnY, lawnY + 6 * k), Offset(0f, lawnY), Size(w, 6 * k))
+        val grass = OrganicLawn.base(this, w, h, k, lawnY, night, grey, skyBottom, r)
 
         // --- caminho de pedras, entre as plantas ---
         val stone = when { night -> c(0x6E6A62); grey -> c(0xC4C0B6); else -> c(0xD8D0C0) }
@@ -348,6 +321,9 @@ object OrganicScenes {
             placed++
         }
 
+        OrganicLawn.details(this, grass, w, h, k, lawnY, night, grey, { x, y -> kotlin.math.abs(x - pathX) > 7 * k && slots.none { sl -> x > left + (sl.x - 2) * k && x < left + (sl.x + sl.w + 2) * k && y > (sl.y + sl.h - 8) * k && y < (sl.y + sl.h + 3) * k } }, r)
+        if (!night && !grey) OrganicLawn.dapple(this, slots.map { Offset(left + (it.x + it.w / 2f) * k, (it.y + it.h - 1.5f) * k) }, 30 * k, k, r)
+
         // --- canteiros e plantas, de trás para a frente ---
         val mulch = when { night -> c(0x2E241E); else -> c(0x6B4A32) }
         val pebble = when { night -> c(0x6A665E); else -> c(0xE2DACB) }
@@ -356,6 +332,7 @@ object OrganicScenes {
             if (item is SceneItem.Tree) {
                 val base = Offset(left + (s.x + s.w / 2f) * k, (s.y + s.h - 1.5f) * k)
                 val brx = s.w * 0.24f * k; val bry = 2.4f * k
+                OrganicLawn.castShadow(this, base, s.w * 1.0f * k, k, night, grey)
                 drawOval(Brush.radialGradient(listOf(lerp(mulch, Color.Black, 0.15f), mulch), base, brx), Offset(base.x - brx, base.y - bry), Size(brx * 2, bry * 2))
                 repeat(16) { i ->
                     val a = i * 2 * PI.toFloat() / 16
@@ -376,6 +353,7 @@ object OrganicScenes {
                 } else PlantPainter.draw(this, item.look, tl, Size(pw, ph), soil = false)
             }
         }
+        OrganicLawn.tufts(this, grass, w, h, k, lawnY, pathX, r, night)
         // à noite, tudo sob o mesmo luar azulado
         if (night) drawRect(c(0x1B2840).copy(alpha = 0.12f), Offset(0f, wallTop), Size(w, h - wallTop))
 
@@ -463,58 +441,6 @@ object OrganicScenes {
         shown.forEach { look ->
             PlantPainter.draw(this, look, Offset(x0, h - ph - 2 * k), Size(pw, ph))
             x0 += step
-        }
-    }
-
-    /**
-     * Canteiro de um projeto: uma jardineira de madeira clara; as flores se abrem conforme as
-     * atividades são concluídas (mesma lógica do canteiro de pixels).
-     */
-    fun planter(scope: DrawScope, look: PlanterLook) = with(scope) {
-        val k = minOf(size.width / 34f, size.height / 24f)
-        val ox = (size.width - 34f * k) / 2; val oy = size.height - 24f * k
-        withTransform({ translate(ox, oy); scale(k, k, pivot = Offset.Zero) }) {
-            val r = Random(look.seed)
-            val flower = Color(look.flower)
-            val slots = 6
-            val total = look.total.coerceAtLeast(0)
-            val shown = if (total == 0) 0 else minOf(slots, total)
-            val opened = when {
-                look.finished -> slots
-                total == 0 -> 0
-                else -> Math.round(look.done.toFloat() / total * shown)
-            }
-            val plants = if (look.finished) slots else maxOf(shown, 3)
-            val top = 14f
-            val leafPal = listOf(c(0xA9CC86), c(0x6E9E58), c(0x3F6B3C))
-            drawOval(Color.Black.copy(alpha = 0.1f), Offset(1f, 21.5f), Size(32f, 3f))
-            for (i in 0 until plants) {
-                val x = 4f + i * 26f / maxOf(1, plants - 1)
-                val ph = 5f + r.nextFloat() * 4f
-                drawLine(leafPal[2], Offset(x, top + 1f), Offset(x, top - ph), strokeWidth = 0.7f, cap = StrokeCap.Round)
-                rotate(-50f, Offset(x, top - ph * 0.45f)) { drawOval(Brush.linearGradient(leafPal, Offset(x - 1f, top - ph * 0.45f - 3.5f), Offset(x + 1f, top - ph * 0.45f)), Offset(x - 1f, top - ph * 0.45f - 3.5f), Size(2f, 3.5f)) }
-                rotate(50f, Offset(x, top - ph * 0.6f)) { drawOval(Brush.linearGradient(leafPal, Offset(x - 1f, top - ph * 0.6f - 3.5f), Offset(x + 1f, top - ph * 0.6f)), Offset(x - 1f, top - ph * 0.6f - 3.5f), Size(2f, 3.5f)) }
-                val fy = top - ph - 0.6f
-                if (i < opened && !look.planned) {
-                    for (p in 0 until 5) {
-                        val a = p * 2 * PI / 5 + r.nextFloat()
-                        drawCircle(lerp(flower, Color.White, 0.15f), 0.95f, Offset(x + cos(a).toFloat() * 1.1f, fy + sin(a).toFloat() * 1.1f))
-                    }
-                    drawCircle(c(0xF6D55C), 0.65f, Offset(x, fy))
-                } else if (i < shown) {
-                    drawOval(leafPal[0], Offset(x - 0.8f, fy - 1f), Size(1.6f, 2.2f))
-                }
-            }
-            // jardineira: madeira clara, cantos macios, faixa com a cor do projeto
-            drawRoundRect(Brush.verticalGradient(listOf(c(0xE2C49C), c(0xC59E72)), top, 22f), Offset(1f, top), Size(32f, 8f), CornerRadius(2.2f))
-            drawRoundRect(c(0x7A5638), Offset(2f, top), Size(30f, 1.3f), CornerRadius(0.6f))
-            drawLine(c(0xB38B60).copy(alpha = 0.6f), Offset(2.5f, top + 4.5f), Offset(31.5f, top + 4.5f), strokeWidth = 0.35f)
-            drawRoundRect(flower, Offset(13.5f, top + 2.6f), Size(7f, 3.2f), CornerRadius(1.2f))
-            // musgo dos registros recentes
-            for (i in 0 until look.moss.coerceAtMost(8)) {
-                val mx = 3f + (i * 7 + 3) % 28
-                drawCircle(c(0x8DB26A), 0.8f, Offset(mx, top + 6.6f - (i % 2) * 0.8f))
-            }
         }
     }
 

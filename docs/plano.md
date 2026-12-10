@@ -100,6 +100,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - No Hoje, ao tocar num dia que ainda vem (o dia de reposição, por exemplo), aparecem as reposições marcadas para ele; a faixa da semana marca esses dias com um ponto. Repor continua contando no dia em que se repõe.
 
+### 0.7.0 — jardim mais vivo, plantas nos projetos e toque com sensação
+
+- **Gramado** (estilo orgânico, também na imagem compartilhada): degradê com neblina ao longe, manchas de sol e sombra, ondulações, lâminas curvas em quatro tons (mais densas e maiores na frente), touceiras que passam sobre o meio-fio, trevos, dentes-de-leão, pedrinhas e folhas secas, sombra projetada de cada planta e pontos de luz entre as folhas.
+- **Projetos:** o canteiro de madeira saiu; o cartão e o cabeçalho mostram a planta da área (D-036 🟡).
+- **Microinterações:** botões, chips e o círculo de registro afundam ao toque e dão um estalinho tátil; o círculo pula ao registrar e muda de cor suavemente; as barras de progresso animam.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.
