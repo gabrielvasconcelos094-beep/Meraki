@@ -90,6 +90,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 6. Semanas encerradas ficam como ficaram; atividade atrasada ainda pode ser feita hoje.
 7. Saúde da planta por semanas (dívida 0–3, recuperação gradual); percentual semanal na tela do projeto.
 
+### 0.6.1 — correções
+
+- Widget voltou a carregar: o layout das linhas usava um componente que widgets não aceitam (teste novo aplica as RemoteViews como o launcher faz).
+- Quadradinhos da semana nas práticas com as cores do registro (verde feito, vermelho não feito, cinza neutro), um por dia da prática; nas "N× por semana", um por sessão da meta.
+- Reposição remarcada (na 0.5) para depois do fim da semana passa a aparecer no último dia dela, em vez de sumir.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

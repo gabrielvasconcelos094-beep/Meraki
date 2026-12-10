@@ -122,4 +122,12 @@ class WeekTest {
         assertEquals(monday.plusDays(5), data.weekEnd(wednesday))
         assertEquals(monday.minusDays(1) to monday.plusDays(5), Goal.range(GoalPeriod.Week, wednesday, 7).let { it.first to it.second })
     }
+
+    @Test fun makeUpDayBeyondTheWeekStillShowsBeforeItEnds() {
+        // remarcada (na 0.5) para a quarta da semana seguinte: aparece no domingo, último dia possível
+        val m = miss("m", monday, practiceId = "p").copy(makeUpOn = monday.plusDays(9))
+        val data = MerakiData(practices = listOf(practice("p", mwf)), misses = listOf(m))
+        assertEquals(monday.plusDays(6), MakeUp.dueOn(data, m))
+        assertEquals(listOf("m"), MakeUp.dueToday(data, monday.plusDays(6)).map { it.id })
+    }
 }

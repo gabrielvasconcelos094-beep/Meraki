@@ -296,6 +296,18 @@ class RepositoryTest {
         assertEquals(SampleData.today.minusDays(2), r.data.value.weekStart(SampleData.today)) // domingo
     }
 
+    @Test fun makeUpsShowUpOnTheMakeUpDay() {
+        var now = SampleData.now.minus(java.time.Duration.ofDays(1)) // segunda, 7/12
+        val r = MerakiRepository(MerakiStore(folder.newFolder()), CoroutineScope(Dispatchers.Unconfined), clock = { now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        r.closeDays()
+        r.updateSettings { it.copy(makeUpDays = setOf(3)) } // quarta
+        r.savePractice(null) { it.copy(title = "Netzwerk", rhythm = Rhythm(RhythmKind.Daily)) }
+        now = now.plus(java.time.Duration.ofDays(1)); r.closeDays()
+        now = now.plus(java.time.Duration.ofDays(1)); r.closeDays()
+        val wed = r.today()
+        assertEquals(2, MakeUp.dueToday(r.data.value, wed).size)
+    }
+
     private fun form(title: String, start: Int?, minutes: Int) = app.meraki.core.model.Task(
         id = "", title = title, plannedDate = SampleData.today, startMinute = start, durationMinutes = minutes,
         createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH,

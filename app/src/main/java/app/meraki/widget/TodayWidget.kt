@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
@@ -67,6 +66,42 @@ class TodayWidget : AppWidgetProvider() {
         private fun color(key: String) = if (key == NeutralColor.key) NeutralColor else ProjectPalette.byKey(key)
 
         private fun update(context: Context, manager: AppWidgetManager, ids: IntArray, data: MerakiData, today: LocalDate) {
+            for (id in ids) manager.updateAppWidget(id, build(context, data, today))
+        }
+
+        /** As linhas do dia: com hora primeiro, depois as de qualquer hora e as reposições. */
+        internal fun rows(context: Context, data: MerakiData, today: LocalDate): List<RemoteViews> {
+            val timed = Timetable.day(data, today)
+            val untimed = Timetable.untimed(data, today, flexible = true)
+            fun row(time: String, abbr: String, title: String, sub: String, colorKey: String, done: Boolean): RemoteViews =
+                RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_row_pixel else R.layout.widget_row).apply {
+                    val pc = color(colorKey)
+                    setTextViewText(R.id.row_time, time)
+                    setTextViewText(R.id.row_abbr, abbr)
+                    setTextColor(R.id.row_abbr, pc.deep.toArgb())
+                    setColorStateList(R.id.row_abbr, "setBackgroundTintList", android.content.res.ColorStateList.valueOf(pc.tint.toArgb()))
+                    setInt(R.id.row_bar, "setBackgroundColor", pc.accent.toArgb())
+                    setTextViewText(R.id.row_title, title)
+                    setTextViewText(R.id.row_sub, sub)
+                    setViewVisibility(R.id.row_sub, if (sub.isBlank()) View.GONE else View.VISIBLE)
+                    setViewVisibility(R.id.row_done, if (done) View.VISIBLE else View.GONE)
+                    setTextColor(R.id.row_title, if (pixelStyle) (if (done) 0xFFA89584.toInt() else 0xFF3B2A20.toInt()) else if (done) 0xFF9C9684.toInt() else 0xFF2E3226.toInt())
+                    setOnClickFillInIntent(R.id.row_root, Intent().putExtra(MainActivity.EXTRA_OPEN, "today"))
+                }
+            return timed.map { b ->
+                val time = "%02d:%02d".format(b.start / 60, b.start % 60)
+                val area = data.area(b.areaId)?.name.orEmpty()
+                val end = "%02d:%02d".format((b.end / 60) % 24, b.end % 60)
+                row(time, b.abbr, b.title, listOf(area, context.getString(R.string.widget_until, end)).filter { it.isNotBlank() }.joinToString(" · "), b.colorKey, b.done)
+            } + untimed.map { i ->
+                val area = data.area(i.areaId)?.name.orEmpty()
+                val time = if (i.makeUp) context.getString(R.string.widget_make_up) else context.getString(R.string.widget_any_time)
+                row(time, i.abbr, i.title, area, i.colorKey, i.done)
+            }
+        }
+
+        /** O widget inteiro para o dia [today]. */
+        internal fun build(context: Context, data: MerakiData, today: LocalDate): RemoteViews {
             val open = PendingIntent.getActivity(
                 context, 2, Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "today")
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -76,50 +111,22 @@ class TodayWidget : AppWidgetProvider() {
                 context, 3, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+            val rows = rows(context, data, today)
             val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1)
-            var n = 0L
+            rows.forEachIndexed { n, r -> items.addItem(n.toLong(), r) }
             val timed = Timetable.day(data, today)
             val untimed = Timetable.untimed(data, today, flexible = true)
-            fun row(time: String, abbr: String, title: String, sub: String, colorKey: String, done: Boolean): RemoteViews =
-                RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_row_pixel else R.layout.widget_row).apply {
-                    val pc = color(colorKey)
-                    setTextViewText(R.id.row_time, time)
-                    setTextViewText(R.id.row_abbr, abbr)
-                    setTextColor(R.id.row_abbr, pc.deep.toArgb())
-                    setColorStateList(R.id.row_abbr, "setBackgroundTintList", ColorStateList.valueOf(pc.tint.toArgb()))
-                    setInt(R.id.row_bar, "setBackgroundColor", pc.accent.toArgb())
-                    setTextViewText(R.id.row_title, title)
-                    setTextViewText(R.id.row_sub, sub)
-                    setViewVisibility(R.id.row_sub, if (sub.isBlank()) View.GONE else View.VISIBLE)
-                    setViewVisibility(R.id.row_done, if (done) View.VISIBLE else View.GONE)
-                    setTextColor(R.id.row_title, if (pixelStyle) (if (done) 0xFFA89584.toInt() else 0xFF3B2A20.toInt()) else if (done) 0xFF9C9684.toInt() else 0xFF2E3226.toInt())
-                    setOnClickFillInIntent(R.id.row_root, Intent().putExtra(MainActivity.EXTRA_OPEN, "today"))
-                }
-            timed.forEach { b ->
-                val time = "%02d:%02d".format(b.start / 60, b.start % 60)
-                val area = data.area(b.areaId)?.name.orEmpty()
-                val end = "%02d:%02d".format((b.end / 60) % 24, b.end % 60)
-                items.addItem(n++, row(time, b.abbr, b.title, listOf(area, context.getString(R.string.widget_until, end)).filter { it.isNotBlank() }.joinToString(" · "), b.colorKey, b.done))
-            }
-            untimed.forEach { i ->
-                val area = data.area(i.areaId)?.name.orEmpty()
-                val time = if (i.makeUp) context.getString(R.string.widget_make_up) else context.getString(R.string.widget_any_time)
-                items.addItem(n++, row(time, i.abbr, i.title, area, i.colorKey, i.done))
-            }
             val total = timed.size + untimed.size
             val done = timed.count { it.done } + untimed.count { it.done }
             val day = today.dayOfWeek.getDisplayName(TextStyle.FULL, PtBr).removeSuffix("-feira").replaceFirstChar { it.uppercase() }
-            for (id in ids) {
-                val views = RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_today_pixel else R.layout.widget_today).apply {
-                    setTextViewText(R.id.widget_title, context.getString(R.string.widget_title, day, today.dayOfMonth))
-                    setTextViewText(R.id.widget_count, if (total == 0) "" else "$done/$total")
-                    setRemoteAdapter(R.id.widget_list, items.build())
-                    setEmptyView(R.id.widget_list, R.id.widget_empty)
-                    setPendingIntentTemplate(R.id.widget_list, template)
-                    setOnClickPendingIntent(R.id.widget_header, open)
-                    setOnClickPendingIntent(R.id.widget_empty, open)
-                }
-                manager.updateAppWidget(id, views)
+            return RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_today_pixel else R.layout.widget_today).apply {
+                setTextViewText(R.id.widget_title, context.getString(R.string.widget_title, day, today.dayOfMonth))
+                setTextViewText(R.id.widget_count, if (total == 0) "" else "$done/$total")
+                setRemoteAdapter(R.id.widget_list, items.build())
+                setEmptyView(R.id.widget_list, R.id.widget_empty)
+                setPendingIntentTemplate(R.id.widget_list, template)
+                setOnClickPendingIntent(R.id.widget_header, open)
+                setOnClickPendingIntent(R.id.widget_empty, open)
             }
         }
     }

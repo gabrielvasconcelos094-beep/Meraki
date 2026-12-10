@@ -59,7 +59,9 @@ object MakeUp {
     }
 
     /** Dia marcado para repor (o escolhido ou o sugerido); nulo: só resta o próprio dia da falta. */
-    fun dueOn(data: MerakiData, miss: Miss): LocalDate? = miss.makeUpOn ?: suggested(data, miss)
+    fun dueOn(data: MerakiData, miss: Miss): LocalDate? =
+        // Um dia escolhido fora da semana (remarcações de versões anteriores) vira o último dia dela.
+        miss.makeUpOn?.let { minOf(it, deadline(data, miss)) } ?: suggested(data, miss)
 
     /** O dia marcado já passou, mas a semana ainda não acabou. */
     fun late(data: MerakiData, miss: Miss, today: LocalDate): Boolean = dueOn(data, miss)?.isBefore(today) == true

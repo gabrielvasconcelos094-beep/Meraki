@@ -11,7 +11,8 @@
     android:orientation="horizontal"
     android:paddingEnd="8dp">
 
-    <View
+    <!-- Widgets só aceitam alguns componentes (RemoteViews): um <View> simples impede o widget de carregar. -->
+    <FrameLayout
         android:id="@+id/row_bar"
         android:layout_width="4dp"
         android:layout_height="match_parent"
