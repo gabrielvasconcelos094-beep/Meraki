@@ -28,6 +28,10 @@ import app.meraki.ui.rows.MissRow
 import app.meraki.ui.rows.Missed
 import app.meraki.ui.rows.TaskRow
 import app.meraki.ui.rows.colorOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -67,47 +71,58 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
         }
         WeekScore(summary, today)
 
-        if (practices.isEmpty() && tasks.isEmpty()) {
-            EmptyCard(stringResource(R.string.week_empty_title), stringResource(R.string.week_empty_body))
+        // Abas para não rolar sem fim: o plano da semana fica como padrão.
+        var tab by rememberSaveable { mutableStateOf(0) }
+        ChipRow {
+            Chip(stringResource(R.string.week_tab_plan), tab == 0, { tab = 0 })
+            Chip(stringResource(R.string.week_tab_makeup) + if (misses.isNotEmpty()) " (${misses.size})" else "", tab == 1, { tab = 1 })
+            Chip(stringResource(R.string.week_tab_review), tab == 2, { tab = 2 })
         }
+        when (tab) {
+            0 -> {
+                if (practices.isEmpty() && tasks.isEmpty()) {
+                    EmptyCard(stringResource(R.string.week_empty_title), stringResource(R.string.week_empty_body))
+                }
 
-        if (practices.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
-            Text(stringResource(R.string.week_legend), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
-            practices.forEach { p -> HabitCard(p, data, weekStart, today, actions, readOnly = closed) }
-        }
+                if (practices.isNotEmpty()) {
+                    SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
+                    Text(stringResource(R.string.week_legend), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+                    practices.forEach { p -> HabitCard(p, data, weekStart, today, actions, readOnly = closed) }
+                }
 
-        if (tasks.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.today_tasks), icon = PixelIcons.Check)
-            SurfaceCard {
-                tasks.forEachIndexed { i, t ->
-                    if (i > 0) Divider()
-                    TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
+                if (tasks.isNotEmpty()) {
+                    SectionLabel(stringResource(R.string.today_tasks), icon = PixelIcons.Check)
+                    SurfaceCard {
+                        tasks.forEachIndexed { i, t ->
+                            if (i > 0) Divider()
+                            TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
+                        }
+                    }
                 }
             }
-        }
-
-        // Reposição: sempre à vista, com a escolha dos dias da semana reservados para repor.
-        SectionLabel(stringResource(R.string.makeup_title), icon = PixelIcons.Close)
-        SurfaceCard(padding = PaddingValues(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.makeup_choose_days), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
-                MakeUpDaysChips(data.settings.makeUpDays, actions::toggleMakeUpDay, data.settings.weekStartsOn)
-                Text(makeUpDaysText(data.settings), style = Meraki.type.support, color = Meraki.colors.ink2)
-            }
-        }
-        if (misses.isNotEmpty()) {
-            SurfaceCard {
-                misses.forEachIndexed { i, m ->
-                    if (i > 0) Divider()
-                    MissRow(m, data, today, { actions.resolveMiss(m.id) }, { actions.openMiss(m.id) })
+            1 -> {
+                // Reposição, com a escolha dos dias da semana reservados para repor.
+                SectionLabel(stringResource(R.string.makeup_title), icon = PixelIcons.Close)
+                SurfaceCard(padding = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.makeup_choose_days), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                        MakeUpDaysChips(data.settings.makeUpDays, actions::toggleMakeUpDay, data.settings.weekStartsOn)
+                        Text(makeUpDaysText(data.settings), style = Meraki.type.support, color = Meraki.colors.ink2)
+                    }
+                }
+                if (misses.isNotEmpty()) {
+                    SurfaceCard {
+                        misses.forEachIndexed { i, m ->
+                            if (i > 0) Divider()
+                            MissRow(m, data, today, { actions.resolveMiss(m.id) }, { actions.openMiss(m.id) })
+                        }
+                    }
+                } else {
+                    Text(stringResource(R.string.makeup_nothing), style = Meraki.type.support, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
                 }
             }
-        } else {
-            Text(stringResource(R.string.makeup_nothing), style = Meraki.type.support, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
+            else -> Review(data, summary, weekStart, today)
         }
-
-        Review(data, summary, weekStart, today)
         PillButton(stringResource(R.string.schedule_open), actions::openSchedule, primary = false, icon = PixelIcons.Print)
     }
 }

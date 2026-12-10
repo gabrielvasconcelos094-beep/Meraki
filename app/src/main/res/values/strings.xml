@@ -255,7 +255,7 @@
     <string name="mood_ghost">Um fantasma apareceu no jardim… ainda dá tempo de virar a semana.</string>
     <string name="mood_hummingbird">Um beija-flor veio visitar: 90% ou mais da semana feita!</string>
     <string name="mood_rain">Semana inteira feita! Chove flor amarela no jardim.</string>
-    <string name="review_title">Encontro sabático</string>
+    <string name="review_title">Balanço da semana</string>
     <string name="review_help">Compare esta semana com as anteriores: o que avançou, o que ficou para trás.</string>
     <string name="review_sessions">sessões</string>
     <string name="review_tasks">atividades</string>
@@ -558,4 +558,7 @@
     <string name="mark_frozen">Esta semana já se encerrou: o registro fica como estava.</string>
     <string name="mark_frozen_task">Esta semana já se encerrou. A atividade ainda pode ser feita: marcar feito conta hoje.</string>
     <string name="makeup_planned_help">Reposições marcadas para este dia. Toque numa para mudar o dia ou o horário; no dia, é só repor.</string>
+    <string name="week_tab_plan">Plano</string>
+    <string name="week_tab_makeup">Reposições</string>
+    <string name="week_tab_review">Balanço</string>
 </resources>

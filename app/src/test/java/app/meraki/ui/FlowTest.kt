@@ -119,6 +119,7 @@ class FlowTest {
     @Test fun makeUpDaysCanBeChosenInTheWeekTab() {
         val repo = start()
         compose.onNodeWithContentDescription("Semana").performClick()
+        compose.onNodeWithText("Reposições", substring = true).performClick()
         compose.onNodeWithText("Dias da semana para repor").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("qua").performScrollTo().performClick()
         assertEquals(setOf(3, 6), repo.data.value.settings.makeUpDays)
@@ -136,8 +137,8 @@ class FlowTest {
         compose.onNodeWithText("Pronto").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, repo.data.value.openMisses.size)
-        // A falta vai para a reposição.
-        compose.onNodeWithText("Reposição").performScrollTo().assertIsDisplayed()
+        // A falta vai para a reposição (a aba mostra a contagem).
+        compose.onNodeWithText("Reposições (1)").assertIsDisplayed()
         compose.onNodeWithContentDescription("segunda, não feito").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Feito").performClick()
         assertEquals(0, repo.data.value.openMisses.size)
