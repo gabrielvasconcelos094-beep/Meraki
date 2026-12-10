@@ -299,6 +299,8 @@ data class ScheduleRecord(
     val practiceId: String,
     val from: LocalDate,
     val slots: List<Slot> = emptyList(),
+    /** O ritmo vigente nesta data; guardado para análises futuras (nulo em registros antigos). */
+    val rhythm: Rhythm? = null,
     val createdAt: Instant,
 )
 

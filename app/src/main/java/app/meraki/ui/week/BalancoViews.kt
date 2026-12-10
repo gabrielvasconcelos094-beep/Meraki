@@ -174,7 +174,9 @@ private fun ItemView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart
     SurfaceCard(padding = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = Meraki.type.title, color = Meraki.colors.ink)
-            if (total.n == 0) Text(stringResource(R.string.insight_item_nodata), style = Meraki.type.support, color = Meraki.colors.ink3)
+            val dormant = when (sel) { is Sel.Proj -> data.project(sel.id)?.isDormant == true; is Sel.Prac -> practice?.let { !data.isActive(it) } == true }
+            if (dormant) Text(stringResource(R.string.insight_item_dormant), style = Meraki.type.support, color = Meraki.colors.ink3)
+            else if (total.n == 0) Text(stringResource(R.string.insight_item_nodata), style = Meraki.type.support, color = Meraki.colors.ink3)
             else {
                 Text(rateLine(total), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
                 if (total.low) Text(stringResource(R.string.insight_low_sample), style = Meraki.type.caption, color = Meraki.colors.ink3)

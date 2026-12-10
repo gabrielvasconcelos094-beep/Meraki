@@ -41,5 +41,7 @@ class InsightsScreenshotTest {
     @Test fun tags() = shot("marcadores") { compose.onNodeWithText("Marcadores").performClick(); compose.onNodeWithText("Cansaço").performClick() }
     @Test fun item() = shot("item") { compose.onNodeWithText("Por item").performClick(); compose.onNodeWithText("Piano").performClick() }
     @Test fun time() = shot("horarios") { compose.onNodeWithText("Horários").performClick(); compose.onNodeWithText("Piano").performClick() }
+    @Test fun item26() = shot("item26") { compose.onNodeWithText("Por item").performClick(); compose.onNodeWithText("26 sem").performClick(); compose.onNodeWithText("Piano").performClick() }
+    @Test fun itemDark() = shot("item", dark = true) { compose.onNodeWithText("Por item").performClick(); compose.onNodeWithText("Piano").performClick() }
     @Test fun timeDark() = shot("horarios", dark = true) { compose.onNodeWithText("Horários").performClick() }
 }

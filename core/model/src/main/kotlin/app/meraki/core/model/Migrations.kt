@@ -17,7 +17,7 @@ object Migrations {
         val day = data.closedThrough?.plusDays(1) ?: java.time.LocalDate.now()
         val seeded = data.scheduleHistory + data.practices
             .filter { p -> data.scheduleHistory.none { it.practiceId == p.id } }
-            .map { p -> ScheduleRecord("${p.id}-h1", p.id, day, p.slots, p.updatedAt) }
+            .map { p -> ScheduleRecord("${p.id}-h1", p.id, day, p.slots, p.rhythm, p.updatedAt) }
         val projects = data.projects.map { p ->
             val old = p.goal ?: return@map p
             val migrated = if (old.isBlank) null else old.copy(

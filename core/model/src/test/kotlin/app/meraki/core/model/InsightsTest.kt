@@ -17,7 +17,7 @@ class InsightsTest {
     private val t2 = Tag("t2", "Visita", T0, T0)
 
     private fun history(id: String, vararg rec: Pair<LocalDate, List<Slot>>) =
-        rec.mapIndexed { i, (from, slots) -> ScheduleRecord("$id-h$i", id, from, slots, T0) }
+        rec.mapIndexed { i, (from, slots) -> ScheduleRecord("$id-h$i", id, from, slots, createdAt = T0) }
 
     @Test fun wilsonIntervalIsWiderForSmallSamples() {
         val small = Stats.wilson(4, 5)!!
@@ -108,6 +108,48 @@ class InsightsTest {
         assertEquals(2, h.size)                                           // duas mudanças no mesmo dia: uma só
         assertEquals(720, h.last().slots.single().start)
         assertEquals(600, h.first().slots.single().start)                 // o passado nunca é reescrito
+    }
+
+    @Test fun aRhythmChangeAloneCreatesARecord() {
+        val p = practice("p", Rhythm(RhythmKind.Daily)).copy(slots = listOf(Slot(1, 600)))
+        var n = 0
+        val id = { "id${n++}" }
+        var h = Schedules.record(emptyList(), p, day(0), id, T0)
+        h = Schedules.record(h, p.copy(rhythm = Rhythm.weekdays(java.time.DayOfWeek.MONDAY)), day(3), id, T0)
+        assertEquals(2, h.size)
+        assertEquals(RhythmKind.Daily, h.first().rhythm?.kind)
+        assertEquals(RhythmKind.Weekdays, h.last().rhythm?.kind)
+    }
+
+    @Test fun makeUpRateLeavesOutMissesThatCouldNeverBeMadeUp() {
+        val weekly = practice("n", Rhythm(RhythmKind.TimesPerWeek, 3))
+        val daily = practice("d", Rhythm(RhythmKind.Daily))
+        val misses = listOf(
+            miss("a", day(0), "d").copy(tagIds = listOf("t1"), resolvedOn = day(2)),
+            miss("b", day(1), "n").copy(tagIds = listOf("t1"), expiredOn = day(6)),
+        )
+        val r = Insights.tagReport(MerakiData(practices = listOf(weekly, daily), tags = listOf(t1), misses = misses), misses)
+        assertEquals(2, r.tags.single().count)           // continua na contagem
+        assertEquals(Rate(1, 1), r.tags.single().madeUp)  // mas não pesa na taxa de reposição
+    }
+
+    /** Semana começando no domingo, com atividades: a reconciliação com a aba Semana vale também aqui. */
+    @Test fun reconciliationHoldsForTasksAndASundayWeekStart() {
+        val d = practice("d", Rhythm(RhythmKind.Daily), start = LocalDate.of(2026, 11, 1))
+        val tasks = listOf(
+            Task("t1", "feita", plannedDate = LocalDate.of(2026, 11, 3), doneDay = LocalDate.of(2026, 11, 3), doneAt = T0, createdAt = T0, updatedAt = T0),
+            Task("t2", "perdida", plannedDate = LocalDate.of(2026, 11, 5), createdAt = T0, updatedAt = T0),
+        )
+        val data = MerakiData(
+            practices = listOf(d), tasks = tasks, settings = Settings(weekStartsOn = 7),
+            entries = listOf(session("d", LocalDate.of(2026, 11, 1)), session("d", LocalDate.of(2026, 11, 3)), session("d", LocalDate.of(2026, 11, 7))),
+        )
+        val ws = LocalDate.of(2026, 11, 1)   // domingo
+        assertEquals(ws, data.weekStart(LocalDate.of(2026, 11, 4)))
+        val occ = Insights.occurrences(data, ws, ws.plusDays(6), today)
+        val plan = Progress.week(data, ws, today).plan!!
+        assertEquals(plan.done.toInt(), occ.count { it.achieved })
+        assertEquals(plan.due.toInt(), occ.size)
     }
 
     @Test fun tagReportCountsFrequencyAndMakeUpRateAndSeparatesUntagged() {

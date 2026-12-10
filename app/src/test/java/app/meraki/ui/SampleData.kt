@@ -100,7 +100,7 @@ object SampleData {
     val insights: MerakiData by lazy {
         val monday = today.with(DayOfWeek.MONDAY)
         val tags = listOf("Cansaço", "Visita", "Trabalho", "Chuva").mapIndexed { i, n -> Tag("tag$i", n, t0, t0) }
-        fun rec(p: String, n: Int, from: LocalDate, slots: List<Slot>) = ScheduleRecord("$p-h$n", p, from, slots, t0)
+        fun rec(p: String, n: Int, from: LocalDate, slots: List<Slot>) = ScheduleRecord("$p-h$n", p, from, slots, createdAt = t0)
         val history = listOf(
             rec("corrida", 1, today.minusWeeks(8), slots(listOf(1, 3, 5), 6 * 60 + 30, 45)),
             rec("piano", 1, today.minusWeeks(5), slots(listOf(2, 4), 19 * 60, 60)),

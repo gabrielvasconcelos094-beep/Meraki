@@ -80,10 +80,10 @@ object Schedules {
         val last = mine.lastOrNull()
         val norm = { s: List<Slot> -> s.sortedBy { it.day } }
         return when {
-            last == null -> history + ScheduleRecord(newId(), practice.id, day, practice.slots, now)
-            norm(last.slots) == norm(practice.slots) -> history
-            last.from == day -> history.map { if (it.id == last.id) it.copy(slots = practice.slots, createdAt = now) else it }
-            else -> history + ScheduleRecord(newId(), practice.id, day, practice.slots, now)
+            last == null -> history + ScheduleRecord(newId(), practice.id, day, practice.slots, practice.rhythm, now)
+            norm(last.slots) == norm(practice.slots) && (last.rhythm == null || last.rhythm == practice.rhythm) -> history
+            last.from == day -> history.map { if (it.id == last.id) it.copy(slots = practice.slots, rhythm = practice.rhythm, createdAt = now) else it }
+            else -> history + ScheduleRecord(newId(), practice.id, day, practice.slots, practice.rhythm, now)
         }
     }
 }
@@ -176,13 +176,16 @@ object Insights {
     fun missesIn(data: MerakiData, from: LocalDate, to: LocalDate, keep: (Miss) -> Boolean = { true }): List<Miss> =
         data.misses.filter { it.deletedAt == null && !it.dismissed && !it.day.isBefore(from) && !it.day.isAfter(to) && keep(it) }
 
+    /** Falta de prática "N× por semana": nasce encerrada (D-033) e nunca pode ser reposta; fica fora da taxa de reposição. */
+    private fun repayable(data: MerakiData, m: Miss): Boolean = data.practice(m.practiceId)?.rhythm?.kind != RhythmKind.TimesPerWeek
+
     fun tagReport(data: MerakiData, misses: List<Miss>): TagReport {
         val tagged = misses.filter { m -> m.tagIds.any { id -> data.liveTags.any { it.id == id } } }
         val stats = data.liveTags.mapNotNull { tag ->
             val hit = misses.filter { tag.id in it.tagIds }
             if (hit.isEmpty()) null else TagStat(
                 tag, hit.size, hit.map { it.practiceId ?: it.taskId }.distinct().size,
-                Rate(hit.count { it.resolvedOn != null }, hit.count { it.resolvedOn != null || it.expiredOn != null }),
+                hit.filter { repayable(data, it) }.let { r -> Rate(r.count { it.resolvedOn != null }, r.count { it.resolvedOn != null || it.expiredOn != null }) },
                 hit.size.toDouble() / tagged.size,
             )
         }.sortedWith(compareByDescending<TagStat> { it.count }.thenBy { it.tag.name.lowercase() })

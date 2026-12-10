@@ -610,6 +610,7 @@
     <string name="insight_item_help">Escolha um projeto ou uma prática para ver como foram as semanas e o que mais aparece nas faltas.</string>
     <string name="insight_pick_item">Escolha um item acima.</string>
     <string name="insight_item_nodata">Ainda não há semanas fechadas com algo devido neste período.</string>
+    <string name="insight_item_dormant">Projetos concluídos, pausados ou arquivados, e práticas pausadas, saem das contas semanais: o passado deles não aparece aqui.</string>
     <string name="insight_low_sample">Poucos dados: ainda é cedo para tirar conclusão.</string>
     <string name="insight_rate_line">%1$d%% (%2$d de %3$d)</string>
     <string name="insight_rate_few">%1$d de %2$d</string>
