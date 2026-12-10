@@ -33,7 +33,6 @@ class FlowTest {
         compose.onNodeWithContentDescription("Adicionar").performClick()
         compose.onNode(hasSetTextAction() and hasText("O que precisa ser feito?")).performTextInput("Comprar sementes")
         compose.onNodeWithText("Salvar").performClick()
-        compose.onAllNodesWithText("Atividades", substring = true)[0].performClick() // aba de atividades do Hoje
         compose.onNodeWithText("Comprar sementes").assertIsDisplayed()
         assertEquals(SampleData.today, repo.data.value.liveTasks.single().plannedDate)
         // O toque no círculo abre os três estados; "Feito" já registra.
@@ -56,7 +55,6 @@ class FlowTest {
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
         assertEquals(9 * 60, repo.data.value.liveTasks.single().startMinute)
         // Ao editar e salvar de novo, o horário continua.
-        compose.onAllNodesWithText("Atividades", substring = true)[0].performClick() // aba de atividades do Hoje
         compose.onNodeWithText("Reunião").performClick()
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
         assertEquals(9 * 60, repo.data.value.liveTasks.single().startMinute)
@@ -65,7 +63,6 @@ class FlowTest {
     @Test fun taskOnTodayHasThreeStatesInOneSheet() {
         val repo = start()
         repo.saveTask(null) { it.copy(title = "Ligar para a gráfica", plannedDate = SampleData.today) }
-        compose.onAllNodesWithText("Atividades", substring = true)[0].performClick() // aba de atividades do Hoje
         compose.onNodeWithContentDescription("Registrar Ligar para a gráfica").performClick()
         compose.onNodeWithContentDescription("Feito").performClick()
         assertEquals(1, repo.data.value.liveEntries.size)

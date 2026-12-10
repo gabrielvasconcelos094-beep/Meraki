@@ -74,7 +74,9 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
         // Abas para não rolar sem fim: o plano da semana fica como padrão.
         var tab by rememberSaveable { mutableStateOf(0) }
         ChipRow {
-            Chip(stringResource(R.string.week_tab_plan), tab == 0, { tab = 0 })
+            Chip(stringResource(R.string.week_tab_practices), tab == 0, { tab = 0 })
+            val pending = tasks.count { !it.isDone }
+            Chip(stringResource(R.string.week_tab_tasks) + if (pending > 0) " ($pending)" else "", tab == 3, { tab = 3 })
             Chip(stringResource(R.string.week_tab_makeup) + if (misses.isNotEmpty()) " (${misses.size})" else "", tab == 1, { tab = 1 })
             Chip(stringResource(R.string.week_tab_review), tab == 2, { tab = 2 })
         }
@@ -90,6 +92,9 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
                     practices.forEach { p -> HabitCard(p, data, weekStart, today, actions, readOnly = closed) }
                 }
 
+            }
+            3 -> {
+                if (tasks.isEmpty()) Text(stringResource(R.string.week_tasks_none), style = Meraki.type.support, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
                 if (tasks.isNotEmpty()) {
                     SectionLabel(stringResource(R.string.today_tasks), icon = PixelIcons.Check)
                     SurfaceCard {

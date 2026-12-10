@@ -565,4 +565,7 @@
     <string name="makeup_of">Reposição de %1$s</string>
     <string name="makeup_help_day">O que ficou para trás na semana e foi marcado para hoje. Marque o círculo ao repor.</string>
     <string name="a11y_make_up">Repor %1$s</string>
+    <string name="week_tab_practices">Práticas</string>
+    <string name="week_tab_tasks">Atividades</string>
+    <string name="week_tasks_none">Nenhuma atividade com data nesta semana.</string>
 </resources>

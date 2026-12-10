@@ -95,69 +95,61 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             )
         }
 
-        // Abas: práticas (com as reposições do dia) e atividades, com a contagem do que está pendente.
-        var tab by rememberSaveable { mutableStateOf(0) }
-        val pendingTasks = planned.count { !it.isDone } + earlier.size
-        ChipRow {
-            Chip(stringResource(R.string.today_practices) + if (makeUps.isNotEmpty()) " (+${makeUps.size})" else "", tab == 0, { tab = 0 })
-            Chip(stringResource(R.string.today_tasks) + if (pendingTasks > 0) " ($pendingTasks)" else "", tab == 1, { tab = 1 })
-        }
-        if (tab == 0) {
-            if (makeUps.isNotEmpty()) {
-                SectionLabel(stringResource(R.string.makeup_title), icon = PixelIcons.Flower)
-                Text(stringResource(if (isToday) R.string.makeup_help_day else R.string.makeup_planned_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
-                SurfaceCard {
-                    makeUps.forEachIndexed { i, m ->
-                        if (i > 0) Divider()
-                        MakeUpRow(m, data, selected, today, if (isToday) ({ actions.resolveMiss(m.id) }) else null, { actions.openMiss(m.id) })
-                    }
+        if (makeUps.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.makeup_title), icon = PixelIcons.Flower)
+            Text(stringResource(if (isToday) R.string.makeup_help_day else R.string.makeup_planned_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+            SurfaceCard {
+                makeUps.forEachIndexed { i, m ->
+                    if (i > 0) Divider()
+                    MakeUpRow(m, data, selected, today, if (isToday) ({ actions.resolveMiss(m.id) }) else null, { actions.openMiss(m.id) })
                 }
             }
-                if (practices.isNotEmpty()) {
-                    SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
-                    Text(stringResource(R.string.mark_hint), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
-                    SurfaceCard {
-                        practices.forEachIndexed { i, p ->
-                            if (i > 0) Divider()
-                            PracticeRow(p, data, selected, { actions.markPractice(p.id, selected) }, { actions.openPractice(p.id) }, today = today)
-                        }
-                    }
-                }
-        } else {
-                run {
-                    SectionLabel(stringResource(R.string.today_tasks), icon = PixelIcons.Check)
-                    SurfaceCard {
-                        planned.forEachIndexed { i, t ->
-                            if (i > 0) Divider()
-                            TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) })
-                        }
-                        if (planned.isNotEmpty()) Divider()
-                        AddRow(stringResource(R.string.action_add_task)) { actions.addTask(selected) }
-                    }
-                }
+        }
 
-                if (earlier.isNotEmpty()) {
-                    SectionLabel(stringResource(R.string.today_earlier), icon = PixelIcons.Previous)
-                    Text(stringResource(R.string.today_earlier_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
-                    SurfaceCard {
-                        earlier.forEachIndexed { i, t ->
-                            if (i > 0) Divider()
-                            TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true, trailing = {
-                                Chip(stringResource(R.string.day_today), false, { actions.moveTaskTo(t, today) })
-                            })
-                        }
-                    }
+        if (practices.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
+            Text(stringResource(R.string.mark_hint), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+            SurfaceCard {
+                practices.forEachIndexed { i, p ->
+                    if (i > 0) Divider()
+                    PracticeRow(p, data, selected, { actions.markPractice(p.id, selected) }, { actions.openPractice(p.id) }, today = today)
                 }
+            }
+        }
 
-                if (deadlines.isNotEmpty()) {
-                    SectionLabel(stringResource(R.string.today_deadlines), icon = PixelIcons.Calendar)
-                    SurfaceCard {
-                        deadlines.forEachIndexed { i, t ->
-                            if (i > 0) Divider()
-                            TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
-                        }
-                    }
+        if (planned.isNotEmpty() || practices.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.today_tasks), icon = PixelIcons.Check)
+            SurfaceCard {
+                planned.forEachIndexed { i, t ->
+                    if (i > 0) Divider()
+                    TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) })
                 }
+                if (planned.isNotEmpty()) Divider()
+                AddRow(stringResource(R.string.action_add_task)) { actions.addTask(selected) }
+            }
+        }
+
+        if (earlier.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.today_earlier), icon = PixelIcons.Previous)
+            Text(stringResource(R.string.today_earlier_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+            SurfaceCard {
+                earlier.forEachIndexed { i, t ->
+                    if (i > 0) Divider()
+                    TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true, trailing = {
+                        Chip(stringResource(R.string.day_today), false, { actions.moveTaskTo(t, today) })
+                    })
+                }
+            }
+        }
+
+        if (deadlines.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.today_deadlines), icon = PixelIcons.Calendar)
+            SurfaceCard {
+                deadlines.forEachIndexed { i, t ->
+                    if (i > 0) Divider()
+                    TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showPlanned = true)
+                }
+            }
         }
     }
 }
