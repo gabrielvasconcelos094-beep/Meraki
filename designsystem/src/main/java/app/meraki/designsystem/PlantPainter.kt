@@ -461,17 +461,6 @@ object PlantPainter {
             back.sortedBy { it.y }.forEach { p ->
                 Foliage.cluster(d, r, p.x, p.y, rad * 1.05f, main.darker(0.55f), shape, density, bias(p) - 0.35f)
             }
-            // folhas largas de bananeira que saem do alto da copa (só no Jardim ilustrado)
-            if (tropical && !dead) {
-                val big = Leaf(lerp(g.light, c(0xDDFF8A), 0.2f), g.mid, g.dark)
-                val n = 7
-                repeat(n) { i ->
-                    val f = i / (n - 1f) - 0.5f
-                    val a = f * 150f
-                    val ax = cx + f * rx * 1.25f; val ay = cy - ry * (0.78f - kotlin.math.abs(f) * 0.55f)
-                    leaf(ax, ay, rad * 2.1f, rad * 0.78f, a, big)
-                }
-            }
             // tronco e galhos
             trunk(50f, GROUND - 1f, forkX, forkY, 6.5f * s + 2.4f, 3.6f * s + 1.1f, wood, bend = if (sp == "cajueiro") -4f * s else 1.2f * s)
             limbEnds.forEachIndexed { i, e ->
