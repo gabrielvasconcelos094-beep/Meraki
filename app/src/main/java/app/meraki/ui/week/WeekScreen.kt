@@ -119,7 +119,7 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
                     SurfaceCard {
                         misses.forEachIndexed { i, m ->
                             if (i > 0) Divider()
-                            MissRow(m, data, today, { actions.resolveMiss(m.id) }, { actions.openMiss(m.id) }, onSchedule = { actions.openMiss(m.id) })
+                            MissRow(m, data, today, null, { actions.openMiss(m.id) }, onSchedule = { actions.openMiss(m.id) })
                         }
                     }
                 } else {

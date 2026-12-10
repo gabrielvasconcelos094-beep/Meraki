@@ -568,4 +568,6 @@
     <string name="week_tab_practices">Práticas</string>
     <string name="week_tab_tasks">Atividades</string>
     <string name="week_tasks_none">Nenhuma atividade com data nesta semana.</string>
+    <string name="miss_options">Repor…</string>
+    <string name="mark_schedule_title">Agendar reposição</string>
 </resources>

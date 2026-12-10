@@ -90,6 +90,14 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
             if (record.auto) Text(stringResource(R.string.mark_auto), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
             MerakiTextField(note, { note = it }, stringResource(R.string.mark_missed_hint), style = Meraki.type.reading, minLines = 2)
             TagPicker(data, repo, tags) { tags = it }
+            // Já dá para combinar a reposição aqui mesmo: dia e horário (D-033).
+            val miss = data.misses.lastOrNull { m ->
+                m.isOpen && (if (practice != null) m.practiceId == practice.id && m.day == day else m.taskId == task!!.id)
+            }
+            if (miss != null && !frozen) {
+                FieldLabel(stringResource(R.string.mark_schedule_title))
+                MakeUpScheduler(miss, data, repo, today)
+            }
         }
         Mark.Neutral -> {
             val help = when {

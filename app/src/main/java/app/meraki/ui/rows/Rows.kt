@@ -210,7 +210,7 @@ fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: (() -> Un
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (onResolve != null) Chip(stringResource(R.string.miss_do_now), false, onResolve)
-            if (onSchedule != null) Chip(stringResource(R.string.miss_schedule), false, onSchedule)
+            if (onSchedule != null) Chip(stringResource(R.string.miss_options), false, onSchedule)
         }
     }
 }

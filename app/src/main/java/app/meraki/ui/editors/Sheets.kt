@@ -247,33 +247,7 @@ private fun MissContent(miss: Miss, data: MerakiData, repo: MerakiRepository, to
         stringResource(R.string.miss_sheet_body, miss.day.weekdayName() + ", " + miss.day.dayMonth(), app.meraki.ui.rows.makeUpWhen(miss, data, today), end.weekdayName()),
         style = Meraki.type.support, color = Meraki.colors.ink2,
     )
-    // Só os dias que restam na semana da falta (D-033): a reposição não atravessa a semana.
-    val days = generateSequence(today) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.toList()
-    if (days.size > 1) {
-        FieldLabel(stringResource(R.string.miss_choose_day))
-        var picked by remember { mutableStateOf(MakeUp.dueOn(data, miss)?.coerceAtLeast(today) ?: end) }
-        ChipRow {
-            days.forEach { d ->
-                val isMakeUpDay = d.dayOfWeek.value in data.settings.makeUpDays
-                Chip(
-                    (if (d == today) stringResource(R.string.day_today) else d.weekdayShort()) + " " + d.dayOfMonth + (if (isMakeUpDay) " ★" else ""),
-                    d == picked,
-                    { picked = d; repo.rescheduleMiss(miss.id, d, miss.makeUpAt) },
-                )
-            }
-        }
-        Text(stringResource(R.string.miss_star_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
-    }
-    FieldLabel(stringResource(R.string.miss_choose_time))
-    var at by remember { mutableStateOf(miss.makeUpAt) }
-    var pickingTime by remember { mutableStateOf(false) }
-    val day = (MakeUp.dueOn(data, miss) ?: end).coerceAtLeast(today)
-    ChipRow {
-        Chip(stringResource(R.string.miss_time_none), at == null, { at = null; repo.rescheduleMiss(miss.id, day, null) })
-        // qualquer horário, escolhido no relógio
-        Chip(at?.hhmm() ?: stringResource(R.string.time_pick), at != null, { pickingTime = true })
-    }
-    if (pickingTime) TimeDialog(at ?: 19 * 60, { m -> at = m; pickingTime = false; repo.rescheduleMiss(miss.id, day, m) }, { pickingTime = false })
+    MakeUpScheduler(miss, data, repo, today)
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
         PillButton(stringResource(R.string.miss_do_now), {
@@ -441,4 +415,37 @@ private fun ExampleLine(icon: PixelIconData, label: Int, text: Int, indent: Int 
             Text(stringResource(text), style = Meraki.type.body, color = Meraki.colors.ink)
         }
     }
+}
+
+/** Dia (só os que restam na semana da falta, D-033) e horário livre para repor. */
+@Composable
+internal fun MakeUpScheduler(miss: Miss, data: MerakiData, repo: MerakiRepository, today: LocalDate) {
+    val end = MakeUp.deadline(data, miss)
+    // Só os dias que restam na semana da falta (D-033): a reposição não atravessa a semana.
+    val days = generateSequence(today) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.toList()
+    if (days.size > 1) {
+        FieldLabel(stringResource(R.string.miss_choose_day))
+        var picked by remember { mutableStateOf(MakeUp.dueOn(data, miss)?.coerceAtLeast(today) ?: end) }
+        ChipRow {
+            days.forEach { d ->
+                val isMakeUpDay = d.dayOfWeek.value in data.settings.makeUpDays
+                Chip(
+                    (if (d == today) stringResource(R.string.day_today) else d.weekdayShort()) + " " + d.dayOfMonth + (if (isMakeUpDay) " ★" else ""),
+                    d == picked,
+                    { picked = d; repo.rescheduleMiss(miss.id, d, miss.makeUpAt) },
+                )
+            }
+        }
+        Text(stringResource(R.string.miss_star_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
+    }
+    FieldLabel(stringResource(R.string.miss_choose_time))
+    var at by remember { mutableStateOf(miss.makeUpAt) }
+    var pickingTime by remember { mutableStateOf(false) }
+    val day = (MakeUp.dueOn(data, miss) ?: end).coerceAtLeast(today)
+    ChipRow {
+        Chip(stringResource(R.string.miss_time_none), at == null, { at = null; repo.rescheduleMiss(miss.id, day, null) })
+        // qualquer horário, escolhido no relógio
+        Chip(at?.hhmm() ?: stringResource(R.string.time_pick), at != null, { pickingTime = true })
+    }
+    if (pickingTime) TimeDialog(at ?: 19 * 60, { m -> at = m; pickingTime = false; repo.rescheduleMiss(miss.id, day, m) }, { pickingTime = false })
 }
