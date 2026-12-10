@@ -561,4 +561,8 @@
     <string name="week_tab_plan">Plano</string>
     <string name="week_tab_makeup">Reposições</string>
     <string name="week_tab_review">Balanço</string>
+    <string name="miss_schedule">Agendar</string>
+    <string name="makeup_of">Reposição de %1$s</string>
+    <string name="makeup_help_day">O que ficou para trás na semana e foi marcado para hoje. Marque o círculo ao repor.</string>
+    <string name="a11y_make_up">Repor %1$s</string>
 </resources>

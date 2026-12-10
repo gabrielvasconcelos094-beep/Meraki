@@ -190,7 +190,7 @@ fun PracticeRow(
 
 /** Uma falta na reposição: o que era, de quando, e o botão para repor agora. */
 @Composable
-fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: (() -> Unit)?, onClick: () -> Unit) {
+fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: (() -> Unit)?, onClick: () -> Unit, onSchedule: (() -> Unit)? = null) {
     val practice = data.practice(miss.practiceId)
     val task = data.task(miss.taskId)
     val title = practice?.title ?: task?.title ?: return
@@ -208,7 +208,41 @@ fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: (() -> Un
                 Text(stringResource(R.string.miss_meta, miss.day.weekdayShort() + " " + miss.day.short(), makeUpWhen(miss, data, today)), style = Meraki.type.support, color = Meraki.colors.ink2)
             }
         }
-        if (onResolve != null) Chip(stringResource(R.string.miss_do_now), false, onResolve)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (onResolve != null) Chip(stringResource(R.string.miss_do_now), false, onResolve)
+            if (onSchedule != null) Chip(stringResource(R.string.miss_schedule), false, onSchedule)
+        }
+    }
+}
+
+/**
+ * Uma reposição no dia de repor, com a cara de uma prática do dia: planta, quadradinhos da semana
+ * e o círculo para marcar. Só uma linha avisa que é reposição (e de qual dia). Marcar repõe hoje;
+ * num dia que ainda vem, o círculo fica apagado.
+ */
+@Composable
+fun MakeUpRow(miss: Miss, data: MerakiData, day: LocalDate, today: LocalDate, onResolve: (() -> Unit)?, onClick: () -> Unit) {
+    val practice = data.practice(miss.practiceId)
+    val task = data.task(miss.taskId)
+    val title = practice?.title ?: task?.title ?: return
+    val color = practice?.let { data.colorOf(it) } ?: data.colorOf(data.project(task?.projectId))
+    val areaId = practice?.let { data.areaIdOf(it) } ?: task?.let { data.areaIdOf(it) }
+    val plant = remember(data, day, areaId) { areaId?.let { data.areaPlants(day)[it] } }
+    RowShell(onClick) {
+        Box(Modifier.size(width = 52.dp, height = 60.dp), contentAlignment = Alignment.BottomCenter) {
+            if (plant != null) SpeciesPlant(plant.look(), Modifier.fillMaxSize())
+            else Box(Modifier.padding(bottom = 10.dp).size(36.dp).pixelPanel(Meraki.colors.sunken, Meraki.colors.line, androidx.compose.ui.graphics.Color.Transparent, radius = 9.dp, depth = 0.dp), contentAlignment = Alignment.Center) {
+                PixelIcon(PixelIcons.Flower, Meraki.colors.ink2, size = 20.dp, fill = color.accentColor())
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (practice != null) WeekDots(weekMarks(data, practice, miss.day, today))
+            val time = miss.makeUpAt?.let { " · " + it.hhmm() }.orEmpty()
+            Text(stringResource(R.string.makeup_of, miss.day.weekdayShort() + " " + miss.day.short()) + time, style = Meraki.type.support, color = Meraki.colors.accent)
+        }
+        CheckMark(null, stringResource(R.string.a11y_make_up, title), onResolve ?: {}, enabled = onResolve != null)
     }
 }
 
