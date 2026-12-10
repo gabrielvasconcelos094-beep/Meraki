@@ -228,7 +228,7 @@ Texto livre + **marcadores** (`Tag`) reutilizáveis num "não feito": escolher o
 
 **Substitui D-015 como padrão; D-015 continua valendo como o estilo "Pixel art".**
 
-- Ajustes → Aparência: **Orgânico** (padrão), **Pixel art** (o visual de 0.2–0.3, intacto) e **Jardim ilustrado** (anunciado, ainda não disponível). O estilo muda só a aparência; os dados são os mesmos.
+- Ajustes → Aparência: **Orgânico** (padrão), **Pixel art** (o visual de 0.2–0.3, intacto) e **Jardim ilustrado** (disponível desde a 0.8.3, D-042). O estilo muda só a aparência; os dados são os mesmos.
 - **Orgânico (minimalista escandinavo)**, a partir da logo (folha que vira ✓, círculo dourado aberto, estrela de quatro pontas): papel marfim, oliva da logo como cor de marca, terracota como acento, dourado nos detalhes; paleta dos projetos em tons pastéis naturais (sálvia, manteiga, terracota, rosa suave…), com contraste AA nos textos pequenos. Títulos em **Fraunces** suave (OFL), texto em Figtree. Cartões de cantos macios com borda fina e sombra difusa; botões em cápsula; ícones de traço fino redesenhados; barra de navegação clara flutuante; divisórias e barras de progresso contínuas.
 - **Plantas ilustradas em vetor** (`PlantPainter`): as 15 espécies com silhueta própria, volume em camadas, luz do alto à esquerda, flores e frutos com brilho; mesmos estágios e estados de saúde. Jardim, faixa do Hoje, canteiros dos projetos, bichos (beija-flor, fantasma, chuva de flores, sino) e o PDF também ganharam versão vetorial. O widget acompanha o estilo.
 - **Ícone do app** feito com a logo enviada pelo usuário, sem alterá-la (camada adaptativa sobre o creme da própria logo, e camada monocromática para ícones temáticos).
@@ -337,3 +337,13 @@ Abreviação é para práticas e atividades, que são o que o cronograma, o quad
 ## Princípio · dados pessoais são do usuário ✅ (aprovado pelo usuário)
 
 O Meraki não traz nem cadastra projetos, práticas, atividades ou registros do usuário (por exemplo, o projeto pessoal "Etapa 0"). Isso vale para o código, os dados de exemplo e as migrações. Os dados de exemplo dos testes e das capturas são fictícios e ficam só em `src/test`. Quem cria e configura projetos e práticas é o usuário.
+
+## D-042 · Estilo "Jardim ilustrado" ✅ (pedido do usuário) · desenho 🟡 (proposta)
+
+Terceira opção em Ajustes → Aparência, reservada em D-022. É um livro de jardinagem pintado à mão, sobre a mesma estrutura do Orgânico (mesmas telas, dados e ícones de traço). O que muda:
+- **Cores:** papel de aquarela com fio de névoa verde, tinta verde-floresta no texto, verde-azulado como marca, papoula como acento e manteiga na navegação ativa; versão escura em verde-noite. Paleta de projetos igual à do Orgânico.
+- **Forma:** painéis e botões com contorno de tinta e uma sombra recortada logo abaixo (como numa gravura), cantos mais redondos.
+- **Tipografia:** as mesmas fontes (Fraunces e Figtree), com títulos maiores e mais firmes e rótulos sem espaçamento largo.
+- **Cena do jardim:** luz dourada de fim de tarde, mais raios de sol e mais flores no primeiro plano. Plantas e regras de saúde são as mesmas.
+- PDF e widget usam o visual do Orgânico. A escolha só muda a aparência; fica gravada nas configurações e no backup.
+O desenho segue 🟡 até o usuário aprovar ou pedir ajustes.

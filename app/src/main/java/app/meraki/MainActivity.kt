@@ -42,5 +42,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** O estilo gravado nas configurações, no vocabulário do design system ("ilustrado" ainda não existe). */
-fun VisualStyle.toUiStyle(): UiStyle = if (this == VisualStyle.Pixel) UiStyle.Pixel else UiStyle.Organic
+/** O estilo gravado nas configurações, no vocabulário do design system. */
+fun VisualStyle.toUiStyle(): UiStyle = when (this) {
+    VisualStyle.Pixel -> UiStyle.Pixel
+    VisualStyle.Illustrated -> UiStyle.Illustrated
+    VisualStyle.Organic -> UiStyle.Organic
+}

@@ -41,7 +41,7 @@ object GardenImage {
             garden.plants.any { it.health >= app.meraki.core.model.Health.Sick } -> 1
             else -> 2
         }
-        val spec = GardenSpec(items, garden.wildflowers, care, night)
+        val spec = GardenSpec(items, garden.wildflowers, care, night, illustrated = app.meraki.designsystem.ProjectPalette.style == app.meraki.designsystem.UiStyle.Illustrated)
         val k = WIDTH / UNITS.toFloat()
         val margin = 64f
         val sceneW = WIDTH.toFloat()

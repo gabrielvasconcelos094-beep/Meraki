@@ -33,7 +33,7 @@ object Spacing {
  * Linguagem visual do app. Orgânico (minimalista escandinavo) é o padrão; pixel art é o estilo
  * das versões 0.1–0.3, preservado como opção.
  */
-enum class UiStyle { Organic, Pixel }
+enum class UiStyle { Organic, Pixel, Illustrated }
 
 val LocalUiStyle = staticCompositionLocalOf { UiStyle.Organic }
 
@@ -49,6 +49,8 @@ object Meraki {
         @Composable get() = LocalUiStyle.current
     val isPixel: Boolean
         @Composable get() = LocalUiStyle.current == UiStyle.Pixel
+    val isIllustrated: Boolean
+        @Composable get() = LocalUiStyle.current == UiStyle.Illustrated
 }
 
 @Composable
@@ -59,8 +61,10 @@ fun MerakiTheme(
 ) {
     // A paleta dos projetos é lida também fora da composição (PDF, widget): fica num campo global.
     ProjectPalette.style = style
-    val organic = style == UiStyle.Organic
+    val organic = style != UiStyle.Pixel
     val colors = when {
+        style == UiStyle.Illustrated && darkTheme -> IllustratedDarkColors
+        style == UiStyle.Illustrated -> IllustratedLightColors
         organic && darkTheme -> OrganicDarkColors
         organic -> OrganicLightColors
         darkTheme -> DarkColors
@@ -81,7 +85,7 @@ fun MerakiTheme(
     }
     CompositionLocalProvider(
         LocalMerakiColors provides colors,
-        LocalMerakiTypography provides if (organic) OrganicTypography else DefaultTypography,
+        LocalMerakiTypography provides when (style) { UiStyle.Illustrated -> IllustratedTypography; UiStyle.Organic -> OrganicTypography; UiStyle.Pixel -> DefaultTypography },
         LocalUiStyle provides style,
     ) {
         MaterialTheme(colorScheme = scheme, content = content)

@@ -132,7 +132,8 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
                 drawImage(image, dstOffset = IntOffset(left, 0), dstSize = IntSize(w * scale, h * scale), filterQuality = FilterQuality.None)
             }
         } else {
-            val spec = remember(items, care, night, garden.wildflowers) { GardenSpec(items, garden.wildflowers, care, night) }
+            val illustrated = Meraki.isIllustrated
+            val spec = remember(items, care, night, garden.wildflowers, illustrated) { GardenSpec(items, garden.wildflowers, care, night, illustrated = illustrated) }
             Canvas(Modifier.fillMaxWidth().height(unit * h)) {
                 OrganicScenes.garden(this, w, h, scale.toFloat(), left.toFloat(), spec, slots)
             }

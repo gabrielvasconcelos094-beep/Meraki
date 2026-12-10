@@ -74,6 +74,13 @@ val OrganicTypography = MerakiTypography(
     tag = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.8.sp),
 )
 
+/** Jardim ilustrado: títulos maiores e mais firmes, como de capítulo de livro; rótulos sem versalete. */
+val IllustratedTypography = OrganicTypography.copy(
+    display = OrganicTypography.display.copy(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold),
+    title = OrganicTypography.title.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+    tag = OrganicTypography.tag.copy(letterSpacing = 0.2.sp),
+)
+
 /** Números e rótulos curtos, no estilo visual em uso. */
 val PixelLabel: TextStyle
     @Composable get() = Meraki.type.tag

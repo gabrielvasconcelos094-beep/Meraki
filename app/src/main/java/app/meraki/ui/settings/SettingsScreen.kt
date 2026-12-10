@@ -87,7 +87,9 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
                 repo.updateSettings { it.copy(style = VisualStyle.Pixel) }
             }
             Divider()
-            StyleOption(stringResource(R.string.style_illustrated), stringResource(R.string.style_illustrated_body), false, false) {}
+            StyleOption(stringResource(R.string.style_illustrated), stringResource(R.string.style_illustrated_body), st.style == VisualStyle.Illustrated, true) {
+                repo.updateSettings { it.copy(style = VisualStyle.Illustrated) }
+            }
         }
 
         SectionLabel(stringResource(R.string.settings_day_title), icon = PixelIcons.Today)

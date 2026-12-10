@@ -445,7 +445,7 @@
     <string name="style_pixel">Pixel art</string>
     <string name="style_pixel_body">O visual das primeiras versões, com plantas em pixels.</string>
     <string name="style_illustrated">Jardim ilustrado</string>
-    <string name="style_illustrated_body">Em breve.</string>
+    <string name="style_illustrated_body">Como um livro de jardinagem pintado à mão: contornos de tinta, verdes profundos e um jardim em luz dourada.</string>
     <string name="settings_day_title">Virada do dia</string>
     <string name="settings_day_body">Quando o Meraki passa para o dia seguinte. Quem dorme tarde pode deixar a madrugada contar como o dia anterior.</string>
     <string name="settings_day_midnight">Meia-noite</string>

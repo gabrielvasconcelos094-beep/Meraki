@@ -107,6 +107,16 @@ class RepositoryTest {
         assertEquals(h, again.scheduleHistory.filter { it.practiceId == "piano" }.sortedBy { it.from })
     }
 
+    @Test fun illustratedStyleSurvivesRestartAndBackup() {
+        val dir = folder.newFolder()
+        val r = repo(dir)
+        r.updateSettings { it.copy(style = app.meraki.core.model.VisualStyle.Illustrated) }
+        assertEquals(app.meraki.core.model.VisualStyle.Illustrated, repo(dir).data.value.settings.style)
+        val text = Backup.export(r.data.value, "0.8.3", SampleData.now)
+        val parsed = (Backup.parse(text) as BackupResult.Ok).backup
+        assertEquals(app.meraki.core.model.VisualStyle.Illustrated, parsed.data.settings.style)
+    }
+
     @Test fun garbageIsNotABackup() {
         assertEquals(BackupResult.NotABackup, Backup.parse("{\"hello\": 1}"))
         assertEquals(BackupResult.NotABackup, Backup.parse("não é json"))

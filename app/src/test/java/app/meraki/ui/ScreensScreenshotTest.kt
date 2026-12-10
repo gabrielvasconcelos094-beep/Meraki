@@ -45,7 +45,7 @@ class ScreensScreenshotTest {
         compose.setContent {
             MerakiTheme(darkTheme = dark, style = style) { MerakiApp(repo, fixedToday = SampleData.today, initial = destination, open = open) }
         }
-        val theme = (if (style == UiStyle.Pixel) "pixel-" else "") + (if (dark) "escuro" else "claro")
+        val theme = (when (style) { UiStyle.Pixel -> "pixel-"; UiStyle.Illustrated -> "ilustrado-"; else -> "" }) + (if (dark) "escuro" else "claro")
         val suffix = if (empty) "-vazio" else ""
         val file = "screenshots/${name ?: destination.name.lowercase()}-$theme$suffix.png"
         // A vergonha abre por cima de tudo (outra janela): captura a tela inteira.
@@ -72,6 +72,10 @@ class ScreensScreenshotTest {
         compose.onNodeWithContentDescription("Não feito").performClick()
     }
     @Test fun todayPixel() = capture(Destination.Today, dark = false, style = UiStyle.Pixel)
+    @Test fun todayIllustrated() = capture(Destination.Today, dark = false, style = UiStyle.Illustrated)
+    @Test fun gardenIllustrated() = capture(Destination.Garden, dark = false, style = UiStyle.Illustrated)
+    @Test fun gardenIllustratedDark() = capture(Destination.Garden, dark = true, style = UiStyle.Illustrated)
+    @Test fun projectsIllustrated() = capture(Destination.Projects, dark = false, style = UiStyle.Illustrated)
     @Test fun gardenPixel() = capture(Destination.Garden, dark = false, style = UiStyle.Pixel)
     @Test fun settingsLight() = capture(Destination.Today, dark = false, name = "ajustes") {
         compose.onNodeWithContentDescription("Ajustes").performClick()

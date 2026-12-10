@@ -18,7 +18,7 @@ sealed interface SceneItem {
 data class SceneSlot(val item: SceneItem, val x: Int, val y: Int, val w: Int, val h: Int)
 
 /** 0 = descansando, 1 = brotando, 2 = crescendo, 3 = florido. */
-data class GardenSpec(val items: List<SceneItem>, val wildflowers: Int, val care: Int, val night: Boolean, val seed: Long = 7L)
+data class GardenSpec(val items: List<SceneItem>, val wildflowers: Int, val care: Int, val night: Boolean, val seed: Long = 7L, val illustrated: Boolean = false)
 
 private object Pal {
     val skyTop = px(0x9ED3EA); val skyBottom = px(0xDDF1F0)

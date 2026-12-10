@@ -60,6 +60,8 @@ import app.meraki.designsystem.*
 fun Modifier.pixelPanel(background: Color, border: Color, shadow: Color, radius: Dp = 14.dp, depth: Dp = 4.dp, borderWidth: Dp = 2.dp): Modifier = composed {
     if (LocalUiStyle.current == UiStyle.Pixel) {
         hardPanel(background, border, shadow, radius, depth, borderWidth)
+    } else if (LocalUiStyle.current == UiStyle.Illustrated) {
+        inkedPanel(background, Meraki.colors.ink, styledRadius(radius), if (shadow.alpha == 0f || depth == 0.dp) 0.dp else depth, Meraki.colors.isDark)
     } else {
         softPanel(background, border, if (shadow.alpha == 0f || depth == 0.dp) null else Meraki.colors.shadow, styledRadius(radius), depth, borderWidth, Meraki.colors.isDark)
     }
@@ -74,6 +76,19 @@ private fun Modifier.hardPanel(background: Color, border: Color, shadow: Color, 
             drawRoundRect(background, cornerRadius = r)
             val bw = borderWidth.toPx()
             if (bw > 0f) drawRoundRect(border, topLeft = Offset(bw / 2, bw / 2), size = Size(size.width - bw, size.height - bw), cornerRadius = CornerRadius(radius.toPx() - bw / 2), style = Stroke(bw))
+        }
+
+/** Jardim ilustrado: contorno de tinta e uma sombra recortada logo abaixo, como numa gravura. */
+private fun Modifier.inkedPanel(background: Color, ink: Color, radius: Dp, depth: Dp, dark: Boolean): Modifier =
+    this
+        .padding(bottom = depth / 2)
+        .drawBehind {
+            val r = radius.toPx()
+            val d = (depth / 2).toPx().coerceAtLeast(0f)
+            if (d > 0f) drawRoundRect(ink.copy(alpha = if (dark) 0.5f else 0.16f), topLeft = Offset(0f, d), size = size, cornerRadius = CornerRadius(r))
+            drawRoundRect(background, cornerRadius = CornerRadius(r))
+            val bw = 1.5.dp.toPx()
+            drawRoundRect(ink.copy(alpha = if (dark) 0.45f else 0.55f), topLeft = Offset(bw / 2, bw / 2), size = Size(size.width - bw, size.height - bw), cornerRadius = CornerRadius(r - bw / 2), style = Stroke(bw))
         }
 
 private fun Modifier.softPanel(background: Color, border: Color, shadow: Color?, radius: Dp, depth: Dp, borderWidth: Dp, dark: Boolean): Modifier =
@@ -97,7 +112,7 @@ private fun Modifier.softPanel(background: Color, border: Color, shadow: Color?,
 
 /** Raio de canto no estilo em uso: o orgânico arredonda mais. */
 @Composable
-fun styledRadius(radius: Dp): Dp = if (LocalUiStyle.current == UiStyle.Pixel) radius else if (radius >= 20.dp) radius else radius + 5.dp
+fun styledRadius(radius: Dp): Dp = if (LocalUiStyle.current == UiStyle.Pixel) radius else if (LocalUiStyle.current == UiStyle.Illustrated) radius + 8.dp else if (radius >= 20.dp) radius else radius + 5.dp
 
 /** Forma de recorte que acompanha [pixelPanel], para o toque não vazar dos cantos. */
 @Composable

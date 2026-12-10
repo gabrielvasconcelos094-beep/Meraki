@@ -103,8 +103,9 @@ object OrganicScenes {
         val wallBase = (GardenScene.LAWN_TOP - 6) * k
 
         // --- céu ---
-        val skyTop = when { night -> c(0x1A2638); grey -> c(0xC6CBC7); else -> c(0xB9D9E4) }
-        val skyBottom = when { night -> c(0x36485E); grey -> c(0xE2E0D8); else -> c(0xF4EEDA) }
+        val gold = spec.illustrated && !night && !grey
+        val skyTop = when { night -> c(0x1A2638); grey -> c(0xC6CBC7); gold -> c(0x9CCBD2); else -> c(0xB9D9E4) }
+        val skyBottom = when { night -> c(0x36485E); grey -> c(0xE2E0D8); gold -> c(0xFBE3A8); else -> c(0xF4EEDA) }
         drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom), 0f, wallTop), Offset.Zero, Size(w, wallTop + 2 * k))
         if (night) {
             repeat((w / (8 * k)).toInt()) { drawCircle(c(0xFFF7D0).copy(alpha = 0.35f + r.nextFloat() * 0.6f), (0.2f + r.nextFloat() * 0.3f) * k, Offset(r.nextFloat() * w, r.nextFloat() * wallTop * 0.6f)) }
@@ -360,8 +361,8 @@ object OrganicScenes {
         // --- primeiro plano: uma faixa de flores e capim alto na borda de baixo (mais cheia quanto mais cuidado) ---
         run {
             val stems = when { night -> c(0x2C4A3A); grey -> c(0x7C8A68); else -> c(0x4F7F45) }
-            val petals = if (night) listOf(c(0x8F86B8), c(0xB9B2C9), c(0xC9B27A)) else listOf(c(0xA797D6), c(0xF3F0E4), c(0xF2C94C), c(0xE7A0B0))
-            val count = (w / k * (0.16f + 0.1f * spec.care)).toInt()
+            val petals = if (night) listOf(c(0x8F86B8), c(0xB9B2C9), c(0xC9B27A)) else if (spec.illustrated) listOf(c(0xA797D6), c(0xF3F0E4), c(0xF2C94C), c(0xE9604A), c(0xE9604A)) else listOf(c(0xA797D6), c(0xF3F0E4), c(0xF2C94C), c(0xE7A0B0))
+            val count = (w / k * (0.16f + 0.1f * spec.care) * (if (spec.illustrated) 1.6f else 1f)).toInt()
             repeat(count) {
                 val x = r.nextFloat() * w
                 if (kotlin.math.abs(x - pathX) < 7 * k || x < 16 * k || x > w - 16 * k) return@repeat
@@ -375,7 +376,7 @@ object OrganicScenes {
         // raios de sol que atravessam a copa além do muro, bem leves
         if (!night && !grey) {
             val sunX = w * 0.12f
-            listOf(0.0f to 0.07f, 0.5f to 0.05f, 1.0f to 0.04f).forEach { (t, a) ->
+            (if (spec.illustrated) listOf(0.0f to 0.12f, 0.35f to 0.09f, 0.7f to 0.07f, 1.0f to 0.06f, 1.4f to 0.04f) else listOf(0.0f to 0.07f, 0.5f to 0.05f, 1.0f to 0.04f)).forEach { (t, a) ->
                 val x0 = sunX + t * w * 0.22f
                 val ray = Path().apply {
                     moveTo(x0, wallTop); lineTo(x0 + 7 * k, wallTop)
@@ -413,6 +414,8 @@ object OrganicScenes {
         val center = Offset(w / 2, h * 0.55f)
         drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = if (night) 0.28f else 0.12f)), center, maxOf(w, h) * 0.75f), Offset.Zero, Size(w, h))
         if (grey) drawRect(c(0x8C8C80).copy(alpha = 0.12f), Offset.Zero, Size(w, h))
+        // luz dourada do fim de tarde sobre a pintura
+        if (gold) drawRect(Brush.verticalGradient(listOf(c(0xFFD98A).copy(alpha = 0.16f), Color.Transparent, c(0x1F5A4A).copy(alpha = 0.10f)), 0f, h), Offset.Zero, Size(w, h))
     }
 
     /** Hibisco de cinco pétalas largas, com a coluna de estames. */

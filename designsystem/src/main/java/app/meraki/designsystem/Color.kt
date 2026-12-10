@@ -109,6 +109,51 @@ val OrganicDarkColors = MerakiColors(
     isDark = true,
 )
 
+/**
+ * Estilo "Jardim ilustrado": uma ilustração de livro de jardinagem à guache. Papel de aquarela com
+ * um fio de névoa verde, tinta verde-floresta no lugar do marrom-oliva, verde-azulado como marca e
+ * papoula como acento; contornos de tinta nos painéis.
+ */
+val IllustratedLightColors = MerakiColors(
+    ground = Color(0xFFE9F0E3),
+    surface = Color(0xFFFCFAEF),
+    sunken = Color(0xFFDDE8D6),
+    line = Color(0xFFB5C7AE),
+    lineInCard = Color(0xFFE1E8D5),
+    ink = Color(0xFF1C3328),
+    ink2 = Color(0xFF3F5849),
+    ink3 = Color(0xFF55695B),
+    brand = Color(0xFF23694F),
+    onBrand = Color(0xFFFCFAEF),
+    navBackground = Color(0xFFFCFAEF),
+    navContent = Color(0xFF55695B),
+    navActiveBackground = Color(0xFFF6E3A0),
+    navActiveContent = Color(0xFF1C3328),
+    shadow = Color(0xFF1C3328),
+    accent = Color(0xFFC8412F),
+    isDark = false,
+)
+
+val IllustratedDarkColors = MerakiColors(
+    ground = Color(0xFF12201C),
+    surface = Color(0xFF1B2D27),
+    sunken = Color(0xFF22372F),
+    line = Color(0xFF3B5A4D),
+    lineInCard = Color(0xFF2A4137),
+    ink = Color(0xFFF1EEDC),
+    ink2 = Color(0xFFC3D0C2),
+    ink3 = Color(0xFF98AB9C),
+    brand = Color(0xFF8FD0AE),
+    onBrand = Color(0xFF12201C),
+    navBackground = Color(0xFF1F342C),
+    navContent = Color(0xFFA7B8AA),
+    navActiveBackground = Color(0xFF4A5A2E),
+    navActiveContent = Color(0xFFF6E3A0),
+    shadow = Color(0xFF000000),
+    accent = Color(0xFFF08A73),
+    isDark = true,
+)
+
 /** Uma cor de projeto, com seus quatro tons. */
 @Immutable
 data class ProjectColor(
