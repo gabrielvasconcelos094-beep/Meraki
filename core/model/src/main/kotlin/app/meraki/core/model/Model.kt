@@ -289,6 +289,19 @@ data class Tag(
     val deletedAt: Instant? = null,
 )
 
+/**
+ * Horários fixos de uma prática a partir de [from] (D-038). O vigente num dia é o último registro
+ * com [from] até aquele dia; antes do primeiro, o horário é desconhecido.
+ */
+@Serializable
+data class ScheduleRecord(
+    val id: String,
+    val practiceId: String,
+    val from: LocalDate,
+    val slots: List<Slot> = emptyList(),
+    val createdAt: Instant,
+)
+
 /** Estilo visual do app. */
 @Serializable
 enum class VisualStyle { Organic, Pixel, Illustrated }
@@ -326,6 +339,11 @@ data class MerakiData(
     val misses: List<Miss> = emptyList(),
     val skips: List<Skip> = emptyList(),
     val tags: List<Tag> = emptyList(),
+    /**
+     * Histórico dos horários fixos das práticas (só se acrescenta; D-038). Sem registro para um dia,
+     * o horário daquele dia é desconhecido e não entra nas análises de horário.
+     */
+    val scheduleHistory: List<ScheduleRecord> = emptyList(),
     /** Último dia já encerrado (o que ficou sem marcação virou falta). Nulo: ainda não começou. */
     val closedThrough: LocalDate? = null,
     val settings: Settings = Settings(),
@@ -368,7 +386,7 @@ data class MerakiData(
     fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
 
     companion object {
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 5
         const val NEUTRAL_COLOR = "neutro"
     }
 }

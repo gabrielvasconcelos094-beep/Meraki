@@ -126,7 +126,7 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
                     Text(stringResource(R.string.makeup_nothing), style = Meraki.type.support, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
                 }
             }
-            else -> Review(data, summary, weekStart, today)
+            else -> Balanco(data, weekStart, today) { Review(data, summary, weekStart, today) }
         }
         PillButton(stringResource(R.string.schedule_open), actions::openSchedule, primary = false, icon = PixelIcons.Print)
     }

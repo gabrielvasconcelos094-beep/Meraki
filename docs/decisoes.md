@@ -307,3 +307,25 @@ Uma linha na tela do projeto ("Esta semana: 50% até hoje (1 de 2)"), separada d
 
 O canteiro de madeira dos projetos era da época em que cada projeto era um canteiro (D-014). Desde D-034 quem cresce é a planta da **área**. Por isso o cartão e o cabeçalho do projeto passam a mostrar a **espécie da área do projeto**, igual à do Jardim (mesmo estágio e mesma saúde). Projeto só planejado aparece como broto; projeto concluído, no auge. Projeto sem área mostra o vaso com a muda. A cor do projeto continua no cartão, nas barras e nos rótulos. O andamento das atividades segue na barra de progresso: a planta não mostra um segundo número.
 Alternativa descartada por ora: cada projeto crescer a própria planta (dois critérios de crescimento para a mesma espécie confundiriam o Jardim).
+
+## D-037 · Balanço: análises do período 🟡 (proposta, pedido do usuário)
+
+A aba Balanço ganha quatro leituras: **Resumo** (a revisão da semana, como antes), **Marcadores**, **Por item** e **Horários**, com período (4, 12 ou 26 semanas) e, quando faz sentido, área. Tudo é calculado dos registros por `Insights` (`:core:model`), sem gravar nada novo além do histórico de horários (D-038).
+- **Só o que está decidido entra.** Contam dias até ontem. Uma falta de semana ainda aberta, que pode ser reposta, só entra quando a semana fecha. Dia neutro sai (mesma regra do `Progress`); a soma de feito e devido de uma semana fechada é igual à da aba Semana (há teste de reconciliação).
+- **"Parcialmente realizada"** não existe no modelo, então é lido de dois fatos: *reposta depois* (sessão com `makeUpFor`) e, nas práticas N× por semana, a semana que ficou abaixo da meta (visível na série semanal). A taxa de realização conta feito e reposto; o "no próprio dia" aparece à parte.
+- **Marcadores só existem nas faltas.** Por isso não há "taxa de realização por marcador" (seria 0 por construção). Cada marcador mostra: faltas, itens atingidos, parte das faltas com marcador e **taxa de reposição** (repostas ÷ decididas). Faltas sem marcador (à mão) e sem registro (automáticas) aparecem separadas, para a lista não parecer negligência do usuário. Uma falta pode ter vários marcadores: as partes somam mais de 100%.
+- **Estatística:** toda taxa aparece com n; intervalo de Wilson de 95%; abaixo de 8 ocorrências a linha fica em cinza, sem ranking por taxa e sem conclusão. O ranking de marcadores é por contagem.
+- **"Atividade ou ação"** lido como projeto ou prática; uma atividade avulsa tem uma só ocorrência e entra pelo projeto.
+- **Linguagem:** os números descrevem associação ("coincidiu"), nunca causa.
+
+## D-038 · Histórico de horários 🟡 (proposta; esquema 5)
+
+Antes só valia o horário atual: salvar uma prática sobrescrevia `slots`. Agora cada mudança de horário fixo acrescenta um `ScheduleRecord` (prática, a partir de que dia, horários). Só se acrescenta; mudar o nome não gera registro; várias mudanças no mesmo dia viram uma. A migração 4 → 5 (também na restauração de backup) cria **um** primeiro registro por prática, datado do dia da migração. **Antes disso o horário é desconhecido** e não entra nas análises de horário (a tela diz quantas ocorrências ficaram de fora); preencher o passado com o horário atual seria inventar. O horário de uma atividade avulsa é o último planejado (`startMinute`): ela ocorre uma vez. Não se usa a hora do registro (`Entry.at`): ela diz quando se marcou, não quando se fez.
+
+## D-039 · Horário fixo × sem horário 🟡 (proposta)
+
+Compara-se a taxa de realização das ocorrências com e sem horário fixo no dia, só onde o horário é conhecido. Como práticas diferentes diferem em muito mais do que o horário, a comparação mais honesta é a **mesma prática antes e depois** de mudar; ela vem logo abaixo, junto das faixas do dia. Práticas "N× por semana" ficam de fora (não têm dia devido, D-029) e a tela diz quantas.
+
+## D-040 · Gráficos do Balanço 🟡 (proposta)
+
+Barras semanais de feito ÷ devido (a semana em curso em tom claro, porque não fechou) com uma linha tracejada na semana em que o horário mudou; barras de faltas por semana. Desenhados com os mesmos componentes e cores do app (cantos macios, `brand`; cinza para pouca amostra).

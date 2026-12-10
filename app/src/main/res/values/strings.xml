@@ -570,4 +570,93 @@
     <string name="week_tasks_none">Nenhuma atividade com data nesta semana.</string>
     <string name="miss_options">Repor…</string>
     <string name="mark_schedule_title">Agendar reposição</string>
+
+    <!-- Balanço: análises do período -->
+    <string name="insight_view_summary">Resumo</string>
+    <string name="insight_weeks_short">%d sem</string>
+    <string name="insight_view_tags">Marcadores</string>
+    <string name="insight_view_item">Por item</string>
+    <string name="insight_view_time">Horários</string>
+    <plurals name="insight_weeks">
+        <item quantity="one">%d semana</item>
+        <item quantity="other">%d semanas</item>
+    </plurals>
+    <string name="insight_all_areas">Todas as áreas</string>
+    <string name="insight_tags_title">O que mais atrapalhou</string>
+    <string name="insight_tags_help">Os marcadores ficam nas faltas, então esta lista mostra o que aparece junto das faltas. É um retrato, não uma explicação do motivo.</string>
+    <string name="insight_no_misses">Nenhuma falta neste período.</string>
+    <string name="insight_no_tags">Ainda não há marcadores nas faltas. Ao registrar um “não feito”, marque o que atrapalhou.</string>
+    <string name="insight_misses">faltas</string>
+    <string name="insight_tagged">com marcador</string>
+    <string name="insight_untagged">sem marcador</string>
+    <string name="insight_automatic">sem registro</string>
+    <string name="insight_coverage_help">“Sem registro” são dias que fecharam sem marcação. Quanto mais faltas com marcador, mais confiável a lista.</string>
+    <plurals name="insight_n_misses">
+        <item quantity="one">%d falta</item>
+        <item quantity="other">%d faltas</item>
+    </plurals>
+    <plurals name="insight_n_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d itens</item>
+    </plurals>
+    <string name="insight_share">%d%% das faltas com marcador</string>
+    <string name="insight_makeup_none">nenhuma falta decidida ainda</string>
+    <string name="insight_makeup_few">repostas %1$d de %2$d</string>
+    <string name="insight_makeup_rate">repostas %1$d de %2$d (%3$d%%)</string>
+    <string name="insight_where">Onde apareceu</string>
+    <string name="insight_over_time">Faltas por semana</string>
+    <string name="insight_tags_footer">Uma falta pode ter vários marcadores, por isso as porcentagens somam mais de 100%. Toque num marcador para ver onde ele aparece. Em cinza, o que tem menos de 8 casos: é só um indício.</string>
+    <string name="insight_item_title">Histórico de um item</string>
+    <string name="insight_item_help">Escolha um projeto ou uma prática para ver como foram as semanas e o que mais aparece nas faltas.</string>
+    <string name="insight_pick_item">Escolha um item acima.</string>
+    <string name="insight_item_nodata">Ainda não há semanas fechadas com algo devido neste período.</string>
+    <string name="insight_low_sample">Poucos dados: ainda é cedo para tirar conclusão.</string>
+    <string name="insight_rate_line">%1$d%% (%2$d de %3$d)</string>
+    <string name="insight_rate_few">%1$d de %2$d</string>
+    <string name="insight_bars_help">Cada barra é uma semana: feito ÷ devido. A semana em curso aparece clara, porque ainda não fechou.</string>
+    <string name="insight_change_line">Horário mudou em %1$s: %2$s</string>
+    <string name="insight_hard_title">O que dificultou</string>
+    <string name="insight_item_no_misses">Nenhuma falta deste item no período.</string>
+    <string name="insight_without_tag">%d sem marcador</string>
+    <string name="insight_tag_in_item">%1$d de %2$d faltas</string>
+    <string name="insight_time_title">Horários e resultados</string>
+    <string name="insight_time_help">Compara o que foi feito com o horário planejado para aquele dia. Só entram dias em que o horário estava registrado.</string>
+    <string name="insight_time_empty">Ainda não há ocorrências fechadas neste período.</string>
+    <string name="insight_fixed_title">Com horário fixo ou sem horário</string>
+    <string name="insight_fixed">Com horário fixo</string>
+    <string name="insight_free">Sem horário fixo</string>
+    <string name="insight_n_occurrences">%d ocorrências</string>
+    <string name="insight_interval">entre %1$d%% e %2$d%%</string>
+    <string name="insight_verdict_few">Poucas ocorrências em um dos lados: ainda não dá para comparar.</string>
+    <string name="insight_verdict_diff">A diferença é maior do que a oscilação esperada para essas quantidades.</string>
+    <string name="insight_verdict_same">Não há diferença que se destaque com o que já foi registrado.</string>
+    <string name="insight_same_item">As mesmas práticas, nos dois regimes</string>
+    <string name="insight_same_item_line">fixo %1$d%% (%2$d) · sem %3$d%% (%4$d)</string>
+    <plurals name="insight_unknown_time">
+        <item quantity="one">%d ocorrência ficou de fora: o horário dela não estava registrado.</item>
+        <item quantity="other">%d ocorrências ficaram de fora: o horário delas não estava registrado.</item>
+    </plurals>
+    <plurals name="insight_times_excluded">
+        <item quantity="one">%d prática “N× por semana” não entra: não tem um dia devido.</item>
+        <item quantity="other">%d práticas “N× por semana” não entram: não têm um dia devido.</item>
+    </plurals>
+    <string name="insight_confound">Isto descreve o que coincidiu, não o que causou. Práticas diferentes têm horários e dificuldades diferentes.</string>
+    <string name="insight_band_title">Por faixa do dia</string>
+    <string name="insight_band_empty">Nenhuma ocorrência com horário fixo no período.</string>
+    <string name="insight_band_help">Só ocorrências com horário fixo. Faixas com menos de 8 ocorrências aparecem apagadas.</string>
+    <string name="band_dawn">Madrugada (até 6h)</string>
+    <string name="band_morning">Manhã cedo (6h–9h)</string>
+    <string name="band_late_morning">Fim da manhã (9h–12h)</string>
+    <string name="band_midday">Começo da tarde (12h–15h)</string>
+    <string name="band_afternoon">Fim da tarde (15h–18h)</string>
+    <string name="band_evening">Noite (18h–21h)</string>
+    <string name="band_night">Tarde da noite (depois das 21h)</string>
+    <string name="insight_changes_title">Mudanças de horário</string>
+    <string name="insight_changes_empty">Quando você mudar o horário de uma prática, o antes e o depois aparecem aqui.</string>
+    <string name="insight_changes_pick">Escolha uma prática para ver o antes e o depois.</string>
+    <string name="insight_period_line">De %1$s até %2$s: %3$s</string>
+    <string name="insight_now">hoje</string>
+    <string name="insight_period_none">sem ocorrências fechadas</string>
+    <string name="insight_on_the_day">%d%% no próprio dia</string>
+    <string name="insight_changes_help">As linhas tracejadas marcam as semanas em que o horário mudou. Outras coisas também mudam ao longo do tempo, então compare com cuidado.</string>
 </resources>

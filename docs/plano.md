@@ -106,6 +106,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 - **Projetos:** o canteiro de madeira saiu; o cartão e o cabeçalho mostram a planta da área (D-036 🟡).
 - **Microinterações:** botões, chips e o círculo de registro afundam ao toque e dão um estalinho tátil; o círculo pula ao registrar e muda de cor suavemente; as barras de progresso animam.
 
+### 0.8.0 — Balanço com análises (D-037 a D-040 🟡)
+
+- **Marcadores**, **Por item** e **Horários** dentro do Balanço, com período e área; amostras pequenas aparecem em cinza e sem conclusão.
+- **Histórico de horários** (esquema 5): cada mudança de horário de uma prática é guardada; o passado anterior ao histórico fica como desconhecido.
+- Testes: reconciliação com a porcentagem da Semana, Wilson, histórico, migração e restauração de backup antigo, fluxo pela interface e capturas (`balanco-*.png`).
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

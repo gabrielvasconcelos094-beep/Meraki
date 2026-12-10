@@ -92,4 +92,34 @@ object SampleData {
         val misses = (1..4).map { w -> Miss(id = "d$w", day = monday.minusWeeks(w.toLong()).plusDays(1), practiceId = "piano", createdAt = t0, updatedAt = t0) }
         data.copy(entries = data.entries.filter { it.practiceId != "piano" && it.projectId != "piano" }, tasks = data.tasks.filter { it.projectId != "piano" }, misses = misses)
     }
+
+    /**
+     * Para as telas de análise do Balanço: marcadores nas faltas, uma mudança de horário do piano
+     * (19h → 7h30) e uma leitura que passou de sem horário a 22h, para comparar o antes e o depois.
+     */
+    val insights: MerakiData by lazy {
+        val monday = today.with(DayOfWeek.MONDAY)
+        val tags = listOf("Cansaço", "Visita", "Trabalho", "Chuva").mapIndexed { i, n -> Tag("tag$i", n, t0, t0) }
+        fun rec(p: String, n: Int, from: LocalDate, slots: List<Slot>) = ScheduleRecord("$p-h$n", p, from, slots, t0)
+        val history = listOf(
+            rec("corrida", 1, today.minusWeeks(8), slots(listOf(1, 3, 5), 6 * 60 + 30, 45)),
+            rec("piano", 1, today.minusWeeks(5), slots(listOf(2, 4), 19 * 60, 60)),
+            rec("piano", 2, monday.minusWeeks(2), slots(listOf(2, 4), 7 * 60 + 30, 60)),
+            rec("leitura", 1, today.minusWeeks(6), emptyList()),
+            rec("leitura", 2, monday.minusWeeks(3), slots((1..7).toList(), 22 * 60, 30)),
+        )
+        // Leitura: dias sem sessão (de 5 em 5) ficam como falta, com motivos variados.
+        val reasons = listOf(listOf("tag0"), listOf("tag1"), listOf("tag0", "tag2"), emptyList(), listOf("tag0"), listOf("tag3"), listOf("tag0"), listOf("tag2"))
+        val readingMisses = (1..8).map { k ->
+            val d = today.minusDays(5L * k)
+            Miss(id = "r$k", day = d, practiceId = "leitura", tagIds = reasons[k - 1], auto = reasons[k - 1].isEmpty(),
+                resolvedOn = if (k % 3 == 0) d.plusDays(1) else null, expiredOn = if (k % 3 != 0) d.with(DayOfWeek.SUNDAY).plusDays(0) else null,
+                createdAt = t0, updatedAt = t0)
+        }
+        val pianoMisses = (1..5).map { k ->
+            val d = monday.minusWeeks(k.toLong()).plusDays(3)
+            Miss(id = "pm$k", day = d, practiceId = "piano", tagIds = if (k % 2 == 0) listOf("tag1") else listOf("tag0", "tag2"), expiredOn = d.with(DayOfWeek.SUNDAY), createdAt = t0, updatedAt = t0)
+        }
+        data.copy(tags = tags, scheduleHistory = history, misses = data.misses + readingMisses + pianoMisses)
+    }
 }

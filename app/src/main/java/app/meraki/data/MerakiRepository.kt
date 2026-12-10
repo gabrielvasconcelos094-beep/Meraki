@@ -2,6 +2,7 @@ package app.meraki.data
 
 import app.meraki.core.model.Area
 import app.meraki.core.model.Entry
+import app.meraki.core.model.Schedules
 import app.meraki.core.model.EntryKind
 import app.meraki.core.model.LogicalDay
 import app.meraki.core.model.MerakiData
@@ -201,9 +202,14 @@ class MerakiRepository(
     fun savePractice(practice: Practice?, build: (Practice) -> Practice) = edit { d, now ->
         if (practice == null) {
             val base = Practice(id = newId(), title = "", colorKey = "salvia", startDate = dayOf(now), createdAt = now, updatedAt = now)
-            d.copy(practices = d.practices + build(base))
+            val made = build(base)
+            d.copy(practices = d.practices + made, scheduleHistory = Schedules.record(d.scheduleHistory, made, dayOf(now), ::newId, now))
         } else {
-            d.copy(practices = d.practices.replace({ it.id == practice.id }) { build(it).copy(updatedAt = now) })
+            val saved = build(practice).copy(updatedAt = now)
+            d.copy(
+                practices = d.practices.replace({ it.id == practice.id }) { saved },
+                scheduleHistory = Schedules.record(d.scheduleHistory, saved, dayOf(now), ::newId, now),
+            )
         }
     }
 

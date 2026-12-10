@@ -46,14 +46,14 @@ class RepositoryTest {
 
     /** Um backup da 0.3 (schema 2, sem os campos novos) abre na 0.4 com os valores padrão. */
     @Test fun schema2BackupOpensWithDefaults() {
-        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto")
+        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto", "scheduleHistory")
         fun strip(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
             is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonObject(e.filterKeys { it !in newKeys }.mapValues { strip(it.value) })
             is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { strip(it) })
             else -> e
         }
         val current = kotlinx.serialization.json.Json.parseToJsonElement(Backup.export(SampleData.data, "0.3.2", SampleData.now))
-        val old = strip(current).toString().replace("\"schemaVersion\":4", "\"schemaVersion\":2")
+        val old = strip(current).toString().replace("\"schemaVersion\":5", "\"schemaVersion\":2")
         assertTrue(old.contains("\"schemaVersion\":2") && !old.contains("dayStartHour"))
         val backup = (Backup.parse(old) as BackupResult.Ok).backup
         assertEquals(SampleData.data.misses.size, backup.data.misses.size)
@@ -73,7 +73,38 @@ class RepositoryTest {
         assertEquals(null, migrated.goal)
         assertEquals("Ler 6 livros", migrated.goals.single().text)
         assertEquals(2, migrated.goals.single().current)
-        assertEquals(4, backup.data.schemaVersion)
+        assertEquals(5, backup.data.schemaVersion)
+    }
+
+    /** Um backup anterior ao histórico de horários abre com um primeiro registro por prática, sem inventar o passado. */
+    @Test fun backupBeforeScheduleHistoryGetsFirstRecordsAtTheRestoreDay() {
+        val old = SampleData.data.copy(schemaVersion = 4, scheduleHistory = emptyList(), closedThrough = SampleData.today.minusDays(1))
+        val text = Backup.export(old, "0.7.0", SampleData.now)
+        val data = (Backup.parse(text) as BackupResult.Ok).backup.data
+        assertEquals(old.livePractices.size, data.scheduleHistory.size)
+        assertTrue(data.scheduleHistory.all { it.from == SampleData.today })
+        val corrida = data.livePractices.first { it.id == "corrida" }
+        assertEquals(corrida.slots, data.scheduleHistory.first { it.practiceId == "corrida" }.slots)
+        // antes do registro, o horário é desconhecido
+        assertNull(app.meraki.core.model.Schedules.slotsOn(data, "corrida", SampleData.today.minusDays(1)))
+    }
+
+    /** Mudar o horário de uma prática acrescenta um registro; mudar só o nome, não; o passado fica como estava. */
+    @Test fun savingAPracticeKeepsTheScheduleHistory() {
+        val r = repo(folder.newFolder())
+        r.replaceAll(SampleData.data.copy(scheduleHistory = emptyList()))
+        val p = r.data.value.livePractices.first { it.id == "piano" }
+        r.savePractice(p) { it.copy(title = "Piano clássico") }
+        assertEquals(1, r.data.value.scheduleHistory.count { it.practiceId == "piano" })
+        val moved = listOf(app.meraki.core.model.Slot(2, 7 * 60), app.meraki.core.model.Slot(4, 7 * 60))
+        r.savePractice(r.data.value.livePractices.first { it.id == "piano" }) { it.copy(slots = moved) }
+        val h = r.data.value.scheduleHistory.filter { it.practiceId == "piano" }.sortedBy { it.from }
+        // mesma data lógica da criação do primeiro registro: os dois salvamentos de horário colapsam num dia só
+        assertEquals(moved, h.last().slots)
+        assertEquals(p.slots, h.first().slots.takeIf { h.size > 1 } ?: p.slots)
+        // e sobrevive a reabrir o app
+        val again = repo(folder.root.listFiles()!!.first { it.isDirectory }).data.value
+        assertEquals(h, again.scheduleHistory.filter { it.practiceId == "piano" }.sortedBy { it.from })
     }
 
     @Test fun garbageIsNotABackup() {

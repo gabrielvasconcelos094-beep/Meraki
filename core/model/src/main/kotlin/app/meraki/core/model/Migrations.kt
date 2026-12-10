@@ -8,10 +8,16 @@ import java.time.ZoneOffset
  *
  * - 3 → 4: a meta única do projeto ([Project.goal]) vira a primeira meta da lista [Project.goals],
  *   com período "datas escolhidas": começa na criação do projeto e vai até o prazo do projeto.
+ * - 4 → 5: nasce o histórico de horários. Cada prática ganha um primeiro registro com o horário de
+ *   hoje, datado do dia da migração: antes disso o horário é desconhecido, e nada é inventado.
  */
 object Migrations {
     fun upgrade(data: MerakiData): MerakiData {
         if (data.schemaVersion >= MerakiData.SCHEMA_VERSION && data.projects.none { it.goal != null }) return data
+        val day = data.closedThrough?.plusDays(1) ?: java.time.LocalDate.now()
+        val seeded = data.scheduleHistory + data.practices
+            .filter { p -> data.scheduleHistory.none { it.practiceId == p.id } }
+            .map { p -> ScheduleRecord("${p.id}-h1", p.id, day, p.slots, p.updatedAt) }
         val projects = data.projects.map { p ->
             val old = p.goal ?: return@map p
             val migrated = if (old.isBlank) null else old.copy(
@@ -22,6 +28,6 @@ object Migrations {
             )
             p.copy(goal = null, goals = if (migrated == null || p.goals.any { it.id == migrated.id }) p.goals else listOf(migrated) + p.goals)
         }
-        return data.copy(schemaVersion = MerakiData.SCHEMA_VERSION, projects = projects)
+        return data.copy(schemaVersion = MerakiData.SCHEMA_VERSION, projects = projects, scheduleHistory = seeded)
     }
 }

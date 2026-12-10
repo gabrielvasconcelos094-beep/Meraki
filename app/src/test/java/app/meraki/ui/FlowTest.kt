@@ -174,4 +174,30 @@ class FlowTest {
         compose.onNodeWithText("Um bom dia de estudo.").assertIsDisplayed()
         assertEquals(1, repo.data.value.liveEntries.size)
     }
+
+    /** O Balanço tem quatro leituras; cada uma mostra os próprios números, com a amostra ao lado. */
+    @Test fun balancoViewsAnswerFromTheRecords() {
+        val store = MerakiStore(folder.newFolder())
+        store.save(SampleData.insights)
+        val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today) } }
+        compose.onNodeWithContentDescription("Semana").performClick()
+        compose.onNodeWithText("Balanço").performClick()
+        // Marcadores: ranking por frequência, e a nota de que o marcador só existe nas faltas
+        compose.onNodeWithText("Marcadores").performClick()
+        compose.onNodeWithText("Cansaço").assertExists()
+        compose.onNodeWithText("7 faltas").assertExists()
+        // Por item: a série semanal e as faltas do item
+        compose.onNodeWithText("Por item").performClick()
+        compose.onNodeWithText("Piano").performClick()
+        compose.onNodeWithText("70% (7 de 10)").assertExists()
+        compose.onNodeWithText("Horário mudou em 23 nov: ter, qui 07:30", substring = true).assertExists()
+        // Horários: com e sem horário fixo; práticas N× por semana ficam de fora e isso é dito
+        compose.onNodeWithText("Horários").performClick()
+        compose.onNodeWithText("Com horário fixo").assertExists()
+        compose.onNodeWithText("2 práticas “N× por semana” não entram", substring = true).assertExists()
+        // O período muda o recorte
+        compose.onNodeWithText("4 sem").performClick()
+        compose.onNodeWithText("4 sem").assertExists()
+    }
 }

@@ -12,7 +12,7 @@ class MigrationsTest {
         val up = Migrations.upgrade(MerakiData(schemaVersion = 3, projects = listOf(p)))
         val g = up.projects.single().goals.single()
         assertNull(up.projects.single().goal)
-        assertEquals(4, up.schemaVersion)
+        assertEquals(5, up.schemaVersion)
         assertEquals("Ler 12 livros", g.text)
         assertEquals(4, g.current)
         assertEquals(GoalPeriod.Custom, g.period)
@@ -25,5 +25,20 @@ class MigrationsTest {
     @Test fun blankGoalIsDropped() {
         val p = Project(id = "p", name = "x", colorKey = "rosa", goal = Goal(), createdAt = T0, updatedAt = T0)
         assertEquals(emptyList(), Migrations.upgrade(MerakiData(schemaVersion = 3, projects = listOf(p))).projects.single().goals)
+    }
+}
+
+class ScheduleMigrationTest {
+    @Test fun everyPracticeGetsAFirstRecordDatedAtTheMigration() {
+        val p = practice("p", Rhythm(RhythmKind.Daily)).copy(slots = listOf(Slot(1, 19 * 60)))
+        val old = MerakiData(schemaVersion = 4, practices = listOf(p), closedThrough = LocalDate.of(2026, 11, 8))
+        val up = Migrations.upgrade(old)
+        val r = up.scheduleHistory.single()
+        assertEquals(LocalDate.of(2026, 11, 9), r.from)
+        assertEquals(p.slots, r.slots)
+        // antes do registro o horário é desconhecido: nada é inventado
+        assertNull(Schedules.slotsOn(up, "p", LocalDate.of(2026, 11, 8)))
+        assertEquals(p.slots, Schedules.slotsOn(up, "p", LocalDate.of(2026, 11, 9)))
+        assertEquals(up, Migrations.upgrade(up))
     }
 }
