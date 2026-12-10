@@ -116,6 +116,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.8.2 — Projetos, Jardim e Sobre
+
+- Projetos: "Nova área" e "Novo projeto" passam para o topo da tela (antes ficavam depois de todas as áreas).
+- Jardim: faixa de flores e capim alto no primeiro plano (mais cheia conforme o cuidado) e raios de sol leves sobre o gramado, de dia.
+- Sobre: significado da palavra grega Meraki ligado ao objetivo do app, nome e e-mail do criador (o e-mail abre o app de e-mail; sem permissão de internet).
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

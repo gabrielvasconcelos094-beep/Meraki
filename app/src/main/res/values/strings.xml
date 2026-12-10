@@ -237,6 +237,11 @@
     <string name="restore_confirm">Substituir tudo</string>
     <string name="about_title">Sobre</string>
     <string name="about_body">Meraki: fazer com cuidado. O app funciona sem internet e não envia nada para lugar nenhum.</string>
+    <string name="about_word_title">A palavra Meraki</string>
+    <string name="about_word_body">Meraki (μεράκι) é uma palavra grega, usada também na Turquia, que descreve fazer algo com alma, criatividade e amor: pôr um pouco de si naquilo que se faz. É esse o objetivo do app. Ele é um caderno de ofício para projetos de longa duração: você intenciona, planeja e registra, sem pressa e sem cobrança, e cuida do que importa como quem cuida de um jardim. Cada prática feita com atenção é uma forma de meraki.</string>
+    <string name="about_creator_title">Criador</string>
+    <string name="about_creator_name">Antonio Gabriel Pereira Vasconcelos</string>
+    <string name="about_creator_email">gabrielvasconcelos094@gmail.com</string>
     <string name="about_version">Versão %1$s (build %2$d)</string>
     <!-- v0.3: semana, reposição, jardim por área, foco, diário, PDF e widget -->
     <string name="week_label">Semana</string>

@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -193,6 +194,26 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         SectionLabel(stringResource(R.string.about_title), icon = PixelIcons.Flower)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Text(stringResource(R.string.about_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.about_word_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.about_word_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.about_creator_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.about_creator_name), style = Meraki.type.support, color = Meraki.colors.ink2)
+            val email = stringResource(R.string.about_creator_email)
+            Text(
+                email, style = Meraki.type.support, color = Meraki.colors.brand,
+                modifier = Modifier.clickable {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }.padding(vertical = 4.dp),
+            )
             Spacer(Modifier.height(12.dp))
             PillButton(stringResource(R.string.about_percent_button), onOpenPercent, primary = false, icon = PixelIcons.Week)
             Spacer(Modifier.height(12.dp))

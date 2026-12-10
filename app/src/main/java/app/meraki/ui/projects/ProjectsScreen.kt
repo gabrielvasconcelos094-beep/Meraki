@@ -48,6 +48,11 @@ fun ProjectsScreen(
             Chip(stringResource(R.string.guide_open), false, onOpenGuide)
         }
 
+        Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(stringResource(R.string.action_new_area), { onEditArea(null) }, primary = false, icon = PixelIcons.Add)
+            PillButton(stringResource(R.string.action_new_project), { onNewProject(null) }, primary = false, icon = PixelIcons.Add)
+        }
+
         Row(
             Modifier
                 .fillMaxWidth()
@@ -85,11 +90,6 @@ fun ProjectsScreen(
         if (loose.isNotEmpty()) {
             if (data.liveAreas.isNotEmpty()) SectionLabel(stringResource(R.string.area_none), icon = PixelIcons.Projects)
             ProjectList(loose, data, today, onOpenProject, null)
-        }
-
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(stringResource(R.string.action_new_area), { onEditArea(null) }, primary = false, icon = PixelIcons.Add)
-            PillButton(stringResource(R.string.action_new_project), { onNewProject(null) }, primary = false, icon = PixelIcons.Add)
         }
 
         if (closed.isNotEmpty()) {

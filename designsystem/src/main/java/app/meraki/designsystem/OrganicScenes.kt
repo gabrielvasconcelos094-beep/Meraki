@@ -357,6 +357,34 @@ object OrganicScenes {
         // à noite, tudo sob o mesmo luar azulado
         if (night) drawRect(c(0x1B2840).copy(alpha = 0.12f), Offset(0f, wallTop), Size(w, h - wallTop))
 
+        // --- primeiro plano: uma faixa de flores e capim alto na borda de baixo (mais cheia quanto mais cuidado) ---
+        run {
+            val stems = when { night -> c(0x2C4A3A); grey -> c(0x7C8A68); else -> c(0x4F7F45) }
+            val petals = if (night) listOf(c(0x8F86B8), c(0xB9B2C9), c(0xC9B27A)) else listOf(c(0xA797D6), c(0xF3F0E4), c(0xF2C94C), c(0xE7A0B0))
+            val count = (w / k * (0.16f + 0.1f * spec.care)).toInt()
+            repeat(count) {
+                val x = r.nextFloat() * w
+                if (kotlin.math.abs(x - pathX) < 7 * k || x < 16 * k || x > w - 16 * k) return@repeat
+                val base = h + 0.5f * k
+                val len = (4f + r.nextFloat() * 5f) * k
+                val lean = (r.nextFloat() - 0.5f) * 1.6f * k
+                drawLine(stems, Offset(x, base), Offset(x + lean, base - len), strokeWidth = 0.3f * k)
+                if (spec.care >= 1 && r.nextFloat() < 0.55f) wildflower(x + lean, base - len, (0.9f + r.nextFloat() * 0.5f) * k, petals[r.nextInt(petals.size)])
+            }
+        }
+        // raios de sol que atravessam a copa além do muro, bem leves
+        if (!night && !grey) {
+            val sunX = w * 0.12f
+            listOf(0.0f to 0.07f, 0.5f to 0.05f, 1.0f to 0.04f).forEach { (t, a) ->
+                val x0 = sunX + t * w * 0.22f
+                val ray = Path().apply {
+                    moveTo(x0, wallTop); lineTo(x0 + 7 * k, wallTop)
+                    lineTo(x0 + 7 * k + h * 0.55f, h); lineTo(x0 + h * 0.4f, h); close()
+                }
+                drawPath(ray, Brush.verticalGradient(listOf(c(0xFFF4CC).copy(alpha = a * 1.6f), Color.Transparent), wallTop, h))
+            }
+        }
+
         // --- moldura em primeiro plano: arbustos floridos nos cantos ---
         val near = Foliage.tones(c(0x86B86A), c(0x3F7A44), c(0x173A28)).let { if (night) it.toward(c(0x0E1A20), 0.55f) else if (grey) it.toward(c(0x8E9282), 0.4f) else it }
         listOf(-3f * k to false, w + 3f * k to true).forEach { (bx, right) ->
