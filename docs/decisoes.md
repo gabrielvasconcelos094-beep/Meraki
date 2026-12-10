@@ -340,10 +340,14 @@ O Meraki não traz nem cadastra projetos, práticas, atividades ou registros do 
 
 ## D-042 · Estilo "Jardim ilustrado" ✅ (pedido do usuário) · desenho 🟡 (proposta)
 
-Terceira opção em Ajustes → Aparência, reservada em D-022. É um livro de jardinagem pintado à mão, sobre a mesma estrutura do Orgânico (mesmas telas, dados e ícones de traço). O que muda:
-- **Cores:** papel de aquarela com fio de névoa verde, tinta verde-floresta no texto, verde-azulado como marca, papoula como acento e manteiga na navegação ativa; versão escura em verde-noite. Paleta de projetos igual à do Orgânico.
-- **Forma:** painéis e botões com contorno de tinta e uma sombra recortada logo abaixo (como numa gravura), cantos mais redondos.
-- **Tipografia:** as mesmas fontes (Fraunces e Figtree), com títulos maiores e mais firmes e rótulos sem espaçamento largo.
-- **Cena do jardim:** luz dourada de fim de tarde, mais raios de sol e mais flores no primeiro plano. Plantas e regras de saúde são as mesmas.
-- PDF e widget usam o visual do Orgânico. A escolha só muda a aparência; fica gravada nas configurações e no backup.
+Terceira opção em Ajustes → Aparência, reservada em D-022. É um **jardim tropical pintado à guache**, quente e vivo, sobre a mesma estrutura do Orgânico (mesmas telas, dados e ícones de traço). A 0.8.3 trouxe a base; a 0.8.4 trocou as cores verde-névoa pelas tropicais e deu plantas próprias:
+- **Cores:** papel cor de manga madura, tinta de ameixa-escura, esmeralda de folha de bananeira como marca, hibisco como acento e manga na navegação ativa; versão escura em ameixa-noite. Paleta de projetos própria (Papaia, Bananeira, Orquídea, Hibisco, Lagoa, Manga, Telha, Caribe, Maracujá, Coco, Palmeira, Jenipapo, Açaí…), com as mesmas chaves e ordem das outras.
+- **Forma:** painéis e botões com contorno de tinta e uma sombra recortada logo abaixo; cantos mais redondos. Títulos maiores e mais firmes (mesmas fontes).
+- **Plantas (`PlantPainter`, modo tropical):** verdes esmeralda e limão, troncos avermelhados; folhas com contorno de tinta; folhas largas de bananeira saindo do alto da copa das árvores e nos pés de todas as plantas; helicônia (brácteas vermelhas com borda dourada) ao lado das plantas adultas saudáveis; flores de hibisco com coluna de estames. Flores e frutos mais quentes: ipê-amarelo dourado-alaranjado, ipê-rosa magenta, flamboyant vermelho-fogo, rosas coral, girassol alaranjado, margarida em gérbera rosa, lírio tigrado e flor de cacto pink. As regras de estágio e saúde são as mesmas.
+- **Cena do jardim:** muro cor de pêssego, gramado esmeralda, céu de fim de tarde, raios de sol e mais flores no primeiro plano.
+- PDF e widget seguem a paleta do estilo escolhido; as plantas do PDF também usam o modo tropical. A escolha só muda a aparência; fica gravada nas configurações e no backup.
 O desenho segue 🟡 até o usuário aprovar ou pedir ajustes.
+
+## D-043 · Plantas do estilo Pixel mais limpas ✅ (pedido do usuário)
+
+A folhagem das árvores deixou de usar pontos claros e escuros ao acaso (que viravam ruído quando ampliados) e passou a usar **tufos**: pequenos carimbos de claro em cima e escuro embaixo, numa grade deslocada, que se leem como monte de folhas. As folhas do girassol agora são apontadas, com nervura central, e deixam de parecer bambu. Nada muda nas espécies, estágios, estados de saúde, flores e frutos. Imagens guardadas continuam as mesmas; só o desenho é novo.

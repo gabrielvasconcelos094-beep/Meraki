@@ -110,47 +110,47 @@ val OrganicDarkColors = MerakiColors(
 )
 
 /**
- * Estilo "Jardim ilustrado": uma ilustração de livro de jardinagem à guache. Papel de aquarela com
- * um fio de névoa verde, tinta verde-floresta no lugar do marrom-oliva, verde-azulado como marca e
- * papoula como acento; contornos de tinta nos painéis.
+ * Estilo "Jardim ilustrado": um jardim tropical à guache. Papel cor de manga madura, tinta de
+ * ameixa-escura, esmeralda de folha de bananeira como marca e hibisco como acento; contornos de
+ * tinta nos painéis.
  */
 val IllustratedLightColors = MerakiColors(
-    ground = Color(0xFFE9F0E3),
-    surface = Color(0xFFFCFAEF),
-    sunken = Color(0xFFDDE8D6),
-    line = Color(0xFFB5C7AE),
-    lineInCard = Color(0xFFE1E8D5),
-    ink = Color(0xFF1C3328),
-    ink2 = Color(0xFF3F5849),
-    ink3 = Color(0xFF55695B),
-    brand = Color(0xFF23694F),
-    onBrand = Color(0xFFFCFAEF),
-    navBackground = Color(0xFFFCFAEF),
-    navContent = Color(0xFF55695B),
-    navActiveBackground = Color(0xFFF6E3A0),
-    navActiveContent = Color(0xFF1C3328),
-    shadow = Color(0xFF1C3328),
-    accent = Color(0xFFC8412F),
+    ground = Color(0xFFFFEFD6),
+    surface = Color(0xFFFFFAEE),
+    sunken = Color(0xFFFBDDB4),
+    line = Color(0xFFE6B988),
+    lineInCard = Color(0xFFF6E1C0),
+    ink = Color(0xFF2B1B27),
+    ink2 = Color(0xFF5A3F4B),
+    ink3 = Color(0xFF6E5560),
+    brand = Color(0xFF0B7A5C),
+    onBrand = Color(0xFFFFFAEE),
+    navBackground = Color(0xFFFFFAEE),
+    navContent = Color(0xFF6E5560),
+    navActiveBackground = Color(0xFFFFC857),
+    navActiveContent = Color(0xFF2B1B27),
+    shadow = Color(0xFF2B1B27),
+    accent = Color(0xFFD72A5A),
     isDark = false,
 )
 
 val IllustratedDarkColors = MerakiColors(
-    ground = Color(0xFF12201C),
-    surface = Color(0xFF1B2D27),
-    sunken = Color(0xFF22372F),
-    line = Color(0xFF3B5A4D),
-    lineInCard = Color(0xFF2A4137),
-    ink = Color(0xFFF1EEDC),
-    ink2 = Color(0xFFC3D0C2),
-    ink3 = Color(0xFF98AB9C),
-    brand = Color(0xFF8FD0AE),
-    onBrand = Color(0xFF12201C),
-    navBackground = Color(0xFF1F342C),
-    navContent = Color(0xFFA7B8AA),
-    navActiveBackground = Color(0xFF4A5A2E),
-    navActiveContent = Color(0xFFF6E3A0),
+    ground = Color(0xFF1C1020),
+    surface = Color(0xFF2A1A2E),
+    sunken = Color(0xFF34213A),
+    line = Color(0xFF5A3A55),
+    lineInCard = Color(0xFF3F2A44),
+    ink = Color(0xFFFFEFD6),
+    ink2 = Color(0xFFE2C9C0),
+    ink3 = Color(0xFFB99AA0),
+    brand = Color(0xFF4FD3A2),
+    onBrand = Color(0xFF1C1020),
+    navBackground = Color(0xFF301D35),
+    navContent = Color(0xFFC9AFA8),
+    navActiveBackground = Color(0xFF7A4A1E),
+    navActiveContent = Color(0xFFFFE9B0),
     shadow = Color(0xFF000000),
-    accent = Color(0xFFF08A73),
+    accent = Color(0xFFFF7A9A),
     isDark = true,
 )
 
@@ -173,7 +173,7 @@ object ProjectPalette {
     /** Estilo em uso; o tema o atualiza antes de desenhar (o widget e o PDF também o leem). */
     @Volatile var style: UiStyle = UiStyle.Organic
 
-    val all: List<ProjectColor> get() = if (style == UiStyle.Pixel) pixel else organic
+    val all: List<ProjectColor> get() = when (style) { UiStyle.Pixel -> pixel; UiStyle.Illustrated -> tropical; else -> organic }
 
     private val organic: List<ProjectColor> = listOf(
         ProjectColor("damasco", "Damasco", Color(0xFFF6E2D2), Color(0xFFD39568), Color(0xFF74452A), Color(0xFF3F3128)),
@@ -196,6 +196,29 @@ object ProjectPalette {
         ProjectColor("petroleo", "Petróleo", Color(0xFFD3E6E6), Color(0xFF2B7C84), Color(0xFF134146), Color(0xFF1F3335)),
         ProjectColor("indigo", "Índigo", Color(0xFFDDE0F2), Color(0xFF4A58A8), Color(0xFF222B5E), Color(0xFF26293D)),
         ProjectColor("ameixa", "Ameixa", Color(0xFFEDD8E7), Color(0xFF8E3C7A), Color(0xFF4C1B42), Color(0xFF37263A)),
+    )
+
+    /** Jardim ilustrado: tons quentes e vivos de flor e fruta tropical, mesmas chaves e ordem. */
+    private val tropical: List<ProjectColor> = listOf(
+        ProjectColor("damasco", "Papaia", Color(0xFFFADDBA), Color(0xFFF08A3C), Color(0xFF7A3A0A), Color(0xFF4A3020)),
+        ProjectColor("salvia", "Bananeira", Color(0xFFD4EDC6), Color(0xFF2FA36B), Color(0xFF12583A), Color(0xFF1F3D2D)),
+        ProjectColor("lavanda", "Orquídea", Color(0xFFEBD9F5), Color(0xFFA55BD0), Color(0xFF4D1E70), Color(0xFF36274A)),
+        ProjectColor("rosa", "Hibisco", Color(0xFFFAD3DE), Color(0xFFE5436F), Color(0xFF7C1636), Color(0xFF4A2531)),
+        ProjectColor("nevoa", "Lagoa", Color(0xFFCFEBF0), Color(0xFF2FA3B8), Color(0xFF0C4F5E), Color(0xFF1F3840)),
+        ProjectColor("mostarda", "Manga", Color(0xFFFBE6A8), Color(0xFFF2B01E), Color(0xFF6B4A00), Color(0xFF453A1A)),
+        ProjectColor("argila", "Telha", Color(0xFFF5D2BC), Color(0xFFD2582E), Color(0xFF6E2610), Color(0xFF47291D)),
+        ProjectColor("menta", "Água-marinha", Color(0xFFCCF0E2), Color(0xFF1FB58E), Color(0xFF0A5A44), Color(0xFF1B3D34)),
+        ProjectColor("ceu", "Caribe", Color(0xFFC9E7F7), Color(0xFF1E94D6), Color(0xFF0E4C7A), Color(0xFF1F3747)),
+        ProjectColor("malva", "Maracujá", Color(0xFFF0D3F0), Color(0xFFC0489E), Color(0xFF641B55), Color(0xFF40253D)),
+        ProjectColor("areia", "Coco", Color(0xFFF3E4C8), Color(0xFFC9A064), Color(0xFF5E4220), Color(0xFF3E3424)),
+        ProjectColor("pedra", "Seixo", Color(0xFFE6E0D6), Color(0xFF8F8578), Color(0xFF3E382F), Color(0xFF32302B)),
+        ProjectColor("carmim", "Carmim", Color(0xFFF8CED3), Color(0xFFD01F3A), Color(0xFF6A0C1C), Color(0xFF461F25)),
+        ProjectColor("coral", "Coral", Color(0xFFFFD6C6), Color(0xFFFF6B45), Color(0xFF83250C), Color(0xFF47271C)),
+        ProjectColor("ouro", "Ouro", Color(0xFFFFE9A8), Color(0xFFEDA10A), Color(0xFF6B4500), Color(0xFF453817)),
+        ProjectColor("folha", "Palmeira", Color(0xFFC9EDC2), Color(0xFF1E9E3A), Color(0xFF0C4D18), Color(0xFF213A1B)),
+        ProjectColor("petroleo", "Petróleo", Color(0xFFBDE8E6), Color(0xFF0B8A8C), Color(0xFF053E44), Color(0xFF1B3739)),
+        ProjectColor("indigo", "Jenipapo", Color(0xFFD9DDF7), Color(0xFF3C4DC0), Color(0xFF1A2370), Color(0xFF232843)),
+        ProjectColor("ameixa", "Açaí", Color(0xFFECCDE3), Color(0xFF8A2A74), Color(0xFF47103C), Color(0xFF3C223D)),
     )
 
     private val pixel: List<ProjectColor> = listOf(

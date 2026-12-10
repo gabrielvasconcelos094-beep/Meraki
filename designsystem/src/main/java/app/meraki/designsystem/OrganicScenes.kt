@@ -132,7 +132,7 @@ object OrganicScenes {
         val pathX = (0..20).map { w * (0.3f + it * 0.02f) }.maxByOrNull { x -> centersX.minOfOrNull { kotlin.math.abs(it - x) } ?: w }!!
 
         // --- muro de reboco ---
-        val plaster = when { night -> c(0x6A6458); grey -> c(0xD9D4C9); else -> c(0xEFE2CB) }
+        val plaster = when { night -> c(0x6A6458); grey -> c(0xD9D4C9); gold -> c(0xFFD2A8); else -> c(0xEFE2CB) }
         val plasterShade = lerp(plaster, c(0x8A6E55), 0.32f)
         val cap = when { night -> c(0x5A4A40); else -> c(0xC58E6C) }
         drawRect(Brush.verticalGradient(listOf(plaster, lerp(plaster, plasterShade, 0.5f), plasterShade), wallTop, wallBase + 2 * k), Offset(0f, wallTop), Size(w, wallBase - wallTop + 2 * k))
@@ -280,10 +280,10 @@ object OrganicScenes {
         }
 
         // --- gramado ---
-        val lawnTop = when { night -> c(0x2E4533); grey -> c(0xA9B392); else -> c(0x9CC478) }
-        val lawnBottom = when { night -> c(0x223628); grey -> c(0x8E9A78); else -> c(0x6FA257) }
+        val lawnTop = when { night -> c(0x2E4533); grey -> c(0xA9B392); spec.illustrated -> c(0x8FD16A); else -> c(0x9CC478) }
+        val lawnBottom = when { night -> c(0x223628); grey -> c(0x8E9A78); spec.illustrated -> c(0x3E9E52); else -> c(0x6FA257) }
         val lawnY = wallBase + 3.6f * k
-        val grass = OrganicLawn.base(this, w, h, k, lawnY, night, grey, skyBottom, r)
+        val grass = OrganicLawn.base(this, w, h, k, lawnY, night, grey, skyBottom, r, spec.illustrated)
 
         // --- caminho de pedras, entre as plantas ---
         val stone = when { night -> c(0x6E6A62); grey -> c(0xC4C0B6); else -> c(0xD8D0C0) }

@@ -89,4 +89,20 @@ class PlantGalleryTest {
         },
         "build/preview/small.png",
     )
+
+    /** Jardim ilustrado: as 15 espécies no auge, saudáveis, no estilo tropical. */
+    private fun tropical(keys: List<String>, file: String) {
+        compose.setContent {
+            Canvas(Modifier.fillMaxSize().background(Color(0xFFFFEFD6))) {
+                val cols = 4; val cw = size.width / cols; val ch = cw * PlantPainter.H / PlantPainter.W
+                keys.forEachIndexed { i, k ->
+                    PlantPainter.draw(this, SpeciesLook(k, 4, 0, 7L + i), Offset((i % cols) * cw, (i / cols) * ch), Size(cw, ch), tropical = true)
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage(file)
+    }
+
+    @Test fun tropical1() = tropical(SpeciesArt.keys.take(8), "build/preview/tropical1.png")
+    @Test fun tropical2() = tropical(SpeciesArt.keys.drop(8), "build/preview/tropical2.png")
 }

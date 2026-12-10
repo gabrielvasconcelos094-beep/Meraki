@@ -348,8 +348,16 @@ object SpeciesArt {
                 w.line(sx, top, sx + 3, top + 3, deadWood); d.ellipse(sx + 3f, top + 4f, 1.6f, 1.6f, px(0x5E4632)); return@forEachIndexed
             }
             for (k in 1..3) {
+                // folha em coração, apontada para cima e para o lado, com nervura central mais escura
                 val ly = top + k * h / 4
-                l.ellipse(sx + (if (k % 2 == 0) -3.5f else 4.5f), ly.toFloat(), 3.2f * s + 1, 1.8f * s + 0.8f, g.mid)
+                val dir = if (k % 2 == 0) -1 else 1
+                val len = (4.5f * s + 2.5f).roundToInt()
+                for (t in 0..len) {
+                    val lx = sx + dir * (1 + t); val lyy = ly - (t * 0.55f).roundToInt()
+                    val half = if (t < len * 0.55f) 1 + (t / 2) else maxOf(0, len - t) / 2
+                    l.vline(lx, lyy - half, lyy + half, g.mid)
+                    d[lx, lyy] = g.dark
+                }
             }
             if (blooming || s >= 0.6f) {
                 val big = peak; val rr = if (big) 5.5f else if (blooming) 3.5f else 2f
@@ -468,11 +476,27 @@ object SpeciesArt {
         }
     }
 
+    /**
+     * Folhagem em tufos: em vez de pontos soltos ao acaso (que viram ruído quando ampliados), cada
+     * tufo é um pequeno carimbo de claro em cima e escuro embaixo, numa grade deslocada e com um
+     * leve desvio. Lê-se como um monte de folhas, sem perder o ar de pixel art.
+     */
     private fun texture(c: PixelCanvas, r: Random, g: Leaf) {
-        for (j in 1 until c.height - 1) for (i in 1 until c.width - 1) {
-            if (c[i, j] != g.mid || c[i, j - 1] == 0 || c[i, j + 1] == 0 || c[i - 1, j] == 0 || c[i + 1, j] == 0) continue
-            val roll = r.nextInt(100)
-            if (roll < 10) { c[i, j] = g.dark; if (c[i - 1, j - 1] == g.mid) c[i - 1, j - 1] = g.light } else if (roll < 15) c[i, j] = g.light
+        var row = 0
+        var y = 2
+        while (y < c.height - 3) {
+            var x = 2 + (if (row % 2 == 1) 2 else 0)
+            while (x < c.width - 4) {
+                val tx = x + r.nextInt(2); val ty = y + r.nextInt(2)
+                val inside = (0..3).all { dx -> c[tx + dx, ty] == g.mid || c[tx + dx, ty] == g.light } && c[tx, ty + 1] != 0 && c[tx + 2, ty + 1] != 0 && c[tx + 1, ty - 1] != 0
+                if (inside && c[tx, ty] == g.mid) {
+                    c[tx + 1, ty - 1] = g.light; c[tx + 2, ty - 1] = g.light
+                    c[tx, ty] = g.light; c[tx + 1, ty] = g.light
+                    c[tx + 1, ty + 1] = g.dark; c[tx + 2, ty + 1] = g.dark; c[tx + 3, ty] = g.dark
+                }
+                x += 4
+            }
+            y += 3; row++
         }
     }
 

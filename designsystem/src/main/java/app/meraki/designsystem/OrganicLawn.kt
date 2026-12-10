@@ -24,17 +24,18 @@ internal object OrganicLawn {
     /** Verdes do gramado: do fundo da sombra ao brilho do sol, já ajustados a noite e dia nublado. */
     class Palette(val far: Color, val near: Color, val shade: Color, val deep: Color, val mid: Color, val light: Color, val tip: Color, val warm: Color) {
         companion object {
-            fun of(night: Boolean, grey: Boolean): Palette = when {
+            fun of(night: Boolean, grey: Boolean, tropical: Boolean = false): Palette = when {
                 night -> Palette(c(0x2F4A36), c(0x1F3326), c(0x16261D), c(0x1D3226), c(0x2E4A35), c(0x3F6144), c(0x56794F), c(0x4A6044))
                 grey -> Palette(c(0xB1BB9A), c(0x859470), c(0x6F7E5E), c(0x7A8967), c(0x95A47F), c(0xAAB892), c(0xBCC7A2), c(0xB3B48F))
+                tropical -> Palette(c(0xB8E58A), c(0x2E9A4E), c(0x1C7040), c(0x2A8A48), c(0x58C05A), c(0x86DD6A), c(0xC9F27A), c(0xF3E27A))
                 else -> Palette(c(0xA9CE86), c(0x5F9A4A), c(0x3E7440), c(0x4E8845), c(0x73AC55), c(0x95CB68), c(0xC4E08A), c(0xD8DC8A))
             }
         }
     }
 
     /** Base do terreno: degradê com neblina ao longe, manchas, ondulações e faixas do cortador bem suaves. */
-    fun base(scope: DrawScope, w: Float, h: Float, k: Float, lawnY: Float, night: Boolean, grey: Boolean, haze: Color, r: Random): Palette = with(scope) {
-        val p = Palette.of(night, grey)
+    fun base(scope: DrawScope, w: Float, h: Float, k: Float, lawnY: Float, night: Boolean, grey: Boolean, haze: Color, r: Random, tropical: Boolean = false): Palette = with(scope) {
+        val p = Palette.of(night, grey, tropical)
         val span = h - lawnY
         drawRect(Brush.verticalGradient(0f to p.far, 0.35f to lerp(p.far, p.mid, 0.7f), 1f to p.near, startY = lawnY, endY = h), Offset(0f, lawnY), Size(w, span))
 

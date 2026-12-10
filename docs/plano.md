@@ -122,6 +122,11 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 - Jardim: faixa de flores e capim alto no primeiro plano (mais cheia conforme o cuidado) e raios de sol leves sobre o gramado, de dia.
 - Sobre: significado da palavra grega Meraki ligado ao objetivo do app, nome e e-mail do criador (o e-mail abre o app de e-mail; sem permissão de internet).
 
+### 0.8.4 — plantas tropicais e pixel mais limpo
+
+- Jardim ilustrado ganha cores tropicais quentes, plantas e flores próprias (folhas de bananeira, helicônia, hibisco) e cena com muro pêssego e gramado esmeralda (D-042).
+- Pixel: folhagem em tufos em vez de ruído; girassol com folhas apontadas (D-043).
+
 ### 0.8.3 — Jardim ilustrado
 
 - Terceiro estilo de aparência (D-042): paleta, contornos de tinta e cena do jardim em luz dourada. Capturas `*-ilustrado-*`.

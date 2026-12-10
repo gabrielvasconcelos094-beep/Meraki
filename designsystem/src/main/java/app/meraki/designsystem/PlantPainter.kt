@@ -31,12 +31,15 @@ object PlantPainter {
     const val GROUND = 108f
 
     /** Desenha a planta no retângulo [topLeft]–[size], com a base encostada embaixo. */
-    fun draw(scope: DrawScope, look: SpeciesLook, topLeft: Offset = Offset.Zero, size: Size = scope.size, soil: Boolean = true) {
+    fun draw(
+        scope: DrawScope, look: SpeciesLook, topLeft: Offset = Offset.Zero, size: Size = scope.size, soil: Boolean = true,
+        tropical: Boolean = ProjectPalette.style == UiStyle.Illustrated,
+    ) {
         val k = minOf(size.width / W, size.height / H)
         val ox = topLeft.x + (size.width - W * k) / 2
         val oy = topLeft.y + size.height - H * k
         scope.withTransform({ translate(ox, oy); scale(k, k, pivot = Offset.Zero) }) {
-            Painter(this, look, soil).paint()
+            Painter(this, look, soil, tropical).paint()
         }
     }
 
@@ -71,7 +74,18 @@ object PlantPainter {
     private val thirst = c(0xC9C27A)
     private val thirstDark = c(0x6E6A3A)
 
-    private class Painter(val d: DrawScope, val look: SpeciesLook, val soil: Boolean) {
+    /** Cascas do estilo tropical (Jardim ilustrado): madeira avermelhada, quente. */
+    private val tropicalBark = Leaf(c(0xD08A56), c(0xA85A34), c(0x6E3320))
+    private val tropicalPaleBark = Leaf(c(0xE6C79A), c(0xC49A68), c(0x8A6038))
+
+    /** Verdes do Jardim ilustrado: mais vivos, puxados para o esmeralda e o limão. */
+    private fun tropicalLeaf(b: Leaf, golden: Boolean) =
+        if (golden) Leaf(lerp(b.light, c(0xFFE066), 0.4f), lerp(b.mid, c(0xF2B01E), 0.4f), lerp(b.dark, c(0xB06A12), 0.4f))
+        else Leaf(lerp(b.light, c(0xC4F27A), 0.55f), lerp(b.mid, c(0x1FB05C), 0.5f), lerp(b.dark, c(0x07654A), 0.55f))
+
+    private class Painter(val d: DrawScope, val look: SpeciesLook, val soil: Boolean, val tropical: Boolean = false) {
+        val bark = if (tropical) tropicalBark else PlantPainter.bark
+        val paleBark = if (tropical) tropicalPaleBark else PlantPainter.paleBark
         val r = Random(look.seed)
         val stage = look.stage.coerceIn(0, 4)
         val health = look.health.coerceIn(0, 3)
@@ -81,7 +95,7 @@ object PlantPainter {
         val s = when (stage) { 0 -> 0.2f; 1 -> 0.36f; 2 -> 0.62f; 3 -> 0.84f; else -> 1f }
         val thirsty = look.thirsty && health == 0
         val g: Leaf = run {
-            val g0 = (greens[look.species] ?: greens.getValue("goiabeira")).let { b ->
+            val g0 = (greens[look.species] ?: greens.getValue("goiabeira")).let { b0 -> val b = if (tropical) tropicalLeaf(b0, look.species == "alecrim_dourado") else b0
                 if (!thirsty) b else Leaf(lerp(b.light, thirst, 0.35f), lerp(b.mid, thirst, 0.3f), lerp(b.dark, thirstDark, 0.25f))
             }
             when (health) {
@@ -94,6 +108,7 @@ object PlantPainter {
 
         fun paint() {
             ground()
+            if (tropical) tropicalFoliage()
             when {
                 stage == 0 -> seedling()
                 stage == 1 -> sapling()
@@ -130,6 +145,32 @@ object PlantPainter {
             }
         }
 
+        /** Folhas largas de bananeira e uma helicônia nos pés da planta: a marca do Jardim ilustrado. */
+        fun tropicalFoliage() {
+            if (dead || stage < 2) return
+            val k = 0.55f + 0.45f * s
+            val big = Leaf(lerp(g.light, c(0xDDFF8A), 0.25f), g.mid, g.dark)
+            leaf(41f, GROUND + 0.5f, 19f * k, 6.2f * k, -62f, big)
+            leaf(60f, GROUND + 0.5f, 17f * k, 5.8f * k, 58f, big)
+            leaf(37f, GROUND + 0.5f, 13f * k, 4.6f * k, -88f, big)
+            if (health == 0 && stage >= 3) {
+                // helicônia: hastes com brácteas escalonadas, vermelhas com borda dourada
+                val x0 = 66f; val top = GROUND - 17f * k
+                d.drawLine(g.dark, Offset(x0, GROUND), Offset(x0 + 1f, top + 2f), strokeWidth = 0.7f, cap = StrokeCap.Round)
+                repeat(4) { i ->
+                    val by = top + i * 3.2f; val side = if (i % 2 == 0) -1f else 1f
+                    val bract = Path().apply {
+                        moveTo(x0 + 1f, by + 2.4f)
+                        quadraticTo(x0 + side * 4.6f, by + 1.2f, x0 + side * 5.4f, by - 1.2f)
+                        quadraticTo(x0 + side * 1.4f, by - 0.4f, x0 + 1f, by + 2.4f)
+                        close()
+                    }
+                    d.drawPath(bract, Brush.linearGradient(listOf(c(0xFF6A3D), c(0xD3202F)), Offset(x0, by - 1f), Offset(x0 + side * 5f, by + 2f)))
+                    d.drawPath(bract, c(0xFFC93C), style = Stroke(0.35f))
+                }
+            }
+        }
+
         fun blade(x: Float, y: Float, angle: Float, len: Float, color: Color) {
             d.rotate(angle, Offset(x, y)) {
                 val p = Path().apply { moveTo(x - 0.8f, y); quadraticTo(x, y - len * 0.6f, x + 0.3f, y - len); quadraticTo(x + 0.6f, y - len * 0.5f, x + 0.9f, y); close() }
@@ -155,6 +196,7 @@ object PlantPainter {
                     close()
                 }
                 drawPath(whole, Brush.linearGradient(listOf(pal.mid, pal.dark), Offset(x, y - len), Offset(x + wid, y)))
+                if (tropical && len > 3.5f) drawPath(whole, lerp(pal.dark, Color.Black, 0.45f).copy(alpha = 0.5f), style = Stroke(maxOf(0.25f, wid * 0.07f)))
                 val lit = Path().apply {
                     moveTo(x, y)
                     cubicTo(x - wid * 1.05f, y - len * 0.22f, x - wid * 0.85f, y - len * 0.78f, tipX, tipY)
@@ -278,6 +320,13 @@ object PlantPainter {
                 }
             }
             d.drawCircle(Brush.radialGradient(listOf(lerp(center, Color.White, 0.4f), center, lerp(center, Color.Black, 0.3f)), Offset(x - rad * 0.1f, y - rad * 0.12f), rad * 0.42f), rad * 0.3f, Offset(x, y))
+            if (tropical && rad > 2.2f) {
+                // coluna de estames de hibisco, com antera dourada e ponta vermelha
+                val ex = x + rad * 0.55f; val ey = y - rad * 0.5f
+                d.drawLine(lerp(petal, Color.White, 0.55f), Offset(x, y), Offset(ex, ey), strokeWidth = rad * 0.07f, cap = StrokeCap.Round)
+                repeat(4) { i -> d.drawCircle(c(0xFFD23C), rad * 0.07f, Offset(ex - rad * 0.05f * i, ey + rad * 0.06f * i)) }
+                d.drawCircle(c(0xC4161F), rad * 0.09f, Offset(ex + rad * 0.05f, ey - rad * 0.04f))
+            }
             if (rad > 2.5f) for (i in 0 until 6) {
                 val aa = i * PI / 3 + turn
                 d.drawCircle(lerp(center, Color.Black, 0.35f), rad * 0.045f, Offset(x + cos(aa).toFloat() * rad * 0.17f, y + sin(aa).toFloat() * rad * 0.17f))
@@ -385,8 +434,8 @@ object PlantPainter {
                 List(t.limbs) { i -> all[(i * all.size / t.limbs + all.size / (2 * t.limbs)).coerceIn(0, all.size - 1)] }
             }
             val bloom = when (sp) {
-                "ipe_amarelo" -> Foliage.tones(c(0xFFEE9A), c(0xF5C531), c(0xB9801A))
-                "ipe_rosa" -> Foliage.tones(c(0xFDD8E7), c(0xE88DB8), c(0xA44E7C))
+                "ipe_amarelo" -> if (tropical) Foliage.tones(c(0xFFE27A), c(0xFFA41C), c(0xC4570A)) else Foliage.tones(c(0xFFEE9A), c(0xF5C531), c(0xB9801A))
+                "ipe_rosa" -> if (tropical) Foliage.tones(c(0xFFB3DA), c(0xF0348C), c(0x9C0F58)) else Foliage.tones(c(0xFDD8E7), c(0xE88DB8), c(0xA44E7C))
                 else -> null
             }
             val flowering = bloom != null && blooming
@@ -411,6 +460,17 @@ object PlantPainter {
             // cachos de trás, mais escuros e frios
             back.sortedBy { it.y }.forEach { p ->
                 Foliage.cluster(d, r, p.x, p.y, rad * 1.05f, main.darker(0.55f), shape, density, bias(p) - 0.35f)
+            }
+            // folhas largas de bananeira que saem do alto da copa (só no Jardim ilustrado)
+            if (tropical && !dead) {
+                val big = Leaf(lerp(g.light, c(0xDDFF8A), 0.2f), g.mid, g.dark)
+                val n = 7
+                repeat(n) { i ->
+                    val f = i / (n - 1f) - 0.5f
+                    val a = f * 150f
+                    val ax = cx + f * rx * 1.25f; val ay = cy - ry * (0.78f - kotlin.math.abs(f) * 0.55f)
+                    leaf(ax, ay, rad * 2.1f, rad * 0.78f, a, big)
+                }
             }
             // tronco e galhos
             trunk(50f, GROUND - 1f, forkX, forkY, 6.5f * s + 2.4f, 3.6f * s + 1.1f, wood, bend = if (sp == "cajueiro") -4f * s else 1.2f * s)
@@ -450,7 +510,7 @@ object PlantPainter {
             val many = if (peak) 1f else 0.55f
             when (sp) {
                 "flamboyant" -> {
-                    val red = Foliage.tones(c(0xFF9A5C), c(0xE8452A), c(0x9E2418))
+                    val red = if (tropical) Foliage.tones(c(0xFF8A3D), c(0xF2271C), c(0x9A0E16)) else Foliage.tones(c(0xFF9A5C), c(0xE8452A), c(0x9E2418))
                     front.filter { it.y < cy + ry * 0.2f }.take((front.size * many).toInt().coerceAtLeast(3)).forEach { p ->
                         Foliage.cluster(d, r, p.x - 1f, p.y - rad * 0.35f, rad * 0.62f, red, Foliage.Shape(2.1f, 1.7f, outward = 0.3f, droop = 0f), 0.95f, bias(p) + 0.15f, core = false)
                     }
@@ -605,7 +665,7 @@ object PlantPainter {
                     cactusBody(rx2, GROUND - h * 0.52f, armW * 0.95f, h * 0.3f, pal)
                 }
                 cactusBody(50f, GROUND - 1f, w, h, pal)
-                if (blooming) flower(50f - 1f, GROUND - h + 0.5f, if (peak) 4.2f else 3f, c(0xF07AA0), c(0xF6D55C), petals = 9)
+                if (blooming) flower(50f - 1f, GROUND - h + 0.5f, if (peak) 4.2f else 3f, if (tropical) c(0xFF2E83) else c(0xF07AA0), c(0xF6D55C), petals = 9)
                 if (peak) flower(50f - w * 0.95f, GROUND - h * 0.72f, 2.8f, c(0xF6A2BE), c(0xF6D55C), petals = 8)
             }
         }
@@ -634,7 +694,7 @@ object PlantPainter {
 
         /** Rosa aberta: pétalas de fora em concha, miolo enrolado em espiral. */
         fun rose(x: Float, y: Float, rad: Float) {
-            val base = c(0xD43A55); val dark = c(0x8E1E36); val light = c(0xF7A1AF)
+            val base = if (tropical) c(0xFF4F6D) else c(0xD43A55); val dark = if (tropical) c(0xB0123F) else c(0x8E1E36); val light = if (tropical) c(0xFFB199) else c(0xF7A1AF)
             for (i in 0 until 6) {
                 val a = i * 60.0 * PI / 180 + 0.4
                 val px = x + cos(a).toFloat() * rad * 0.52f; val py = y + sin(a).toFloat() * rad * 0.42f
@@ -675,7 +735,7 @@ object PlantPainter {
                 d.drawCircle(Color.White.copy(alpha = 0.6f), 0.45f, Offset(p.x + (r.nextFloat() - 0.6f) * 6f * s, p.y + (r.nextFloat() - 0.6f) * 4f * s))
             }
             if (blooming) {
-                val pink = Foliage.tones(c(0xFFD0D4), c(0xF0848E), c(0xB04556))
+                val pink = if (tropical) Foliage.tones(c(0xFFC0A8), c(0xFF5E78), c(0xB01F4A)) else Foliage.tones(c(0xFFD0D4), c(0xF0848E), c(0xB04556))
                 front.sortedBy { it.y }.take(if (peak) 4 else 2).forEach { p ->
                     val fx = p.x + (r.nextFloat() - 0.5f) * 4f; val fy = p.y - 8f * s
                     d.drawLine(c(0xB4505E), Offset(fx + 1f, p.y), Offset(fx, fy + 2f), strokeWidth = 0.6f, cap = StrokeCap.Round)
@@ -713,7 +773,7 @@ object PlantPainter {
                                 target.leaf(hx + cos(a) * rad * 1.05f, hy + sin(a) * rad * 0.97f, a, rad * 0.95f, rad * 0.32f)
                             }
                         }
-                        d.drawPath(back, c(0xD9921A)); d.drawPath(front, c(0xF6BE2C)); d.drawPath(lit, c(0xFFDC5E))
+                        if (tropical) { d.drawPath(back, c(0xE0561A)); d.drawPath(front, c(0xFF8F1F)); d.drawPath(lit, c(0xFFC93C)) } else { d.drawPath(back, c(0xD9921A)); d.drawPath(front, c(0xF6BE2C)); d.drawPath(lit, c(0xFFDC5E)) }
                     } else {
                         // botão: sépalas verdes fechadas
                         repeat(10) { k -> d.rotate(k * 36f, Offset(hx, hy)) { drawOval(g.mid, Offset(hx - rad * 0.25f, hy - rad * 1.25f), Size(rad * 0.5f, rad * 0.9f)) } }
@@ -764,7 +824,7 @@ object PlantPainter {
                     front.leaf(x + cos(a) * rad * 0.58f, y + sin(a) * rad * 0.58f * tilt, atan2(sin(a) * tilt, cos(a)), rad * 0.9f, rad * 0.26f)
                 }
             }
-            d.drawPath(back, c(0xDCD8CC)); d.drawPath(front, c(0xFFFDF6))
+            if (tropical) { d.drawPath(back, c(0xF0588A)); d.drawPath(front, c(0xFF8FB0)) } else { d.drawPath(back, c(0xDCD8CC)); d.drawPath(front, c(0xFFFDF6)) }
             d.drawOval(Brush.radialGradient(listOf(c(0xFFE27A), c(0xF2B21E), c(0xC98612)), Offset(x - rad * 0.1f, y - rad * 0.12f * tilt), rad * 0.4f), Offset(x - rad * 0.3f, y - rad * 0.3f * tilt), Size(rad * 0.6f, rad * 0.6f * tilt))
         }
 
@@ -812,9 +872,9 @@ object PlantPainter {
                     stripe.leaf(x + cos(a) * rad * 0.42f, y + sin(a) * rad * 0.42f, a, rad * 0.85f, rad * 0.12f)
                 }
             }
-            d.drawPath(petalBack, c(0xF1C9D0))
-            d.drawPath(petal, c(0xFFF6F3))
-            d.drawPath(stripe, c(0xEE8FA0))
+            d.drawPath(petalBack, if (tropical) c(0xF59A3C) else c(0xF1C9D0))
+            d.drawPath(petal, if (tropical) c(0xFFC46B) else c(0xFFF6F3))
+            d.drawPath(stripe, if (tropical) c(0xE0391E) else c(0xEE8FA0))
             repeat(6) { d.drawCircle(c(0xB0405A), 0.25f, Offset(x + (r.nextFloat() - 0.5f) * rad * 0.7f, y - r.nextFloat() * rad * 0.7f)) }
             repeat(5) { k ->
                 val a = -PI / 2 + (k - 2) * 0.35
