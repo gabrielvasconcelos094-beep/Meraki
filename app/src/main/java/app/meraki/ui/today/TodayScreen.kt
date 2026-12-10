@@ -54,7 +54,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
     val practices = data.livePractices
         .filter { data.isActive(it) && it.rhythm.isScheduledOn(selected) && !it.startDate.isAfter(selected) }
         .sortedBy { p -> p.slots.firstOrNull { it.day == selected.dayOfWeek.value }?.start ?: Int.MAX_VALUE }
-    val makeUps = if (isToday) MakeUp.dueToday(data, today) else emptyList()
+    val makeUps = MakeUp.on(data, selected, today)
     val earlier = if (isToday) tasks.filter { t -> !t.isDone && t.plannedDate?.isBefore(today) == true && data.openMisses.none { it.taskId == t.id } }.sortedBy { it.plannedDate } else emptyList()
     val deadlines = if (isToday) {
         tasks.filter { t -> !t.isDone && t.plannedDate != today && t.plannedDate?.isBefore(today) != true && t.deadline?.let { !it.isAfter(today.plusDays(7)) } == true }
@@ -86,11 +86,12 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
 
         if (makeUps.isNotEmpty()) {
             SectionLabel(stringResource(R.string.makeup_title), icon = PixelIcons.Close)
-            Text(stringResource(R.string.makeup_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+            Text(stringResource(if (isToday) R.string.makeup_help else R.string.makeup_planned_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
             SurfaceCard {
                 makeUps.forEachIndexed { i, m ->
                     if (i > 0) Divider()
-                    MissRow(m, data, today, { actions.resolveMiss(m.id) }, { actions.openMiss(m.id) })
+                    // num dia que ainda vem, só a lista: repor conta hoje, então o botão fica no dia
+                    MissRow(m, data, today, if (isToday) ({ actions.resolveMiss(m.id) }) else null, { actions.openMiss(m.id) })
                 }
             }
         }
@@ -191,7 +192,7 @@ private fun WeekStrip(today: LocalDate, selected: LocalDate, data: MerakiData, o
             val day = first.plusDays(offset)
             val isSel = day == selected
             val isToday = day == today
-            val hasTasks = data.liveTasks.any { it.plannedDate == day && !it.isDone }
+            val hasTasks = data.liveTasks.any { it.plannedDate == day && !it.isDone } || MakeUp.on(data, day, today).isNotEmpty()
             val c = Meraki.colors
             val description = day.weekdayName() + ", " + day.dayMonth()
             val bg = when { isSel -> c.brand; isToday -> c.surface; else -> c.ground }

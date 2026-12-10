@@ -557,4 +557,5 @@
     <string name="pct_example_after">Se a leitura e a atividade de terça forem feitas à noite, a terça termina em 6 / 6 = 100%. Faltam coisas na semana, mas nada do que já era devido.</string>
     <string name="mark_frozen">Esta semana já se encerrou: o registro fica como estava.</string>
     <string name="mark_frozen_task">Esta semana já se encerrou. A atividade ainda pode ser feita: marcar feito conta hoje.</string>
+    <string name="makeup_planned_help">Reposições marcadas para este dia. Toque numa para mudar o dia ou o horário; no dia, é só repor.</string>
 </resources>

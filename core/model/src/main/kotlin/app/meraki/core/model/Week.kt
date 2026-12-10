@@ -74,6 +74,16 @@ object MakeUp {
     fun dueToday(data: MerakiData, today: LocalDate): List<Miss> =
         open(data, today).filter { m -> dueOn(data, m)?.isAfter(today) != true }
 
+    /**
+     * O que aparece num dia escolhido no Hoje: hoje, as marcadas para hoje e as atrasadas; num dia
+     * que ainda vem, as marcadas (ou sugeridas) para aquele dia; num dia que passou, nada.
+     */
+    fun on(data: MerakiData, day: LocalDate, today: LocalDate): List<Miss> = when {
+        day == today -> dueToday(data, today)
+        day.isBefore(today) -> emptyList()
+        else -> open(data, today).filter { m -> (dueOn(data, m) ?: deadline(data, m)) == day }
+    }
+
     /** Faltas abertas cuja semana já terminou até [lastClosed]: fecham como não repostas. */
     fun expiring(data: MerakiData, lastClosed: LocalDate): List<Miss> =
         data.openMisses.filter { !deadline(data, it).isAfter(lastClosed) }

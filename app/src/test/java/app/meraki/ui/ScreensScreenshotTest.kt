@@ -88,6 +88,15 @@ class ScreensScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText("Um exemplo, numa terça").performScrollTo()
     }
+    @Test fun makeUpDay() = capture(
+        Destination.Today, dark = false, name = "reposicao-no-dia",
+        data = SampleData.data.copy(misses = SampleData.data.misses + app.meraki.core.model.Miss(
+            id = "seg", day = SampleData.today.minusDays(1), practiceId = SampleData.data.livePractices.first { it.title.startsWith("Leitura") }.id,
+            createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH,
+        )),
+    ) {
+        compose.onNodeWithContentDescription("12 de dezembro", substring = true).performClick()
+    }
     @Test fun guide() = capture(Destination.Today, dark = false, name = "guia") {
         compose.onNodeWithContentDescription("Ajustes").performClick()
         compose.waitForIdle()

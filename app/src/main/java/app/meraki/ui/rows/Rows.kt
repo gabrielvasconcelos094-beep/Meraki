@@ -190,7 +190,7 @@ fun PracticeRow(
 
 /** Uma falta na reposição: o que era, de quando, e o botão para repor agora. */
 @Composable
-fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: () -> Unit, onClick: () -> Unit) {
+fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: (() -> Unit)?, onClick: () -> Unit) {
     val practice = data.practice(miss.practiceId)
     val task = data.task(miss.taskId)
     val title = practice?.title ?: task?.title ?: return
@@ -208,7 +208,7 @@ fun MissRow(miss: Miss, data: MerakiData, today: LocalDate, onResolve: () -> Uni
                 Text(stringResource(R.string.miss_meta, miss.day.weekdayShort() + " " + miss.day.short(), makeUpWhen(miss, data, today)), style = Meraki.type.support, color = Meraki.colors.ink2)
             }
         }
-        Chip(stringResource(R.string.miss_do_now), false, onResolve)
+        if (onResolve != null) Chip(stringResource(R.string.miss_do_now), false, onResolve)
     }
 }
 

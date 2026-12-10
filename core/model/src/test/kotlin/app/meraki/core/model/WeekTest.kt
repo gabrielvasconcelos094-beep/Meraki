@@ -130,4 +130,19 @@ class WeekTest {
         assertEquals(monday.plusDays(6), MakeUp.dueOn(data, m))
         assertEquals(listOf("m"), MakeUp.dueToday(data, monday.plusDays(6)).map { it.id })
     }
+
+    @Test fun aFutureMakeUpDayShowsWhatIsPlannedForIt() {
+        // reposição aos domingos; faltas na segunda e na terça; olhando o domingo na quarta
+        val p = practice("p", Rhythm(RhythmKind.Daily))
+        val data = MerakiData(
+            settings = Settings(makeUpDays = setOf(7)),
+            practices = listOf(p),
+            misses = listOf(miss("a", monday, practiceId = "p"), miss("b", monday.plusDays(1), practiceId = "p")),
+        )
+        val wednesday = monday.plusDays(2)
+        assertEquals(listOf("a", "b"), MakeUp.on(data, monday.plusDays(6), wednesday).map { it.id })
+        assertEquals(emptyList(), MakeUp.on(data, monday.plusDays(5), wednesday).map { it.id })
+        assertEquals(emptyList(), MakeUp.on(data, wednesday, wednesday).map { it.id }) // hoje não é dia de repor
+        assertEquals(listOf("a", "b"), MakeUp.on(data, monday.plusDays(6), monday.plusDays(6)).map { it.id })
+    }
 }

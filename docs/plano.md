@@ -96,6 +96,10 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 - Quadradinhos da semana nas práticas com as cores do registro (verde feito, vermelho não feito, cinza neutro), um por dia da prática; nas "N× por semana", um por sessão da meta.
 - Reposição remarcada (na 0.5) para depois do fim da semana passa a aparecer no último dia dela, em vez de sumir.
 
+### 0.6.2 — reposição no dia escolhido
+
+- No Hoje, ao tocar num dia que ainda vem (o dia de reposição, por exemplo), aparecem as reposições marcadas para ele; a faixa da semana marca esses dias com um ponto. Repor continua contando no dia em que se repõe.
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.
