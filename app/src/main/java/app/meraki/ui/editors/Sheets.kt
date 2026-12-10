@@ -266,13 +266,14 @@ private fun MissContent(miss: Miss, data: MerakiData, repo: MerakiRepository, to
     }
     FieldLabel(stringResource(R.string.miss_choose_time))
     var at by remember { mutableStateOf(miss.makeUpAt) }
+    var pickingTime by remember { mutableStateOf(false) }
     val day = (MakeUp.dueOn(data, miss) ?: end).coerceAtLeast(today)
     ChipRow {
         Chip(stringResource(R.string.miss_time_none), at == null, { at = null; repo.rescheduleMiss(miss.id, day, null) })
-        listOf(7 * 60, 12 * 60, 18 * 60, 19 * 60, 20 * 60, 21 * 60).forEach { m ->
-            Chip(m.hhmm(), at == m, { at = m; repo.rescheduleMiss(miss.id, day, m) })
-        }
+        // qualquer horário, escolhido no relógio
+        Chip(at?.hhmm() ?: stringResource(R.string.time_pick), at != null, { pickingTime = true })
     }
+    if (pickingTime) TimeDialog(at ?: 19 * 60, { m -> at = m; pickingTime = false; repo.rescheduleMiss(miss.id, day, m) }, { pickingTime = false })
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
         PillButton(stringResource(R.string.miss_do_now), {
