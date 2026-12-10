@@ -12,7 +12,7 @@ class MigrationsTest {
         val up = Migrations.upgrade(MerakiData(schemaVersion = 3, projects = listOf(p)))
         val g = up.projects.single().goals.single()
         assertNull(up.projects.single().goal)
-        assertEquals(5, up.schemaVersion)
+        assertEquals(6, up.schemaVersion)
         assertEquals("Ler 12 livros", g.text)
         assertEquals(4, g.current)
         assertEquals(GoalPeriod.Custom, g.period)
@@ -40,5 +40,30 @@ class ScheduleMigrationTest {
         assertNull(Schedules.slotsOn(up, "p", LocalDate.of(2026, 11, 8)))
         assertEquals(p.slots, Schedules.slotsOn(up, "p", LocalDate.of(2026, 11, 9)))
         assertEquals(up, Migrations.upgrade(up))
+    }
+}
+
+class ProjectAbbreviationMigrationTest {
+    @Test fun projectAbbreviationMovesToWhoInheritedItAndNothingChangesOnScreen() {
+        val proj = Project(id = "pr", name = "Inglês para o intercâmbio", colorKey = "ceu", abbr = "ENG", createdAt = T0, updatedAt = T0)
+        val own = practice("own").copy(projectId = "pr", abbr = "PODC")
+        val inheriting = practice("inh").copy(projectId = "pr")
+        val loose = practice("loose")
+        val task = Task("t", "Fazer a inscrição", projectId = "pr", createdAt = T0, updatedAt = T0)
+        val old = MerakiData(schemaVersion = 5, projects = listOf(proj), practices = listOf(own, inheriting, loose), tasks = listOf(task))
+        val up = Migrations.upgrade(old)
+        assertEquals(6, up.schemaVersion)
+        assertEquals("", up.projects.single().abbr)                       // projeto sem abreviação
+        assertEquals("PODC", Abbr.of(up, up.practices.first { it.id == "own" }))   // a própria é mantida
+        assertEquals("ENG", Abbr.of(up, up.practices.first { it.id == "inh" }))    // a herdada foi materializada
+        assertEquals(Abbr.suggest("loose"), Abbr.of(up, up.practices.first { it.id == "loose" }))
+        assertEquals("ENG", Abbr.of(up, up.tasks.single()))
+        assertEquals(up, Migrations.upgrade(up))                           // idempotente
+    }
+
+    @Test fun projectsWithoutAbbreviationLeaveTheOthersAlone() {
+        val data = MerakiData(projects = listOf(Project(id = "p", name = "Horta", colorKey = "menta", createdAt = T0, updatedAt = T0)), practices = listOf(practice("x")))
+        assertEquals(data, Migrations.upgrade(data))
+        assertEquals(Abbr.suggest("Fazer a inscrição"), Abbr.of(data, Task("t", "Fazer a inscrição", createdAt = T0, updatedAt = T0)))
     }
 }

@@ -123,11 +123,9 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, tod
     val suggested = remember { data.unusedColor() }
     var colorKey by remember { mutableStateOf(initial?.colorKey ?: data.area(defaultAreaId)?.colorKey ?: suggested) }
     var state by remember { mutableStateOf(initial?.state ?: ProjectState.Active) }
-    var abbr by remember { mutableStateOf(initial?.abbr ?: "") }
     var targetDate by remember { mutableStateOf(initial?.targetDate) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(name, { name = it }, stringResource(R.string.project_name_hint), style = Meraki.type.reading, singleLine = true)
-        AbbrField(abbr, { abbr = it }, name)
         FieldLabel(stringResource(R.string.field_area))
         ChipRow {
             Chip(stringResource(R.string.area_none), areaId == null, { areaId = null })
@@ -143,7 +141,7 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, tod
         DateChooser(targetDate, { targetDate = it }, today, stringResource(R.string.deadline_none), quick = emptyList())
         if (initial == null) Text(stringResource(R.string.project_goals_later), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         FormButtons(name.isNotBlank(), {
-            onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), abbr = abbr.trim().ifBlank { suggestAbbr(name) }, targetDate = targetDate, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
+            onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), targetDate = targetDate, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         }, onDelete)
     }
 }

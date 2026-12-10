@@ -42,6 +42,7 @@ data class Project(
     val description: String = "",
     val targetDate: LocalDate? = null,
     /** Abreviação para o widget e o quadro semanal (ex.: "FEA", "1B ADM"). */
+    /** Legado (D-041): projetos não têm abreviação; só a migração 5 → 6 lê isto, para passá-la às práticas e atividades. */
     val abbr: String = "",
     /** Formato antigo (até o esquema 3): uma meta só. Migrada para [goals] ao abrir. */
     val goal: Goal? = null,
@@ -139,6 +140,8 @@ data class Task(
     /** Horário opcional, em minutos desde a meia-noite, e duração em minutos. */
     val startMinute: Int? = null,
     val durationMinutes: Int = 60,
+    /** Abreviação no quadro e no widget; vazia = sugerida pelo título (D-041). */
+    val abbr: String = "",
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
@@ -388,7 +391,7 @@ data class MerakiData(
     fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
 
     companion object {
-        const val SCHEMA_VERSION = 5
+        const val SCHEMA_VERSION = 6
         const val NEUTRAL_COLOR = "neutro"
     }
 }

@@ -10,10 +10,12 @@ import java.time.ZoneOffset
  *   com período "datas escolhidas": começa na criação do projeto e vai até o prazo do projeto.
  * - 4 → 5: nasce o histórico de horários. Cada prática ganha um primeiro registro com o horário de
  *   hoje, datado do dia da migração: antes disso o horário é desconhecido, e nada é inventado.
+ * - 5 → 6: projetos deixam de ter abreviação (D-041). A que já existia passa a quem a herdava, para
+ *   nada mudar na tela: práticas e atividades sem abreviação própria recebem a do projeto.
  */
 object Migrations {
     fun upgrade(data: MerakiData): MerakiData {
-        if (data.schemaVersion >= MerakiData.SCHEMA_VERSION && data.projects.none { it.goal != null }) return data
+        if (data.schemaVersion >= MerakiData.SCHEMA_VERSION && data.projects.none { it.goal != null || it.abbr.isNotBlank() }) return data
         val day = data.closedThrough?.plusDays(1) ?: java.time.LocalDate.now()
         val seeded = data.scheduleHistory + data.practices
             .filter { p -> data.scheduleHistory.none { it.practiceId == p.id } }
@@ -28,6 +30,13 @@ object Migrations {
             )
             p.copy(goal = null, goals = if (migrated == null || p.goals.any { it.id == migrated.id }) p.goals else listOf(migrated) + p.goals)
         }
-        return data.copy(schemaVersion = MerakiData.SCHEMA_VERSION, projects = projects, scheduleHistory = seeded)
+        val inherited = { projectId: String? -> data.projects.firstOrNull { it.id == projectId }?.abbr.orEmpty() }
+        return data.copy(
+            schemaVersion = MerakiData.SCHEMA_VERSION,
+            projects = projects.map { it.copy(abbr = "") },
+            practices = data.practices.map { p -> if (p.abbr.isBlank()) p.copy(abbr = inherited(p.projectId)) else p },
+            tasks = data.tasks.map { t -> if (t.abbr.isBlank()) t.copy(abbr = inherited(t.projectId)) else t },
+            scheduleHistory = seeded,
+        )
     }
 }

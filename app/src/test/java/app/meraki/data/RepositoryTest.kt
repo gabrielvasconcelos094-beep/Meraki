@@ -53,7 +53,7 @@ class RepositoryTest {
             else -> e
         }
         val current = kotlinx.serialization.json.Json.parseToJsonElement(Backup.export(SampleData.data, "0.3.2", SampleData.now))
-        val old = strip(current).toString().replace("\"schemaVersion\":5", "\"schemaVersion\":2")
+        val old = strip(current).toString().replace("\"schemaVersion\":6", "\"schemaVersion\":2")
         assertTrue(old.contains("\"schemaVersion\":2") && !old.contains("dayStartHour"))
         val backup = (Backup.parse(old) as BackupResult.Ok).backup
         assertEquals(SampleData.data.misses.size, backup.data.misses.size)
@@ -73,7 +73,7 @@ class RepositoryTest {
         assertEquals(null, migrated.goal)
         assertEquals("Ler 6 livros", migrated.goals.single().text)
         assertEquals(2, migrated.goals.single().current)
-        assertEquals(5, backup.data.schemaVersion)
+        assertEquals(6, backup.data.schemaVersion)
     }
 
     /** Um backup anterior ao histórico de horários abre com um primeiro registro por prática, sem inventar o passado. */

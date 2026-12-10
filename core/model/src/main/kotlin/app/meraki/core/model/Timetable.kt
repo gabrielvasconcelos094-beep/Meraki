@@ -37,10 +37,10 @@ object Abbr {
     }
 
     fun of(data: MerakiData, practice: Practice): String =
-        practice.abbr.ifBlank { data.project(practice.projectId)?.abbr.orEmpty() }.ifBlank { suggest(practice.title) }
+        practice.abbr.ifBlank { suggest(practice.title) }
 
     fun of(data: MerakiData, task: Task): String =
-        data.project(task.projectId)?.abbr?.takeIf { it.isNotBlank() } ?: suggest(task.title)
+        task.abbr.ifBlank { suggest(task.title) }
 }
 
 object Timetable {

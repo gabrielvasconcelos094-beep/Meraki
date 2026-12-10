@@ -16,8 +16,8 @@ object SampleData {
 
     private fun area(id: String, name: String, color: String, order: Int, plant: String) =
         Area(id, name, color, order, plant = plant, plantedOn = today.minusWeeks(8), createdAt = t0, updatedAt = t0)
-    private fun project(id: String, name: String, area: String?, color: String, state: ProjectState = ProjectState.Active, abbr: String = "") =
-        Project(id = id, name = name, areaId = area, colorKey = color, state = state, abbr = abbr, createdAt = t0, updatedAt = t0)
+    private fun project(id: String, name: String, area: String?, color: String, state: ProjectState = ProjectState.Active) =
+        Project(id = id, name = name, areaId = area, colorKey = color, state = state, createdAt = t0, updatedAt = t0)
     private fun task(id: String, title: String, project: String?, planned: LocalDate? = null, deadline: LocalDate? = null, doneDay: LocalDate? = null, at: Int? = null, minutes: Int = 60) =
         Task(id = id, title = title, projectId = project, plannedDate = planned, deadline = deadline, startMinute = at, durationMinutes = minutes,
             doneAt = doneDay?.atTime(10, 0)?.atZone(zone)?.toInstant(), doneDay = doneDay, createdAt = t0, updatedAt = t0)
@@ -51,16 +51,16 @@ object SampleData {
         MerakiData(
             areas = listOf(area("a1", "Estudos", "lavanda", 0, "ipe_amarelo"), area("a2", "Saúde", "salvia", 1, "laranjeira"), area("a3", "Música", "rosa", 2, "girassol")),
             projects = listOf(
-                project("tcc", "Dissertação de mestrado", "a1", "lavanda", abbr = "DISS").copy(
+                project("tcc", "Dissertação de mestrado", "a1", "lavanda").copy(
                     goals = listOf(
                         Goal(id = "g1", kind = GoalKind.Quantitative, text = "Revisar os capítulos da qualificação", target = 3, current = 1, unit = "capítulos", period = GoalPeriod.Month, start = today.withDayOfMonth(1), end = today.withDayOfMonth(today.lengthOfMonth())),
                         Goal(id = "g2", kind = GoalKind.Concrete, text = "Enviar a introdução para a orientadora", period = GoalPeriod.Week, start = today.with(DayOfWeek.MONDAY), end = today.with(DayOfWeek.SUNDAY)),
                         Goal(id = "g0", kind = GoalKind.Concrete, text = "Fechar o sumário", period = GoalPeriod.Week, start = today.minusWeeks(1).with(DayOfWeek.MONDAY), end = today.minusWeeks(1).with(DayOfWeek.SUNDAY), achievedOn = today.minusDays(9)),
                     ),
                 ),
-                project("ingles", "Inglês para o intercâmbio", "a1", "ceu", ProjectState.Planned, abbr = "ENG"),
-                project("saude", "Meia maratona", "a2", "salvia", abbr = "MM"),
-                project("piano", "Recital de junho", "a3", "rosa", abbr = "REC"),
+                project("ingles", "Inglês para o intercâmbio", "a1", "ceu", ProjectState.Planned),
+                project("saude", "Meia maratona", "a2", "salvia"),
+                project("piano", "Recital de junho", "a3", "rosa"),
                 project("horta", "Horta na varanda", null, "mostarda", ProjectState.Done),
             ),
             tasks = listOf(

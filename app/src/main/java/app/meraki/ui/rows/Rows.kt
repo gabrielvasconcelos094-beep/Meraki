@@ -281,7 +281,7 @@ fun ProjectCard(project: Project, data: MerakiData, today: LocalDate, onClick: (
         ProjectPlant(project, data, today, Modifier.size(width = 72.dp, height = 84.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(if (project.abbr.isNotBlank()) "${project.name} · ${project.abbr}" else project.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = if (Meraki.colors.isDark) color.tint else color.deep, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(project.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = if (Meraki.colors.isDark) color.tint else color.deep, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val summary = buildList {
                 if (project.state != ProjectState.Active) add(project.state.label())
                 if (tasks.isNotEmpty()) add(stringResource(R.string.project_tasks_progress, done, tasks.size)) else add(stringResource(R.string.project_no_tasks))

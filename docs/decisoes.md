@@ -184,7 +184,7 @@ O usuário trouxe uma lista de ideias com um amigo (12/2026), um print do app My
 - **Saúde (regra justa)**: cada falta acumula *reposições perdidas* (0 a 3). A saúde da área usa a **média** entre os itens da área (práticas e projetos cujo trabalho não está nas práticas): média ≥ 0,5 (ou alguém com 2) → doente; ≥ 1,5 → muito doente; ≥ 2,5 → morta. Assim, um projeto falhando entre três só adoece a planta; tudo falhando por três reposições a mata. Planta morta pode ser **replantada** (recomeça como semente; faltas anteriores ao replantio não pesam).
 - **Provocações** (desligáveis em Ajustes): ≤ 30% a partir de quarta → fantasma com a plaquinha "SHAME ON YOU"; ≥ 90% → beija-flor; 100% → chuva de flores amarelas; planta morta → sino e "SHAME! SHAME! SHAME!" uma vez por morte.
 - **Diário ao concluir**: ao marcar algo feito, abre uma caixinha "O que você fez?" (pular é um toque; dá para desligar). O diário de cada projeto tem busca por palavras (sem acento) e datas.
-- **Abreviações** em projetos e práticas (sugestão automática pelas iniciais), usadas no widget e no quadro, para distinguir coisas da mesma área.
+- **Abreviações** em práticas e atividades (sugestão automática pelas iniciais; projetos deixaram de ter, D-041), usadas no widget e no quadro, para distinguir coisas da mesma área.
 - **Horários**: práticas de dias fixos ou diárias podem ter horário por dia; atividades podem ter hora e duração.
 - **Foco (Pomodoro)** com a planta da área na tela. O silêncio usa o modo do próprio Android ("Meraki · Foco", uma regra automática de Não Perturbe): **é nele que a pessoa escolhe os apps e pessoas que continuam avisando**, porque o Android não deixa um app escolher sozinho quais apps furam o silêncio. O tempo focado vira registro.
 - **Cronograma semanal (PDF)**: A4 deitado, grade de horários como o papel do usuário, blocos coloridos com abreviação, legenda por área e o jardim no cabeçalho. *Corrigido em 0.3.2, a pedido do usuário:* é o **cronograma fixo** (o que a pessoa costuma fazer, seg a dom, nos horários das práticas), sem datas, sem feito/não feito e sem atividades avulsas; serve para qualquer semana e é só exportar de novo depois de mudar horários. Tem tela própria (prévia, práticas com dias e horários, exportar), aberta pela aba Semana e por Ajustes.
@@ -303,12 +303,12 @@ Cada coisa da área (prática ou projeto) tem uma dívida de 0 a 3: +1 por seman
 
 Uma linha na tela do projeto ("Esta semana: 50% até hoje (1 de 2)"), separada do "x de y atividades".
 
-## D-036 · A planta do projeto é a da área 🟡 (proposta, desenho delegado pelo usuário)
+## D-036 · A planta do projeto é a da área ✅ (aprovada)
 
 O canteiro de madeira dos projetos era da época em que cada projeto era um canteiro (D-014). Desde D-034 quem cresce é a planta da **área**. Por isso o cartão e o cabeçalho do projeto passam a mostrar a **espécie da área do projeto**, igual à do Jardim (mesmo estágio e mesma saúde). Projeto só planejado aparece como broto; projeto concluído, no auge. Projeto sem área mostra o vaso com a muda. A cor do projeto continua no cartão, nas barras e nos rótulos. O andamento das atividades segue na barra de progresso: a planta não mostra um segundo número.
-Alternativa descartada por ora: cada projeto crescer a própria planta (dois critérios de crescimento para a mesma espécie confundiriam o Jardim).
+A associação é fixa e não é configurável pelo usuário: a planta do projeto é sempre a da sua área (a espécie da área se troca na própria área, no Jardim). Alternativa descartada: cada projeto crescer a própria planta (dois critérios de crescimento para a mesma espécie confundiriam o Jardim).
 
-## D-037 · Balanço: análises do período 🟡 (proposta, pedido do usuário)
+## D-037 · Balanço: análises do período ✅ (aprovada)
 
 A aba Balanço ganha quatro leituras: **Resumo** (a revisão da semana, como antes), **Marcadores**, **Por item** e **Horários**, com período (4, 12 ou 26 semanas) e, quando faz sentido, área. Tudo é calculado dos registros por `Insights` (`:core:model`), sem gravar nada novo além do histórico de horários (D-038).
 - **Só o que está decidido entra.** Contam dias até ontem. Uma falta de semana ainda aberta, que pode ser reposta, só entra quando a semana fecha. Dia neutro sai (mesma regra do `Progress`); a soma de feito e devido de uma semana fechada é igual à da aba Semana (há teste de reconciliação).
@@ -318,14 +318,22 @@ A aba Balanço ganha quatro leituras: **Resumo** (a revisão da semana, como ant
 - **"Atividade ou ação"** lido como projeto ou prática; uma atividade avulsa tem uma só ocorrência e entra pelo projeto.
 - **Linguagem:** os números descrevem associação ("coincidiu"), nunca causa.
 
-## D-038 · Histórico de horários 🟡 (proposta; esquema 5)
+## D-038 · Histórico de horários ✅ (aprovada)
 
 Antes só valia o horário atual: salvar uma prática sobrescrevia `slots`. Agora cada mudança de horário fixo acrescenta um `ScheduleRecord` (prática, a partir de que dia, horários). Só se acrescenta; mudar o nome não gera registro; várias mudanças no mesmo dia viram uma. A migração 4 → 5 (também na restauração de backup) cria **um** primeiro registro por prática, datado do dia da migração. **Antes disso o horário é desconhecido** e não entra nas análises de horário (a tela diz quantas ocorrências ficaram de fora); preencher o passado com o horário atual seria inventar. O horário de uma atividade avulsa é o último planejado (`startMinute`): ela ocorre uma vez. O registro guarda também o **ritmo** vigente (dias e frequência), ainda sem uso nas contas: mudanças de ritmo continuam reescrevendo o passado nas porcentagens (`Progress`), e guardá-las agora permite corrigir isso depois sem perder nada. Limitação conhecida: projetos concluídos, pausados ou arquivados, e práticas pausadas, saem das contas semanais (`isActive` olha o estado de hoje) e por isso somem de Por item e Horários; a correção sugerida (contar pelo estado da época) fica como proposta futura. Não se usa a hora do registro (`Entry.at`): ela diz quando se marcou, não quando se fez.
 
-## D-039 · Horário fixo × sem horário 🟡 (proposta)
+## D-039 · Horário fixo × sem horário ✅ (aprovada)
 
 Compara-se a taxa de realização das ocorrências com e sem horário fixo no dia, só onde o horário é conhecido. Como práticas diferentes diferem em muito mais do que o horário, a comparação mais honesta é a **mesma prática antes e depois** de mudar; ela vem logo abaixo, junto das faixas do dia. Práticas "N× por semana" ficam de fora (não têm dia devido, D-029) e a tela diz quantas.
 
-## D-040 · Gráficos do Balanço 🟡 (proposta)
+## D-040 · Gráficos do Balanço ✅ (aprovada)
 
 Barras semanais de feito ÷ devido (a semana em curso em tom claro, porque não fechou) com uma linha tracejada na semana em que o horário mudou; barras de faltas por semana. Desenhados com os mesmos componentes e cores do app (cantos macios, `brand`; cinza para pouca amostra).
+
+## D-041 · Projetos não têm abreviação ✅ (aprovada, pedido do usuário)
+
+Abreviação é para práticas e atividades, que são o que o cronograma, o quadro e o widget mostram. Projetos usam sempre o nome completo: sem campo no formulário, sem sugestão automática, sem " · SIGLA" nos cartões e no cabeçalho. O funcionamento das abreviações de práticas (campo, sugestão pelas iniciais) e de atividades (sugestão pelo título) não mudou. **Migração 5 → 6:** a abreviação que um projeto já tinha passa para as práticas e atividades dele que não tinham uma própria, para que nada mude no cronograma, no quadro e no widget de quem já usava; depois o campo do projeto é esvaziado (fica no modelo só para a migração ler). Atividades ganharam o campo `abbr` (sem tela de edição, como antes: vazio = sugerida pelo título).
+
+## Princípio · dados pessoais são do usuário ✅ (aprovado pelo usuário)
+
+O Meraki não traz nem cadastra projetos, práticas, atividades ou registros do usuário (por exemplo, o projeto pessoal "Etapa 0"). Isso vale para o código, os dados de exemplo e as migrações. Os dados de exemplo dos testes e das capturas são fictícios e ficam só em `src/test`. Quem cria e configura projetos e práticas é o usuário.

@@ -68,7 +68,7 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        val sub = listOfNotNull(project.abbr.ifBlank { null }, project.state.label(), data.area(project.areaId)?.name).joinToString(" · ")
+                        val sub = listOfNotNull(project.state.label(), data.area(project.areaId)?.name).joinToString(" · ")
                         Text(sub.uppercase(), style = PixelLabel, color = if (Meraki.colors.isDark) color.tint else color.deep)
                         Text(project.name, style = Meraki.type.display.copy(fontSize = Meraki.type.display.fontSize * 0.82f, lineHeight = Meraki.type.display.lineHeight * 0.85f), color = Meraki.colors.ink)
                     }

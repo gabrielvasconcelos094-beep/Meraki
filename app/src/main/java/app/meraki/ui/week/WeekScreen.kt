@@ -248,7 +248,7 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
             ColorSwatch(color, 12.dp)
             Spacer(Modifier.width(8.dp))
             Text(p.title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            val abbr = p.abbr.ifBlank { data.project(p.projectId)?.abbr.orEmpty() }
+            val abbr = p.abbr
             if (abbr.isNotBlank()) Text(abbr, style = pixelLabel(0.8f), color = Meraki.colors.ink2)
         }
         Text(

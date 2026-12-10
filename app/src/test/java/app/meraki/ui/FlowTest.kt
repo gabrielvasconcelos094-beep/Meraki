@@ -200,4 +200,20 @@ class FlowTest {
         compose.onNodeWithText("4 sem").performClick()
         compose.onNodeWithText("4 sem").assertExists()
     }
+
+    /** Projetos usam sempre o nome completo: o formulário não tem abreviação (práticas continuam com ela). */
+    @Test fun projectsHaveNoAbbreviationButPracticesDo() {
+        val repo = start()
+        compose.onNodeWithContentDescription("Projetos").performClick()
+        compose.onNodeWithContentDescription("Adicionar").performClick()
+        compose.onNodeWithText("Projeto").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Nome do projeto")).performTextInput("Horta na varanda")
+        compose.onNodeWithText("Abreviação").assertDoesNotExist()
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        compose.waitForIdle()
+        val project = repo.data.value.liveProjects.single()
+        assertEquals("Horta na varanda", project.name)
+        assertEquals("", project.abbr)
+        compose.onNodeWithText("Horta na varanda").assertExists()
+    }
 }

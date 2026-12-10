@@ -112,6 +112,10 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 - **Histórico de horários** (esquema 5): cada mudança de horário de uma prática é guardada; o passado anterior ao histórico fica como desconhecido.
 - Testes: reconciliação com a porcentagem da Semana, Wilson, histórico, migração e restauração de backup antigo, fluxo pela interface e capturas (`balanco-*.png`).
 
+### 0.8.1 — decisões aprovadas e projetos sem abreviação
+
+- D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.

@@ -147,7 +147,7 @@ internal fun Task.fromForm(v: Task) = copy(
 )
 
 internal fun Project.fromForm(v: Project) = copy(
-    name = v.name, areaId = v.areaId, colorKey = v.colorKey, state = v.state, description = v.description, abbr = v.abbr,
+    name = v.name, areaId = v.areaId, colorKey = v.colorKey, state = v.state, description = v.description,
     targetDate = v.targetDate,
 )
 
