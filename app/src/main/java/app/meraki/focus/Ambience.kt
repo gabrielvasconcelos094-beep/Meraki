@@ -69,7 +69,7 @@ object Ambience {
         }
         // uma execução que está se apagando termina sozinha; a nova é independente dela
         current?.let { it.stopping = true; it.mixer.fadeTo(0f, FADE_OUT); it.wake() }
-        val m = SoundMixer(seed = System.nanoTime()).also { it.set(plan.layers, plan.master); it.fadeTo(1f, FADE_IN) }
+        val m = SoundMixer(seed = System.nanoTime(), samples = AmbienceSamples(app)).also { it.set(plan.layers, plan.master); it.fadeTo(1f, FADE_IN) }
         val run = Run(m, plan)
         current = run
         runCatching { ContextCompat.startForegroundService(app, Intent(app, AmbienceService::class.java)) }
@@ -171,10 +171,10 @@ object Ambience {
 
     fun soundName(s: Sound): Int = when (s) {
         Sound.Rain -> R.string.sound_rain; Sound.Forest -> R.string.sound_forest; Sound.Birds -> R.string.sound_birds
-        Sound.Wind -> R.string.sound_wind; Sound.Stream -> R.string.sound_stream; Sound.Waves -> R.string.sound_waves
-        Sound.Fireplace -> R.string.sound_fireplace; Sound.WindowRain -> R.string.sound_window_rain; Sound.Clock -> R.string.sound_clock
-        Sound.White -> R.string.sound_white; Sound.Pink -> R.string.sound_pink; Sound.Brown -> R.string.sound_brown
-        Sound.Piano -> R.string.sound_piano; Sound.Ambient -> R.string.sound_ambient; Sound.Bowls -> R.string.sound_bowls
+        Sound.Wind -> R.string.sound_wind; Sound.River -> R.string.sound_river; Sound.Ocean -> R.string.sound_ocean
+        Sound.DesertWind -> R.string.sound_desert_wind; Sound.Campfire -> R.string.sound_campfire; Sound.RainRoof -> R.string.sound_rain_roof
+        Sound.Night -> R.string.sound_night; Sound.CityNight -> R.string.sound_city_night; Sound.Cave -> R.string.sound_cave
+        Sound.Dungeon -> R.string.sound_dungeon
     }
 
     const val ACTION_STOP = "app.meraki.action.STOP_SOUND"

@@ -224,16 +224,16 @@ class FlowTest {
         compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
         assertEquals(emptyList<Any>(), repo.data.value.settings.soundMix) // padrão: sem som
         compose.onNodeWithText("Chuva").performScrollTo().performClick()
-        compose.onNodeWithText("Música").performScrollTo().performClick()
-        compose.onNode(hasText("Piano suave") and hasClickAction()).performScrollTo().performClick()
-        assertEquals(listOf("rain", "piano"), repo.data.value.settings.soundMix.map { it.key })
+        compose.onNodeWithText("Lugares").performScrollTo().performClick()
+        compose.onNode(hasText("Caverna") and hasClickAction()).performScrollTo().performClick()
+        assertEquals(listOf("rain", "cave"), repo.data.value.settings.soundMix.map { it.key })
         compose.onNodeWithText("Guardar esta combinação").performScrollTo().performClick()
         compose.onNode(hasSetTextAction() and hasText("Nome da combinação")).performTextInput("Tarde de estudo")
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
         assertEquals("Tarde de estudo", repo.data.value.settings.soundFavorites.single().name)
         assertEquals(2, repo.data.value.settings.soundFavorites.single().layers.size)
         // desligar um som tira da mistura
-        compose.onNode(hasText("Piano suave") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("Caverna") and hasClickAction()).performScrollTo().performClick()
         assertEquals(listOf("rain"), repo.data.value.settings.soundMix.map { it.key })
     }
 }

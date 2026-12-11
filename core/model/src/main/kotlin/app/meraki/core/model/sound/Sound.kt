@@ -3,29 +3,28 @@ package app.meraki.core.model.sound
 import kotlinx.serialization.Serializable
 
 /** Grupos do catálogo de ambientes sonoros (D-044). */
-enum class SoundGroup { Nature, Cozy, Noise, Music }
+enum class SoundGroup { Nature, Cozy, Places }
 
 /**
- * Ambientes sonoros do foco. Todos são **sintetizados no aparelho** (ver [Synth]): sem arquivos de
- * áudio, sem licenças, sem internet. Café, biblioteca e música clássica ficam de fora por exigirem
- * gravações reais (D-044).
+ * Ambientes sonoros do foco. Quase todos são **gravações em laço** fornecidas pelo usuário e
+ * guardadas no app ([sampled]); só os pássaros são sintetizados no aparelho (ver [Synth]).
+ * Tudo funciona sem internet. Chaves antigas, de sons que saíram do catálogo, são ignoradas
+ * por [SoundMix.clean].
  */
-enum class Sound(val key: String, val group: SoundGroup) {
+enum class Sound(val key: String, val group: SoundGroup, val sampled: Boolean = true) {
     Rain("rain", SoundGroup.Nature),
     Forest("forest", SoundGroup.Nature),
-    Birds("birds", SoundGroup.Nature),
+    Birds("birds", SoundGroup.Nature, sampled = false),
     Wind("wind", SoundGroup.Nature),
-    Stream("stream", SoundGroup.Nature),
-    Waves("waves", SoundGroup.Nature),
-    Fireplace("fireplace", SoundGroup.Cozy),
-    WindowRain("window_rain", SoundGroup.Cozy),
-    Clock("clock", SoundGroup.Cozy),
-    White("white", SoundGroup.Noise),
-    Pink("pink", SoundGroup.Noise),
-    Brown("brown", SoundGroup.Noise),
-    Piano("piano", SoundGroup.Music),
-    Ambient("ambient", SoundGroup.Music),
-    Bowls("bowls", SoundGroup.Music);
+    River("river", SoundGroup.Nature),
+    Ocean("ocean", SoundGroup.Nature),
+    DesertWind("desert_wind", SoundGroup.Nature),
+    Campfire("campfire", SoundGroup.Cozy),
+    RainRoof("rain_roof", SoundGroup.Cozy),
+    Night("night", SoundGroup.Cozy),
+    CityNight("city_night", SoundGroup.Places),
+    Cave("cave", SoundGroup.Places),
+    Dungeon("dungeon", SoundGroup.Places);
 
     companion object {
         fun byKey(key: String): Sound? = entries.firstOrNull { it.key == key }

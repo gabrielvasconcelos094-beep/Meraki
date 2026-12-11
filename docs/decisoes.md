@@ -352,17 +352,17 @@ O desenho segue 🟡 até o usuário aprovar ou pedir ajustes.
 
 A folhagem das árvores deixou de usar pontos claros e escuros ao acaso (que viravam ruído quando ampliados) e passou a usar **tufos**: pequenos carimbos de claro em cima e escuro embaixo, numa grade deslocada, que se leem como monte de folhas. As folhas do girassol agora são apontadas, com nervura central, e deixam de parecer bambu. Nada muda nas espécies, estágios, estados de saúde, flores e frutos. Imagens guardadas continuam as mesmas; só o desenho é novo.
 
-## D-044 · Ambiente sonoro do foco: som sintetizado no aparelho 🟡 (proposta)
+## D-044 · Ambiente sonoro do foco: gravações do usuário em loop, pássaros sintetizados 🟡 (proposta)
 
-**Problema.** O temporizador não tem som. O pedido é uma biblioteca de ambientes (natureza, aconchego, ruídos contínuos, música), com mistura, volume, combinações favoritas e a opção de não usar áudio, sem internet, sem custo recorrente e sem material protegido.
-**Alternativas avaliadas.**
-1. *Gravações empacotadas no APK* (CC0 ou licenciadas): melhor realismo para café, biblioteca, floresta; custa tamanho do APK (2–6 MB por faixa em Opus/OGG, ou mais em loops sem emendas audíveis), exige conferir licença de cada arquivo (e o repositório é público) e este ambiente de desenvolvimento não alcança nenhum banco de sons livres para baixar e conferir. Fica como recurso a produzir, não como dependência.
-2. *Streaming*: descartado (o MVP não tem permissão de internet, D-007, e funcionar offline é regra).
-3. *Síntese no aparelho* (escolhida): cada ambiente é gerado em tempo real por filtros e osciladores (`:core:model`, Kotlin puro, sem Android, testado). Zero bytes de arquivos de áudio, zero licenças, nenhum loop que se repita (o som não tem emenda), custo de CPU baixo (taxa de 24 kHz mono, algumas dezenas de operações por amostra).
-**Catálogo da 0.9.0** (só o que a síntese entrega com qualidade): *Natureza*: chuva, floresta (vento, folhas e pássaros), pássaros, vento, riacho, ondas. *Aconchego*: lareira, chuva na janela, relógio de parede. *Ruídos*: branco, rosa, marrom. *Música*: piano suave (notas pentatônicas, sem repetição), ambiente (tapete de acordes lentos), tigelas tibetanas.
-**Fora desta versão, por honestidade:** café, biblioteca e música clássica. Murmúrio de vozes e instrumentos reais não saem convincentes de síntese; precisam de gravações livres (CC0) ou licenciadas. Ficam listados como recurso a produzir; a estrutura do catálogo aceita acrescentá-los depois.
-**Uso.** Até 3 camadas ao mesmo tempo, cada uma com volume próprio, mais um volume geral; combinações favoritas com nome; "Sem som" é o padrão (quem não ligar nada tem o comportamento de antes). O som só toca com uma sessão de foco em andamento (e na prévia, ao escolher). Pausa e fim de sessão baixam o som em ~1,5 s; a pausa curta entre focos fica sem som, a menos que o usuário peça.
-**Dados.** `Settings` ganha `soundMix` (camadas e volumes), `soundMaster` e `soundFavorites`, todos com padrão vazio; entram no backup sem mudar o esquema.
+**Problema.** O temporizador não tem som. O pedido é uma biblioteca de ambientes, com mistura, volume, combinações favoritas e a opção de não usar áudio, sem internet e sem custo recorrente.
+**Histórico.** A 0.9.0 sintetizava todos os sons no aparelho. O usuário avaliou e rejeitou todos, exceto os pássaros, e enviou 12 loops gravados (WAV, mono, 48 kHz, 16 bits, 13,2 s, feitos para repetir sem emenda). A 0.9.1 troca o catálogo.
+**Catálogo da 0.9.1.** *Natureza*: chuva, floresta, pássaros, vento, rio, oceano, vento do deserto. *Aconchego*: fogueira, chuva no telhado, noite. *Lugares*: cidade à noite, caverna, masmorra. Só os pássaros continuam sintetizados (em tempo real, `Synth`); os outros 12 são arquivos em `app/src/main/res/raw/amb_*.wav`.
+**Como toca.** `AmbienceSamples` lê o WAV (só aceita PCM 16 bits mono em 48 kHz) e `SampleLoop.prepare` nivela o volume (RMS-alvo, ganho limitado a 3×, para os sons ficarem parecidos ao misturar) e emenda o fim no começo com 50 ms de fusão. Cada camada começa num ponto aleatório do loop. Arquivo ausente ou inválido vira silêncio, sem travar o foco.
+**Custo.** Os 12 arquivos somam ≈15 MB no repositório e no APK. Alternativa futura: comprimir para OGG (≈2 MB), que exige decodificação no aparelho (`MediaCodec`) e teste em aparelho real.
+**Licença.** Os arquivos foram fornecidos pelo usuário, que é responsável por ter o direito de publicá-los neste repositório público. Origem e condições ficam em `docs/sons.md`.
+**Fora desta versão.** Café, biblioteca, música clássica, ruídos (branco, rosa, marrom) e música gerada: os sons sintetizados correspondentes foram removidos; voltam se houver gravações.
+**Uso.** Até 3 camadas ao mesmo tempo, cada uma com volume próprio, mais um volume geral; combinações favoritas com nome; "Sem som" é o padrão. O som só toca com uma sessão de foco em andamento (e na prévia). Pausa e fim de sessão baixam o som em ~1,5 s; a pausa curta entre focos fica sem som, a menos que o usuário peça.
+**Dados.** `Settings` ganha `soundMix`, `soundMaster`, `soundFavorites` e `soundOnBreak`, todos com padrão vazio; entram no backup sem mudar o esquema. Chaves de sons antigos (piano, ruído branco, lareira…) são ignoradas ao ler, inclusive nos favoritos.
 
 ## D-045 · Som com a tela apagada: serviço em primeiro plano de mídia 🟡 (proposta)
 

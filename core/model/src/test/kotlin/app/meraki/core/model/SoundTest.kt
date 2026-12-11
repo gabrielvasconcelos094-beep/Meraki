@@ -1,17 +1,27 @@
 package app.meraki.core.model
 
 import app.meraki.core.model.sound.*
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.test.*
 
 class SoundTest {
-    private fun render(sound: Sound, seconds: Int, seed: Long = 7): FloatArray {
-        val m = SoundMixer(seed = seed)
+    private val sr = Synth.SAMPLE_RATE
+
+    /** Gravações de mentira: ruído colorido com nível diferente por som, 2 s, que não fecha o laço de propósito. */
+    private val fake = SampleProvider { s ->
+        val rng = Rng(s.ordinal + 100L)
+        val level = 0.02f + (s.ordinal % 5) * 0.08f
+        FloatArray(sr * 2 + 123) { i -> (rng.noise() * 0.6f + sin(i * 0.05f * (1 + s.ordinal % 3))) * level }
+    }
+
+    private fun render(sound: Sound, seconds: Int, seed: Long = 7, provider: SampleProvider = fake): FloatArray {
+        val m = SoundMixer(seed = seed, samples = provider)
         m.set(listOf(SoundLayer(sound.key, 100)), 100)
         m.fadeTo(1f, 0f)
-        val out = FloatArray(Synth.SAMPLE_RATE * seconds)
-        // pula a entrada suave das camadas para medir o som já presente
+        val out = FloatArray(sr * seconds)
         m.render(out)
         return out
     }
@@ -22,57 +32,84 @@ class SoundTest {
         for (s in Sound.entries) {
             val out = render(s, 14)
             assertTrue(out.all { it.isFinite() && abs(it) <= 1f }, "${s.key}: amostra inválida")
-            val r = rms(out, Synth.SAMPLE_RATE * 3)
+            val r = rms(out, sr * 3)
             assertTrue(r > 0.01f, "${s.key}: quase mudo (rms=$r)")
             assertTrue(r < 0.35f, "${s.key}: alto demais (rms=$r)")
-            // sem componente contínua forte (alto-falante)
             assertTrue(abs(out.average()) < 0.05, "${s.key}: deslocamento DC")
         }
     }
 
+    @Test fun onlyBirdsAreSynthesizedAndTheyNeedNoRecording() {
+        assertEquals(listOf(Sound.Birds), Sound.entries.filter { !it.sampled })
+        val out = render(Sound.Birds, 20, provider = SampleProvider.None)
+        assertTrue(rms(out, sr * 3) > 0.01f)
+    }
+
+    @Test fun recordedSoundWithoutItsFileIsSilentInsteadOfCrashing() {
+        val out = render(Sound.Rain, 2, provider = SampleProvider.None)
+        assertTrue(out.all { it == 0f })
+    }
+
     @Test fun deterministicForSameSeedAndDifferentForOthers() {
-        val a = render(Sound.Rain, 2, 5); val b = render(Sound.Rain, 2, 5); val c = render(Sound.Rain, 2, 6)
+        val a = render(Sound.Birds, 2, 5); val b = render(Sound.Birds, 2, 5); val c = render(Sound.Birds, 2, 6)
         assertContentEquals(a, b)
         assertFalse(a.contentEquals(c))
     }
 
-    @Test fun eventSoundsActuallyVary() {
-        // chuva e lareira têm eventos: a energia por segundo não pode ser plana demais nem sumir
-        for (s in listOf(Sound.Fireplace, Sound.Piano, Sound.Birds, Sound.Bowls)) {
-            val out = render(s, 30)
-            val per = (0 until 30).map { sec -> rms(out.copyOfRange(sec * Synth.SAMPLE_RATE, (sec + 1) * Synth.SAMPLE_RATE)) }
-            assertTrue(per.max() > per.min() * 1.2f, "${s.key}: sem variação")
-        }
+    @Test fun birdsVaryOverTime() {
+        val out = render(Sound.Birds, 30)
+        val per = (0 until 30).map { sec -> rms(out.copyOfRange(sec * sr, (sec + 1) * sr)) }
+        assertTrue(per.max() > per.min() * 1.2f)
+    }
+
+    @Test fun loopsAreLeveledToTheSameLoudnessWithinTheBoostLimit() {
+        val rng = Rng(1)
+        fun noise(level: Float) = FloatArray(sr * 2) { rng.noise() * level }
+        fun rmsOf(a: FloatArray) = sqrt(a.sumOf { it.toDouble() * it } / a.size).toFloat()
+        val loud = SampleLoop.prepare(noise(0.6f), sr); val mid = SampleLoop.prepare(noise(0.1f), sr); val quiet = SampleLoop.prepare(noise(0.004f), sr)
+        assertEquals(SampleLoop.TARGET_RMS, rmsOf(loud), 0.02f)
+        assertEquals(SampleLoop.TARGET_RMS, rmsOf(mid), 0.02f)
+        assertTrue(rmsOf(quiet) < SampleLoop.TARGET_RMS, "sons muito baixos não são amplificados sem limite")
+    }
+
+    @Test fun loopSeamHasNoClick() {
+        // seno que não fecha o ciclo: sem tratamento, o pulo do fim para o começo seria grande
+        val raw = FloatArray(sr + 1000) { sin(2.0 * PI * 220.0 * it / sr).toFloat() * 0.3f }
+        val loop = SampleLoop.prepare(raw, sr)
+        val seam = abs(loop[0] - loop[loop.size - 1])
+        val typical = (1 until loop.size).maxOf { abs(loop[it] - loop[it - 1]) }
+        assertTrue(seam <= typical * 1.5f, "emenda $seam, passo máximo $typical")
+        assertTrue(loop.size < raw.size)
     }
 
     @Test fun silenceWhenNoLayersOrFadedOut() {
-        val m = SoundMixer()
+        val m = SoundMixer(samples = fake)
         m.set(emptyList(), 80); m.fadeTo(1f, 0f)
         val out = FloatArray(2000); m.render(out)
         assertTrue(out.all { it == 0f })
 
-        m.set(listOf(SoundLayer("white", 100)), 100); m.fadeTo(1f, 0f)
-        m.render(FloatArray(Synth.SAMPLE_RATE * 2))
+        m.set(listOf(SoundLayer("rain", 100)), 100); m.fadeTo(1f, 0f)
+        m.render(FloatArray(sr * 2))
         m.fadeTo(0f, 0.5f)
-        m.render(FloatArray(Synth.SAMPLE_RATE))
+        m.render(FloatArray(sr))
         assertTrue(m.silent)
         val after = FloatArray(500); m.render(after)
         assertTrue(after.all { abs(it) < 1e-3f })
     }
 
     @Test fun layerRemovedFadesOutAndDisappears() {
-        val m = SoundMixer()
-        m.set(listOf(SoundLayer("white", 100), SoundLayer("brown", 100)), 100); m.fadeTo(1f, 0f)
-        m.render(FloatArray(Synth.SAMPLE_RATE * 2))
-        m.set(listOf(SoundLayer("brown", 100)), 100)
-        val out = FloatArray(Synth.SAMPLE_RATE * 3); m.render(out)
+        val m = SoundMixer(samples = fake)
+        m.set(listOf(SoundLayer("rain", 100), SoundLayer("wind", 100)), 100); m.fadeTo(1f, 0f)
+        m.render(FloatArray(sr * 2))
+        m.set(listOf(SoundLayer("wind", 100)), 100)
+        val out = FloatArray(sr * 3); m.render(out)
         assertTrue(out.all { it.isFinite() })
     }
 
     @Test fun volumeActuallyScalesOutput() {
         fun level(vol: Int): Float {
-            val m = SoundMixer(seed = 3); m.set(listOf(SoundLayer("pink", vol)), 100); m.fadeTo(1f, 0f)
-            val out = FloatArray(Synth.SAMPLE_RATE * 4); m.render(out); return rms(out, Synth.SAMPLE_RATE * 2)
+            val m = SoundMixer(seed = 3, samples = fake); m.set(listOf(SoundLayer("river", vol)), 100); m.fadeTo(1f, 0f)
+            val out = FloatArray(sr * 4); m.render(out); return rms(out, sr * 2)
         }
         assertTrue(level(30) < level(60) && level(60) < level(100))
         assertEquals(0f, level(0), 0.002f)
@@ -80,18 +117,25 @@ class SoundTest {
 
     @Test fun mixRules() {
         var l = emptyList<SoundLayer>()
-        l = SoundMix.toggle(l, Sound.Rain); l = SoundMix.toggle(l, Sound.Piano); l = SoundMix.toggle(l, Sound.Fireplace)
+        l = SoundMix.toggle(l, Sound.Rain); l = SoundMix.toggle(l, Sound.Birds); l = SoundMix.toggle(l, Sound.Campfire)
         assertEquals(3, l.size)
         assertEquals(l, SoundMix.toggle(l, Sound.Wind), "mistura cheia não muda")
         assertFalse(SoundMix.canAdd(l, Sound.Wind)); assertTrue(SoundMix.canAdd(l, Sound.Rain))
-        assertEquals(2, SoundMix.toggle(l, Sound.Piano).size)
+        assertEquals(2, SoundMix.toggle(l, Sound.Birds).size)
         assertEquals(40, SoundMix.setVolume(l, Sound.Rain, 40).first { it.key == "rain" }.volume)
         assertEquals(100, SoundMix.setVolume(l, Sound.Rain, 400).first { it.key == "rain" }.volume)
         assertEquals(3, SoundMix.clean(l + SoundLayer("rain") + SoundLayer("???")).size)
     }
 
+    @Test fun keysOfRemovedSoundsAreIgnoredNotFatal() {
+        // misturas guardadas pela 0.9.0 (piano, lareira, ruído branco…) perdem só o que saiu
+        val old = listOf(SoundLayer("piano", 50), SoundLayer("rain", 60), SoundLayer("white", 40), SoundLayer("fireplace", 30))
+        assertEquals(listOf("rain"), SoundMix.clean(old).map { it.key })
+        val m = SoundMixer(samples = fake); m.set(old, 80); m.fadeTo(1f, 0f); m.render(FloatArray(1000))
+    }
+
     @Test fun favoritesRules() {
-        val l = listOf(SoundLayer("rain", 60), SoundLayer("piano", 40))
+        val l = listOf(SoundLayer("rain", 60), SoundLayer("birds", 40))
         var f = SoundMix.saveFavorite(emptyList(), "  Tarde de chuva ", l)
         assertEquals("Tarde de chuva", f.single().name)
         f = SoundMix.saveFavorite(f, "tarde de chuva", listOf(SoundLayer("wind")))

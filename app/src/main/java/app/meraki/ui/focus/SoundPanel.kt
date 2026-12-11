@@ -35,8 +35,7 @@ private fun groupName(g: SoundGroup) = stringResource(
     when (g) {
         SoundGroup.Nature -> R.string.sound_group_nature
         SoundGroup.Cozy -> R.string.sound_group_cozy
-        SoundGroup.Noise -> R.string.sound_group_noise
-        SoundGroup.Music -> R.string.sound_group_music
+        SoundGroup.Places -> R.string.sound_group_places
     },
 )
 
@@ -56,12 +55,13 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, ch
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.sound_help), style = Meraki.type.support, color = c.ink2)
 
-            if (draft.favorites.isNotEmpty()) {
+            // combinações guardadas com sons que saíram do catálogo perdem só esses sons
+            val favorites = draft.favorites.map { it to SoundMix.clean(it.layers) }.filter { it.second.isNotEmpty() }
+            if (favorites.isNotEmpty()) {
                 FieldLabel(stringResource(R.string.sound_favorites))
                 ChipRow {
-                    draft.favorites.forEach { fav ->
-                        val applied = draft.layers == fav.layers
-                        Chip(fav.name, applied, { draft.layers = fav.layers; full = false; changed(true) })
+                    favorites.forEach { (fav, layers) ->
+                        Chip(fav.name, draft.layers == layers, { draft.layers = layers; full = false; changed(true) })
                     }
                 }
             }
@@ -113,7 +113,7 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, ch
                     }, enabled = name.isNotBlank())
                 }
             }
-            val applied = draft.favorites.firstOrNull { it.layers == draft.layers }
+            val applied = draft.favorites.firstOrNull { SoundMix.clean(it.layers) == draft.layers }
             if (applied != null) {
                 PillButton(stringResource(R.string.sound_favorite_remove, applied.name), {
                     draft.favorites = draft.favorites - applied; changed(true)

@@ -28,7 +28,7 @@ class FocusSoundShotTest {
     @get:Rule val folder = TemporaryFolder()
 
     private fun shot(style: UiStyle, file: String) {
-        val data = SampleData.data.let { it.copy(settings = it.settings.copy(soundMix = listOf(SoundLayer("rain", 60), SoundLayer("piano", 35)))) }
+        val data = SampleData.data.let { it.copy(settings = it.settings.copy(soundMix = listOf(SoundLayer("rain", 60), SoundLayer("birds", 35)))) }
         val store = MerakiStore(folder.newFolder()); store.save(data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         compose.setContent { MerakiTheme(darkTheme = false, style = style) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
