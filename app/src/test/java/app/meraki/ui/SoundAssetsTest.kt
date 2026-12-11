@@ -30,7 +30,7 @@ class SoundAssetsTest {
             assertNotNull("${s.key}: não é OGG Vorbis", info)
             assertEquals("${s.key}: mono", 1, info!!.channels)
             assertEquals("${s.key}: 48 kHz", Synth.SAMPLE_RATE, info.rate)
-            assertEquals("${s.key}: 13,2 s", 633_600L, info.samples)
+            assertTrue("${s.key}: duração ${info.samples / 48000.0} s fora de 8–45 s", info.samples in 8L * 48_000..45L * 48_000)
         }
         assertNull(AmbienceSamples.rawId(Sound.Birds)) // sintetizado: não tem arquivo
     }

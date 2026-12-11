@@ -58,8 +58,13 @@ object Ambience {
     private var appCtx: Context? = null
     private var loops: LoopCache? = null
 
-    /** Carrega e decodifica as gravações, uma de cada vez e fora da tela: tocar num botão nunca espera por isso. */
+    /**
+     * Duas filas, de propósito: [loader] aplica a escolha do usuário (carrega só o que falta e troca as camadas);
+     * [warmer] prepara com antecedência os sons do grupo à vista, em baixa prioridade. Se fosse uma fila só,
+     * um toque esperaria atrás de todas as decodificações de aquecimento (vários segundos).
+     */
     private val loader = Executors.newSingleThreadExecutor { r -> Thread(r, "meraki-ambience-load").also { it.isDaemon = true } }
+    private val warmer = Executors.newSingleThreadExecutor { r -> Thread(r, "meraki-ambience-warm").also { it.isDaemon = true; it.priority = Thread.MIN_PRIORITY } }
 
     private val activeState = MutableStateFlow(false)
     /** Há som tocando (ou prestes a tocar)? Observável, para a tela não guardar uma cópia que fica velha. */
@@ -77,7 +82,7 @@ object Ambience {
     /** Deixa prontos, em segundo plano, os sons que o usuário pode escolher a seguir. */
     fun warm(ctx: Context, sounds: Collection<Sound>) {
         val c = cache(ctx.applicationContext)
-        loader.execute { runCatching { c.warm(sounds) } }
+        warmer.execute { runCatching { c.warm(sounds) } }
     }
 
     /** Aplica o plano mais recente ao [Run] (carrega o que falta, depois troca as camadas sem esperar). */
@@ -231,7 +236,8 @@ object Ambience {
         Sound.Wind -> R.string.sound_wind; Sound.River -> R.string.sound_river; Sound.Ocean -> R.string.sound_ocean
         Sound.DesertWind -> R.string.sound_desert_wind; Sound.Campfire -> R.string.sound_campfire; Sound.RainRoof -> R.string.sound_rain_roof
         Sound.Night -> R.string.sound_night; Sound.CityNight -> R.string.sound_city_night; Sound.Cave -> R.string.sound_cave
-        Sound.Dungeon -> R.string.sound_dungeon
+        Sound.Dungeon -> R.string.sound_dungeon; Sound.Thunder -> R.string.sound_thunder; Sound.Wolves -> R.string.sound_wolves
+        Sound.Owls -> R.string.sound_owls; Sound.Ravens -> R.string.sound_ravens; Sound.Crickets -> R.string.sound_crickets
     }
 
     const val ACTION_STOP = "app.meraki.action.STOP_SOUND"

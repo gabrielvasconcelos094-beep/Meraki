@@ -41,6 +41,11 @@ class AmbienceSamples(context: Context) : SampleProvider {
             Sound.CityNight -> R.raw.amb_city_night
             Sound.Cave -> R.raw.amb_cave
             Sound.Dungeon -> R.raw.amb_dungeon
+            Sound.Thunder -> R.raw.amb_thunder
+            Sound.Wolves -> R.raw.amb_wolves
+            Sound.Owls -> R.raw.amb_owls
+            Sound.Ravens -> R.raw.amb_ravens
+            Sound.Crickets -> R.raw.amb_crickets
             Sound.Birds -> null
         }
     }
@@ -75,7 +80,7 @@ data class OggInfo(val channels: Int, val rate: Int, val samples: Long) {
 /** Decodifica áudio comprimido (OGG) para PCM mono em float, na taxa pedida, com MediaExtractor + MediaCodec. */
 object OggDecoder {
     private const val TIMEOUT_US = 10_000L
-    private const val MAX_MS = 8_000L
+    private const val MAX_MS = 4_000L
 
     /** Devolve nulo se o arquivo não decodifica (o som então fica em silêncio). */
     fun decode(bytes: ByteArray, targetRate: Int): FloatArray? = runCatching { run(bytes, targetRate) }.getOrNull()

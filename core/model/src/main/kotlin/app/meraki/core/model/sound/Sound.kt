@@ -3,7 +3,7 @@ package app.meraki.core.model.sound
 import kotlinx.serialization.Serializable
 
 /** Grupos do catálogo de ambientes sonoros (D-044). */
-enum class SoundGroup { Nature, Cozy, Places }
+enum class SoundGroup { Nature, Animals, Cozy, Places }
 
 /**
  * Ambientes sonoros do foco. Quase todos são **gravações em laço** fornecidas pelo usuário e
@@ -14,11 +14,16 @@ enum class SoundGroup { Nature, Cozy, Places }
 enum class Sound(val key: String, val group: SoundGroup, val sampled: Boolean = true) {
     Rain("rain", SoundGroup.Nature),
     Forest("forest", SoundGroup.Nature),
-    Birds("birds", SoundGroup.Nature, sampled = false),
+    Thunder("thunder", SoundGroup.Nature),
     Wind("wind", SoundGroup.Nature),
     River("river", SoundGroup.Nature),
     Ocean("ocean", SoundGroup.Nature),
     DesertWind("desert_wind", SoundGroup.Nature),
+    Birds("birds", SoundGroup.Animals, sampled = false),
+    Wolves("wolves", SoundGroup.Animals),
+    Owls("owls", SoundGroup.Animals),
+    Ravens("ravens", SoundGroup.Animals),
+    Crickets("crickets", SoundGroup.Animals),
     Campfire("campfire", SoundGroup.Cozy),
     RainRoof("rain_roof", SoundGroup.Cozy),
     Night("night", SoundGroup.Cozy),

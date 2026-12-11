@@ -1,6 +1,8 @@
 package app.meraki.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import app.meraki.core.model.sound.SoundLayer
 import app.meraki.data.MerakiRepository
@@ -33,6 +35,9 @@ class FocusSoundShotTest {
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         compose.setContent { MerakiTheme(darkTheme = false, style = style) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
         compose.onRoot().captureRoboImage(file)
+        compose.onNodeWithText("Configurar ambiente sonoro").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(file.replace(".png", "-folha.png"))
     }
 
     @Test fun organic() = shot(UiStyle.Organic, "build/preview/foco-som-organico.png")

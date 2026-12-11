@@ -116,6 +116,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.4 — ambiente de castelo: animais e trovões, painel em folha (D-044 🟡)
+
+- Botão "Configurar ambiente sonoro" abre uma folha com os sons; a tela de foco fica curta e o "Começar" à vista.
+- Novos sons: Trovões e raios, Lobos, Corujas, Corvos, Grilos (domínio público/CC0, `docs/sons.md`). Grupo novo "Animais".
+- Troca de som: a fila de aquecimento deixou de atrasar a aplicação da escolha.
+
 ### 0.9.3 — botões do som mais rápidos e chuva nova (D-044 🟡)
 
 - Tocar num som não trava mais a tela nem espera: o carregamento sai da tela e do áudio, os sons do grupo à vista são preparados antes, a troca leva 0,3 s e o estado "tocando" vem do próprio motor de som.

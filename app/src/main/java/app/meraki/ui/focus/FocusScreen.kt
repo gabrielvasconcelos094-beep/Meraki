@@ -11,7 +11,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +64,7 @@ internal fun focusPlant(data: MerakiData, today: LocalDate, practiceId: String?,
 /** O que está sendo focado: uma prática ou um projeto (ou nada em especial). */
 private data class Target(val practiceId: String?, val projectId: String?, val label: String, val areaId: String?)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBack: () -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current
@@ -109,6 +115,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
     val sound = remember { SoundDraft(data.settings.soundMix, data.settings.soundMaster, data.settings.soundFavorites, data.settings.soundOnBreak) }
     // vem do próprio Ambience (some sozinho quando a prévia acaba, o foco de áudio se perde etc.)
     val playing by Ambience.activeFlow.collectAsState()
+    var soundSheet by remember { mutableStateOf(false) }
     fun soundChanged(commit: Boolean) {
         if (commit) repo.updateSettings { it.copy(soundMix = SoundMix.clean(sound.layers), soundMaster = sound.master, soundFavorites = sound.favorites, soundOnBreak = sound.onBreak) }
         if (Ambience.active) Ambience.update(sound.layers, sound.master)
@@ -119,6 +126,28 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
     }
     // a prévia não sobrevive à tela; o som de uma sessão em curso, sim
     DisposableEffect(Unit) { onDispose { if (Focus.state(ctx) == null) Ambience.stop(ctx) } }
+
+    if (soundSheet) {
+        // fechar a folha encerra a prévia (a sessão de foco, se já começou, segue com o som)
+        val close = { soundSheet = false; if (Focus.state(ctx) == null) Ambience.stop(ctx) }
+        ModalBottomSheet(
+            onDismissRequest = close,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Meraki.colors.surface,
+            contentColor = Meraki.colors.ink,
+        ) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.sound_section), style = Meraki.type.title, color = Meraki.colors.ink)
+                SoundPanel(sound, playing, onPreview = {
+                    if (Ambience.active) Ambience.stop(ctx) else startSound(null)
+                }, audition = {
+                    // escolher um som já o toca (prévia), sem precisar apertar "Ouvir"
+                    if (state == null && sound.layers.isNotEmpty() && !Ambience.active) startSound(null)
+                }, changed = ::soundChanged)
+                PillButton(stringResource(R.string.sound_done), close, Modifier.fillMaxWidth())
+            }
+        }
+    }
 
     ScreenColumn(bottomSpace = 48.dp) {
         TopBar(onBack, stringResource(R.string.action_back))
@@ -190,12 +219,13 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
             ChipRow { listOf(15, 25, 45, 50, 60, 90).forEach { m -> Chip("$m min", minutes == m, { minutes = m }) } }
 
             SectionLabel(stringResource(R.string.sound_section), icon = PixelIcons.Note)
-            SoundPanel(sound, playing, onPreview = {
-                if (Ambience.active) Ambience.stop(ctx) else startSound(null)
-            }, audition = {
-                // escolher um som já o toca (prévia), sem precisar apertar "Ouvir"
-                if (state == null && sound.layers.isNotEmpty() && !Ambience.active) startSound(null)
-            }, changed = ::soundChanged)
+            // um botão só: o painel de sons é grande e empurrava o "Começar" para muito longe
+            val chosen = sound.layers.mapNotNull { Sound.byKey(it.key) }.map { stringResource(Ambience.soundName(it)) }
+            PillButton(stringResource(R.string.sound_configure), { soundSheet = true }, Modifier.fillMaxWidth(), primary = false, icon = PixelIcons.Note)
+            Text(
+                if (chosen.isEmpty()) stringResource(R.string.sound_none_chosen) else stringResource(R.string.sound_chosen, chosen.joinToString(" · ")),
+                style = Meraki.type.support, color = Meraki.colors.ink2,
+            )
 
             SectionLabel(stringResource(R.string.focus_silence_title), icon = PixelIcons.Bell)
             SurfaceCard(padding = PaddingValues(16.dp)) {

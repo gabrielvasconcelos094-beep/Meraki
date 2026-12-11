@@ -414,6 +414,7 @@
     <string name="sound_mix">Misturar vários sons</string>
     <string name="sound_mix_help">Até 3 ao mesmo tempo, cada um com seu volume.</string>
     <string name="sound_group_nature">Natureza</string>
+    <string name="sound_group_animals">Animais</string>
     <string name="sound_group_cozy">Aconchego</string>
     <string name="sound_group_places">Lugares</string>
     <string name="sound_rain">Chuva</string>
@@ -429,6 +430,15 @@
     <string name="sound_city_night">Cidade à noite</string>
     <string name="sound_cave">Caverna</string>
     <string name="sound_dungeon">Masmorra</string>
+    <string name="sound_thunder">Trovões e raios</string>
+    <string name="sound_wolves">Lobos</string>
+    <string name="sound_owls">Corujas</string>
+    <string name="sound_ravens">Corvos</string>
+    <string name="sound_crickets">Grilos</string>
+    <string name="sound_configure">Configurar ambiente sonoro</string>
+    <string name="sound_chosen">Escolhido: %1$s</string>
+    <string name="sound_none_chosen">Sem som</string>
+    <string name="sound_done">Pronto</string>
     <string name="sound_full">A mistura já tem 3 sons. Retire um para colocar outro.</string>
     <string name="sound_volume_of">Volume de %1$s</string>
     <string name="sound_master">Volume geral</string>

@@ -36,6 +36,7 @@ class SoundDraft(layers: List<SoundLayer>, master: Int, favorites: List<SoundFav
 private fun groupName(g: SoundGroup) = stringResource(
     when (g) {
         SoundGroup.Nature -> R.string.sound_group_nature
+        SoundGroup.Animals -> R.string.sound_group_animals
         SoundGroup.Cozy -> R.string.sound_group_cozy
         SoundGroup.Places -> R.string.sound_group_places
     },

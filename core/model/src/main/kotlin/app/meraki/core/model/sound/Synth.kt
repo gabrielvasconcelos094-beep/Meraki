@@ -46,7 +46,7 @@ object Synth {
  * vez por som, mesmo com vários pedidos ao mesmo tempo, e **só deve ser chamado fora da tela e do
  * áudio**; [peek] nunca bloqueia. Falha ao carregar não é guardada (vale tentar de novo).
  */
-class LoopCache(private val source: SampleProvider, private val sr: Int = Synth.SAMPLE_RATE, private val capacity: Int = 8) {
+class LoopCache(private val source: SampleProvider, private val sr: Int = Synth.SAMPLE_RATE, private val capacity: Int = 6) {
     private val loops = object : LinkedHashMap<Sound, FloatArray?>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Sound, FloatArray?>?) = size > capacity
     }
