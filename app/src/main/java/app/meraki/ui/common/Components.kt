@@ -303,6 +303,17 @@ fun ChipRow(content: @Composable RowScope.() -> Unit) {
     )
 }
 
+/** Chips que quebram de linha (para listas longas, como os sons de um grupo). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun WrapChips(content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) { content() }
+}
+
 @Composable
 fun FieldLabel(text: String) {
     val style = if (Meraki.isPixel) Meraki.type.caption.copy(fontFamily = Pixelify, fontSize = 16.sp, lineHeight = 18.sp) else Meraki.type.caption.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.9f, androidx.compose.ui.unit.TextUnitType.Sp))

@@ -226,23 +226,23 @@ class FlowTest {
         // o painel de sons fica numa folha, atrás de um botão (o "Começar" não vai para longe)
         compose.onNodeWithText("Configurar ambiente sonoro").performScrollTo().performClick()
         // padrão: um som por vez; escolher outro troca o anterior
-        compose.onNodeWithText("Chuva").performScrollTo().performClick()
-        compose.onNodeWithText("Floresta").performScrollTo().performClick()
-        assertEquals(listOf("forest"), repo.data.value.settings.soundMix.map { it.key })
-        compose.onNodeWithText("Chuva").performScrollTo().performClick()
+        compose.onNodeWithText("Chuva leve").performScrollTo().performClick()
+        compose.onNodeWithText("Chuva forte").performScrollTo().performClick()
+        assertEquals(listOf("heavy_rain"), repo.data.value.settings.soundMix.map { it.key })
+        compose.onNodeWithText("Chuva leve").performScrollTo().performClick()
         assertEquals(listOf("rain"), repo.data.value.settings.soundMix.map { it.key })
         // misturar vários: liga a chave
         compose.onNodeWithContentDescription("Misturar vários sons").performScrollTo().performClick()
-        compose.onNodeWithText("Lugares").performScrollTo().performClick()
-        compose.onNode(hasText("Caverna") and hasClickAction()).performScrollTo().performClick()
-        assertEquals(listOf("rain", "cave"), repo.data.value.settings.soundMix.map { it.key })
+        compose.onNodeWithText("Cidade e viagem").performScrollTo().performClick()
+        compose.onNode(hasText("Café") and hasClickAction()).performScrollTo().performClick()
+        assertEquals(listOf("rain", "cafe"), repo.data.value.settings.soundMix.map { it.key })
         compose.onNodeWithText("Guardar esta combinação").performScrollTo().performClick()
         compose.onNode(hasSetTextAction() and hasText("Nome da combinação")).performTextInput("Tarde de estudo")
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
         assertEquals("Tarde de estudo", repo.data.value.settings.soundFavorites.single().name)
         assertEquals(2, repo.data.value.settings.soundFavorites.single().layers.size)
         // desligar um som tira da mistura
-        compose.onNode(hasText("Caverna") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("Café") and hasClickAction()).performScrollTo().performClick()
         assertEquals(listOf("rain"), repo.data.value.settings.soundMix.map { it.key })
     }
 }

@@ -35,10 +35,14 @@ class SoundDraft(layers: List<SoundLayer>, master: Int, favorites: List<SoundFav
 @Composable
 private fun groupName(g: SoundGroup) = stringResource(
     when (g) {
-        SoundGroup.Nature -> R.string.sound_group_nature
+        SoundGroup.Rain -> R.string.sound_group_rain
+        SoundGroup.Water -> R.string.sound_group_water
+        SoundGroup.Outdoors -> R.string.sound_group_outdoors
         SoundGroup.Animals -> R.string.sound_group_animals
-        SoundGroup.Cozy -> R.string.sound_group_cozy
-        SoundGroup.Places -> R.string.sound_group_places
+        SoundGroup.Noise -> R.string.sound_group_noise
+        SoundGroup.City -> R.string.sound_group_city
+        SoundGroup.Home -> R.string.sound_group_home
+        SoundGroup.Music -> R.string.sound_group_music
     },
 )
 
@@ -49,11 +53,11 @@ private fun groupName(g: SoundGroup) = stringResource(
 @Composable
 fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, audition: () -> Unit, changed: (commit: Boolean) -> Unit) {
     val c = Meraki.colors
-    var group by remember { mutableStateOf(draft.layers.firstOrNull()?.let { Sound.byKey(it.key)?.group } ?: SoundGroup.Nature) }
+    var group by remember { mutableStateOf(draft.layers.firstOrNull()?.let { Sound.byKey(it.key)?.group } ?: SoundGroup.Rain) }
     var full by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // deixa prontos, em segundo plano, os sons do grupo à vista: escolher um já toca sem espera
-    LaunchedEffect(group) { Ambience.warm(ctx, Sound.entries.filter { it.group == group }) }
+    LaunchedEffect(group) { Ambience.warm(ctx, Sound.entries.filter { it.group == group }.take(4)) }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
 
@@ -72,11 +76,11 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, au
                 }
             }
 
-            ChipRow {
+            WrapChips {
                 Chip(stringResource(R.string.sound_none), draft.layers.isEmpty(), { draft.layers = emptyList(); full = false; changed(true) })
                 SoundGroup.entries.forEach { g -> Chip(groupName(g), g == group, { group = g }) }
             }
-            ChipRow {
+            WrapChips {
                 Sound.entries.filter { it.group == group }.forEach { s ->
                     val on = SoundMix.has(draft.layers, s)
                     val label = stringResource(Ambience.soundName(s))

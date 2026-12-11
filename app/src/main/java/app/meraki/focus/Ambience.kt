@@ -232,12 +232,66 @@ object Ambience {
     }
 
     fun soundName(s: Sound): Int = when (s) {
-        Sound.Rain -> R.string.sound_rain; Sound.Forest -> R.string.sound_forest; Sound.Birds -> R.string.sound_birds
-        Sound.Wind -> R.string.sound_wind; Sound.River -> R.string.sound_river; Sound.Ocean -> R.string.sound_ocean
-        Sound.DesertWind -> R.string.sound_desert_wind; Sound.Campfire -> R.string.sound_campfire; Sound.RainRoof -> R.string.sound_rain_roof
-        Sound.Night -> R.string.sound_night; Sound.CityNight -> R.string.sound_city_night; Sound.Cave -> R.string.sound_cave
-        Sound.Dungeon -> R.string.sound_dungeon; Sound.Thunder -> R.string.sound_thunder; Sound.Wolves -> R.string.sound_wolves
-        Sound.Owls -> R.string.sound_owls; Sound.Ravens -> R.string.sound_ravens; Sound.Crickets -> R.string.sound_crickets
+        Sound.Rain -> R.string.sound_rain
+        Sound.HeavyRain -> R.string.sound_heavy_rain
+        Sound.RainRoof -> R.string.sound_rain_roof
+        Sound.RainWindow -> R.string.sound_rain_window
+        Sound.RainTent -> R.string.sound_rain_tent
+        Sound.RainUmbrella -> R.string.sound_rain_umbrella
+        Sound.RainPuddle -> R.string.sound_rain_puddle
+        Sound.Thunder -> R.string.sound_thunder
+        Sound.Sea -> R.string.sound_sea
+        Sound.Ocean -> R.string.sound_ocean
+        Sound.Waterfall -> R.string.sound_waterfall
+        Sound.Stream -> R.string.sound_stream
+        Sound.Drips -> R.string.sound_drips
+        Sound.Underwater -> R.string.sound_underwater
+        Sound.Wind -> R.string.sound_wind
+        Sound.Leaves -> R.string.sound_leaves
+        Sound.Chimes -> R.string.sound_chimes
+        Sound.Snow -> R.string.sound_snow
+        Sound.Forest -> R.string.sound_forest
+        Sound.Grassland -> R.string.sound_grassland
+        Sound.Farm -> R.string.sound_farm
+        Sound.Firewood -> R.string.sound_firewood
+        Sound.Birds -> R.string.sound_birds
+        Sound.Birds2 -> R.string.sound_birds_2
+        Sound.Birds3 -> R.string.sound_birds_3
+        Sound.Owl -> R.string.sound_owl
+        Sound.Crickets -> R.string.sound_crickets
+        Sound.Frogs -> R.string.sound_frogs
+        Sound.Cicadas -> R.string.sound_cicadas
+        Sound.Loon -> R.string.sound_loon
+        Sound.Seagulls -> R.string.sound_seagulls
+        Sound.Whale -> R.string.sound_whale
+        Sound.Wolves -> R.string.sound_wolves
+        Sound.Purring -> R.string.sound_purring
+        Sound.WhiteNoise -> R.string.sound_white_noise
+        Sound.PinkNoise -> R.string.sound_pink_noise
+        Sound.BrownNoise -> R.string.sound_brown_noise
+        Sound.Heartbeat -> R.string.sound_heartbeat
+        Sound.Cafe -> R.string.sound_cafe
+        Sound.Crowd -> R.string.sound_crowd
+        Sound.Traffic -> R.string.sound_traffic
+        Sound.Construction -> R.string.sound_construction
+        Sound.Train -> R.string.sound_train
+        Sound.Airplane -> R.string.sound_airplane
+        Sound.Car -> R.string.sound_car
+        Sound.Wipers -> R.string.sound_wipers
+        Sound.Clock -> R.string.sound_clock
+        Sound.Fan -> R.string.sound_fan
+        Sound.Typing -> R.string.sound_typing
+        Sound.Dryer -> R.string.sound_dryer
+        Sound.HairDryer -> R.string.sound_hair_dryer
+        Sound.Vacuum -> R.string.sound_vacuum
+        Sound.Guzheng -> R.string.sound_guzheng
+        Sound.Harp -> R.string.sound_harp
+        Sound.Violin -> R.string.sound_violin
+        Sound.Harmony -> R.string.sound_harmony
+        Sound.Hope -> R.string.sound_hope
+        Sound.Within -> R.string.sound_within
+        Sound.SleepTight -> R.string.sound_sleep_tight
+        Sound.Bell -> R.string.sound_bell
     }
 
     const val ACTION_STOP = "app.meraki.action.STOP_SOUND"

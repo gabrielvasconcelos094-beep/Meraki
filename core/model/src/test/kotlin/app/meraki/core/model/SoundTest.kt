@@ -39,27 +39,15 @@ class SoundTest {
         }
     }
 
-    @Test fun onlyBirdsAreSynthesizedAndTheyNeedNoRecording() {
-        assertEquals(listOf(Sound.Birds), Sound.entries.filter { !it.sampled })
-        val out = render(Sound.Birds, 20, provider = SampleProvider.None)
-        assertTrue(rms(out, sr * 3) > 0.01f)
-    }
-
     @Test fun recordedSoundWithoutItsFileIsSilentInsteadOfCrashing() {
         val out = render(Sound.Rain, 2, provider = SampleProvider.None)
         assertTrue(out.all { it == 0f })
     }
 
     @Test fun deterministicForSameSeedAndDifferentForOthers() {
-        val a = render(Sound.Birds, 2, 5); val b = render(Sound.Birds, 2, 5); val c = render(Sound.Birds, 2, 6)
+        val a = render(Sound.Rain, 2, 5); val b = render(Sound.Rain, 2, 5); val c = render(Sound.Rain, 2, 6)
         assertContentEquals(a, b)
         assertFalse(a.contentEquals(c))
-    }
-
-    @Test fun birdsVaryOverTime() {
-        val out = render(Sound.Birds, 30)
-        val per = (0 until 30).map { sec -> rms(out.copyOfRange(sec * sr, (sec + 1) * sr)) }
-        assertTrue(per.max() > per.min() * 1.2f)
     }
 
     @Test fun loopsAreLeveledToTheSameLoudnessWithinTheBoostLimit() {
@@ -121,18 +109,19 @@ class SoundTest {
 
     @Test fun loopCacheForgetsTheLeastRecentlyUsedAndDoesNotKeepFailures() {
         val calls = java.util.concurrent.atomic.AtomicInteger()
-        val cache = LoopCache({ s -> calls.incrementAndGet(); if (s == Sound.Cave) null else fake.load(s) }, sr, capacity = 2)
+        val cache = LoopCache({ s -> calls.incrementAndGet(); if (s == Sound.Cafe) null else fake.load(s) }, sr, budget = 2 * fake.load(Sound.Rain)!!.size + 1000)
         cache.get(Sound.Rain); cache.get(Sound.Forest); cache.get(Sound.Rain); cache.get(Sound.Wind)
         assertNotNull(cache.peek(Sound.Rain), "o mais usado ficou"); assertNull(cache.peek(Sound.Forest), "o menos usado saiu")
-        val before = calls.get(); cache.get(Sound.Cave); cache.get(Sound.Cave)
+        val before = calls.get(); cache.get(Sound.Cafe); cache.get(Sound.Cafe)
         assertEquals(before + 2, calls.get(), "falha não é guardada: tenta de novo")
     }
 
     @Test fun addingASlowSoundNeverBlocksTheAudioThread() {
         val slow = SampleProvider { s -> Thread.sleep(600); fake.load(s) }
         val m = SoundMixer(samples = slow)
-        m.set(listOf(SoundLayer("birds", 70)), 80); m.fadeTo(1f, 0f)           // pássaros: sem arquivo, entra na hora
-        val loading = Thread { m.set(listOf(SoundLayer("birds", 70), SoundLayer("rain", 70)), 80) }
+        m.prepare(listOf(SoundLayer("wind", 70)))
+        m.set(listOf(SoundLayer("wind", 70)), 80); m.fadeTo(1f, 0f)           // já carregado: entra na hora
+        val loading = Thread { m.set(listOf(SoundLayer("wind", 70), SoundLayer("rain", 70)), 80) }
         loading.start(); Thread.sleep(100) // a carga lenta está em andamento
         val t0 = System.nanoTime()
         m.render(FloatArray(2400))
@@ -186,7 +175,7 @@ class SoundTest {
 
     @Test fun volumeActuallyScalesOutput() {
         fun level(vol: Int): Float {
-            val m = SoundMixer(seed = 3, samples = fake); m.set(listOf(SoundLayer("river", vol)), 100); m.fadeTo(1f, 0f)
+            val m = SoundMixer(seed = 3, samples = fake); m.set(listOf(SoundLayer("stream", vol)), 100); m.fadeTo(1f, 0f)
             val out = FloatArray(sr * 4); m.render(out); return rms(out, sr * 2)
         }
         assertTrue(level(30) < level(60) && level(60) < level(100))
@@ -195,7 +184,7 @@ class SoundTest {
 
     @Test fun mixRules() {
         var l = emptyList<SoundLayer>()
-        l = SoundMix.toggle(l, Sound.Rain); l = SoundMix.toggle(l, Sound.Birds); l = SoundMix.toggle(l, Sound.Campfire)
+        l = SoundMix.toggle(l, Sound.Rain); l = SoundMix.toggle(l, Sound.Birds); l = SoundMix.toggle(l, Sound.Firewood)
         assertEquals(3, l.size)
         assertEquals(l, SoundMix.toggle(l, Sound.Wind), "mistura cheia não muda")
         assertFalse(SoundMix.canAdd(l, Sound.Wind)); assertTrue(SoundMix.canAdd(l, Sound.Rain))
@@ -206,8 +195,8 @@ class SoundTest {
     }
 
     @Test fun keysOfRemovedSoundsAreIgnoredNotFatal() {
-        // misturas guardadas pela 0.9.0 (piano, lareira, ruído branco…) perdem só o que saiu
-        val old = listOf(SoundLayer("piano", 50), SoundLayer("rain", 60), SoundLayer("white", 40), SoundLayer("fireplace", 30))
+        // misturas guardadas por versões antigas (piano, caverna, masmorra…) perdem só o que saiu
+        val old = listOf(SoundLayer("piano", 50), SoundLayer("rain", 60), SoundLayer("cave", 40), SoundLayer("dungeon", 30))
         assertEquals(listOf("rain"), SoundMix.clean(old).map { it.key })
         val m = SoundMixer(samples = fake); m.set(old, 80); m.fadeTo(1f, 0f); m.render(FloatArray(1000))
     }
@@ -235,5 +224,26 @@ class SoundTest {
     @Test fun catalogHasEveryGroupAndUniqueKeys() {
         assertEquals(Sound.entries.size, Sound.entries.map { it.key }.toSet().size)
         for (g in SoundGroup.entries) assertTrue(Sound.entries.any { it.group == g })
+        assertEquals(60, Sound.entries.size)
+    }
+
+    @Test fun heavyLowFrequencySoundsAreNotLouderThanTheRest() {
+        // ruído marrom: quase tudo abaixo de 150 Hz; medir só o que passa disso o deixaria enorme
+        val rng = Rng(11)
+        var y = 0f
+        val brown = FloatArray(sr * 3) { y = 0.995f * y + rng.noise() * 0.05f; y }
+        val white = FloatArray(sr * 3) { rng.noise() * 0.1f }
+        val a = rms(SampleLoop.prepare(brown, sr), sr / 2); val b = rms(SampleLoop.prepare(white, sr), sr / 2)
+        assertTrue(a < b * 2.2f, "grave $a contra agudo $b")
+    }
+
+    @Test fun cacheStaysWithinBudgetButAlwaysKeepsTheNewest() {
+        val big = SampleProvider { FloatArray(100_000) { 0.1f } }
+        val cache = LoopCache(big, sr, budget = 250_000)
+        for (s in listOf(Sound.Rain, Sound.Wind, Sound.Sea, Sound.Forest)) cache.get(s)
+        assertTrue(cache.size <= 250_000, "memória ${cache.size}")
+        assertNotNull(cache.peek(Sound.Forest))
+        val one = LoopCache(big, sr, budget = 10)
+        assertNotNull(one.get(Sound.Rain)); assertNotNull(one.peek(Sound.Rain), "um laço maior que o orçamento ainda toca")
     }
 }

@@ -14,9 +14,9 @@ import java.nio.ByteOrder
 import kotlin.math.floor
 
 /**
- * Gravações em laço dos ambientes (OGG Vorbis mono, 48 kHz, em `res/raw`, ~150 KB cada). O arquivo é
- * decodificado pelo decodificador do próprio Android; o laço pronto fica em memória (~2,5 MB por som)
- * no `LoopCache` da [Ambience]. Arquivo ausente ou que não decodifica vira silêncio.
+ * Gravações em laço dos ambientes (OGG Vorbis mono, 32 kHz, em `res/raw`, de 10 a 60 s, ~100 KB cada).
+ * O arquivo é decodificado pelo decodificador do próprio Android e passado a 48 kHz; o laço pronto fica
+ * em memória (de 2 a 11 MB por som) no `LoopCache` da [Ambience]. Arquivo ausente ou que não decodifica vira silêncio.
  */
 class AmbienceSamples(context: Context) : SampleProvider {
     private val res = context.applicationContext.resources
@@ -30,23 +30,65 @@ class AmbienceSamples(context: Context) : SampleProvider {
     companion object {
         fun rawId(s: Sound): Int? = when (s) {
             Sound.Rain -> R.raw.amb_rain
-            Sound.Forest -> R.raw.amb_forest
-            Sound.Wind -> R.raw.amb_wind
-            Sound.River -> R.raw.amb_river
-            Sound.Ocean -> R.raw.amb_ocean
-            Sound.DesertWind -> R.raw.amb_desert_wind
-            Sound.Campfire -> R.raw.amb_campfire
+            Sound.HeavyRain -> R.raw.amb_heavy_rain
             Sound.RainRoof -> R.raw.amb_rain_roof
-            Sound.Night -> R.raw.amb_night
-            Sound.CityNight -> R.raw.amb_city_night
-            Sound.Cave -> R.raw.amb_cave
-            Sound.Dungeon -> R.raw.amb_dungeon
+            Sound.RainWindow -> R.raw.amb_rain_window
+            Sound.RainTent -> R.raw.amb_rain_tent
+            Sound.RainUmbrella -> R.raw.amb_rain_umbrella
+            Sound.RainPuddle -> R.raw.amb_rain_puddle
             Sound.Thunder -> R.raw.amb_thunder
-            Sound.Wolves -> R.raw.amb_wolves
-            Sound.Owls -> R.raw.amb_owls
-            Sound.Ravens -> R.raw.amb_ravens
+            Sound.Sea -> R.raw.amb_sea
+            Sound.Ocean -> R.raw.amb_ocean
+            Sound.Waterfall -> R.raw.amb_waterfall
+            Sound.Stream -> R.raw.amb_stream
+            Sound.Drips -> R.raw.amb_drips
+            Sound.Underwater -> R.raw.amb_underwater
+            Sound.Wind -> R.raw.amb_wind
+            Sound.Leaves -> R.raw.amb_leaves
+            Sound.Chimes -> R.raw.amb_chimes
+            Sound.Snow -> R.raw.amb_snow
+            Sound.Forest -> R.raw.amb_forest
+            Sound.Grassland -> R.raw.amb_grassland
+            Sound.Farm -> R.raw.amb_farm
+            Sound.Firewood -> R.raw.amb_firewood
+            Sound.Birds -> R.raw.amb_birds
+            Sound.Birds2 -> R.raw.amb_birds_2
+            Sound.Birds3 -> R.raw.amb_birds_3
+            Sound.Owl -> R.raw.amb_owl
             Sound.Crickets -> R.raw.amb_crickets
-            Sound.Birds -> null
+            Sound.Frogs -> R.raw.amb_frogs
+            Sound.Cicadas -> R.raw.amb_cicadas
+            Sound.Loon -> R.raw.amb_loon
+            Sound.Seagulls -> R.raw.amb_seagulls
+            Sound.Whale -> R.raw.amb_whale
+            Sound.Wolves -> R.raw.amb_wolves
+            Sound.Purring -> R.raw.amb_purring
+            Sound.WhiteNoise -> R.raw.amb_white_noise
+            Sound.PinkNoise -> R.raw.amb_pink_noise
+            Sound.BrownNoise -> R.raw.amb_brown_noise
+            Sound.Heartbeat -> R.raw.amb_heartbeat
+            Sound.Cafe -> R.raw.amb_cafe
+            Sound.Crowd -> R.raw.amb_crowd
+            Sound.Traffic -> R.raw.amb_traffic
+            Sound.Construction -> R.raw.amb_construction
+            Sound.Train -> R.raw.amb_train
+            Sound.Airplane -> R.raw.amb_airplane
+            Sound.Car -> R.raw.amb_car
+            Sound.Wipers -> R.raw.amb_wipers
+            Sound.Clock -> R.raw.amb_clock
+            Sound.Fan -> R.raw.amb_fan
+            Sound.Typing -> R.raw.amb_typing
+            Sound.Dryer -> R.raw.amb_dryer
+            Sound.HairDryer -> R.raw.amb_hair_dryer
+            Sound.Vacuum -> R.raw.amb_vacuum
+            Sound.Guzheng -> R.raw.amb_guzheng
+            Sound.Harp -> R.raw.amb_harp
+            Sound.Violin -> R.raw.amb_violin
+            Sound.Harmony -> R.raw.amb_harmony
+            Sound.Hope -> R.raw.amb_hope
+            Sound.Within -> R.raw.amb_within
+            Sound.SleepTight -> R.raw.amb_sleep_tight
+            Sound.Bell -> R.raw.amb_bell
         }
     }
 }
@@ -80,7 +122,7 @@ data class OggInfo(val channels: Int, val rate: Int, val samples: Long) {
 /** Decodifica áudio comprimido (OGG) para PCM mono em float, na taxa pedida, com MediaExtractor + MediaCodec. */
 object OggDecoder {
     private const val TIMEOUT_US = 10_000L
-    private const val MAX_MS = 4_000L
+    private const val MAX_MS = 8_000L
 
     /** Devolve nulo se o arquivo não decodifica (o som então fica em silêncio). */
     fun decode(bytes: ByteArray, targetRate: Int): FloatArray? = runCatching { run(bytes, targetRate) }.getOrNull()

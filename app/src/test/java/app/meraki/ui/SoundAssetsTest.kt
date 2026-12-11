@@ -22,17 +22,20 @@ class SoundAssetsTest {
     private val ctx get() = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test fun everyRecordedSoundHasItsOggInTheExpectedFormat() {
-        for (s in Sound.entries.filter { it.sampled }) {
+        var total = 0L
+        for (s in Sound.entries) {
             val id = AmbienceSamples.rawId(s)
             assertNotNull("${s.key}: sem arquivo mapeado", id)
             val bytes = ctx.resources.openRawResource(id!!).use { it.readBytes() }
             val info = OggInfo.read(bytes)
             assertNotNull("${s.key}: não é OGG Vorbis", info)
             assertEquals("${s.key}: mono", 1, info!!.channels)
-            assertEquals("${s.key}: 48 kHz", Synth.SAMPLE_RATE, info.rate)
-            assertTrue("${s.key}: duração ${info.samples / 48000.0} s fora de 8–45 s", info.samples in 8L * 48_000..45L * 48_000)
+            assertTrue("${s.key}: taxa ${info.rate}", info.rate in listOf(32_000, 44_100, 48_000))
+            val sec = info.samples / info.rate.toDouble()
+            assertTrue("${s.key}: duração $sec s fora de 8–61 s", sec in 8.0..61.0)
+            total += bytes.size
         }
-        assertNull(AmbienceSamples.rawId(Sound.Birds)) // sintetizado: não tem arquivo
+        assertTrue("sons empacotados: ${total / 1024} KB", total < 7_000_000)
     }
 
     @Test fun oggHeaderReaderRejectsOtherData() {

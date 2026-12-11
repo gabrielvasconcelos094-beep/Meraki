@@ -2,34 +2,75 @@ package app.meraki.core.model.sound
 
 import kotlinx.serialization.Serializable
 
-/** Grupos do catálogo de ambientes sonoros (D-044). */
-enum class SoundGroup { Nature, Animals, Cozy, Places }
+/** Grupos do catálogo de ambientes sonoros (D-044), na ordem em que aparecem na tela. */
+enum class SoundGroup { Rain, Water, Outdoors, Animals, Noise, City, Home, Music }
 
 /**
- * Ambientes sonoros do foco. Quase todos são **gravações em laço** fornecidas pelo usuário e
- * guardadas no app ([sampled]); só os pássaros são sintetizados no aparelho (ver [Synth]).
- * Tudo funciona sem internet. Chaves antigas, de sons que saíram do catálogo, são ignoradas
- * por [SoundMix.clean].
+ * Ambientes sonoros do foco: **gravações em laço** fornecidas pelo usuário e guardadas no app
+ * (`docs/sons.md`). Tudo funciona sem internet. Chaves antigas, de sons que saíram do catálogo, são
+ * ignoradas por [SoundMix.clean].
  */
-enum class Sound(val key: String, val group: SoundGroup, val sampled: Boolean = true) {
-    Rain("rain", SoundGroup.Nature),
-    Forest("forest", SoundGroup.Nature),
-    Thunder("thunder", SoundGroup.Nature),
-    Wind("wind", SoundGroup.Nature),
-    River("river", SoundGroup.Nature),
-    Ocean("ocean", SoundGroup.Nature),
-    DesertWind("desert_wind", SoundGroup.Nature),
-    Birds("birds", SoundGroup.Animals, sampled = false),
-    Wolves("wolves", SoundGroup.Animals),
-    Owls("owls", SoundGroup.Animals),
-    Ravens("ravens", SoundGroup.Animals),
+enum class Sound(val key: String, val group: SoundGroup) {
+    Rain("rain", SoundGroup.Rain),
+    HeavyRain("heavy_rain", SoundGroup.Rain),
+    RainRoof("rain_roof", SoundGroup.Rain),
+    RainWindow("rain_window", SoundGroup.Rain),
+    RainTent("rain_tent", SoundGroup.Rain),
+    RainUmbrella("rain_umbrella", SoundGroup.Rain),
+    RainPuddle("rain_puddle", SoundGroup.Rain),
+    Thunder("thunder", SoundGroup.Rain),
+    Sea("sea", SoundGroup.Water),
+    Ocean("ocean", SoundGroup.Water),
+    Waterfall("waterfall", SoundGroup.Water),
+    Stream("stream", SoundGroup.Water),
+    Drips("drips", SoundGroup.Water),
+    Underwater("underwater", SoundGroup.Water),
+    Wind("wind", SoundGroup.Outdoors),
+    Leaves("leaves", SoundGroup.Outdoors),
+    Chimes("chimes", SoundGroup.Outdoors),
+    Snow("snow", SoundGroup.Outdoors),
+    Forest("forest", SoundGroup.Outdoors),
+    Grassland("grassland", SoundGroup.Outdoors),
+    Farm("farm", SoundGroup.Outdoors),
+    Firewood("firewood", SoundGroup.Outdoors),
+    Birds("birds", SoundGroup.Animals),
+    Birds2("birds_2", SoundGroup.Animals),
+    Birds3("birds_3", SoundGroup.Animals),
+    Owl("owl", SoundGroup.Animals),
     Crickets("crickets", SoundGroup.Animals),
-    Campfire("campfire", SoundGroup.Cozy),
-    RainRoof("rain_roof", SoundGroup.Cozy),
-    Night("night", SoundGroup.Cozy),
-    CityNight("city_night", SoundGroup.Places),
-    Cave("cave", SoundGroup.Places),
-    Dungeon("dungeon", SoundGroup.Places);
+    Frogs("frogs", SoundGroup.Animals),
+    Cicadas("cicadas", SoundGroup.Animals),
+    Loon("loon", SoundGroup.Animals),
+    Seagulls("seagulls", SoundGroup.Animals),
+    Whale("whale", SoundGroup.Animals),
+    Wolves("wolves", SoundGroup.Animals),
+    Purring("purring", SoundGroup.Animals),
+    WhiteNoise("white_noise", SoundGroup.Noise),
+    PinkNoise("pink_noise", SoundGroup.Noise),
+    BrownNoise("brown_noise", SoundGroup.Noise),
+    Heartbeat("heartbeat", SoundGroup.Noise),
+    Cafe("cafe", SoundGroup.City),
+    Crowd("crowd", SoundGroup.City),
+    Traffic("traffic", SoundGroup.City),
+    Construction("construction", SoundGroup.City),
+    Train("train", SoundGroup.City),
+    Airplane("airplane", SoundGroup.City),
+    Car("car", SoundGroup.City),
+    Wipers("wipers", SoundGroup.City),
+    Clock("clock", SoundGroup.Home),
+    Fan("fan", SoundGroup.Home),
+    Typing("typing", SoundGroup.Home),
+    Dryer("dryer", SoundGroup.Home),
+    HairDryer("hair_dryer", SoundGroup.Home),
+    Vacuum("vacuum", SoundGroup.Home),
+    Guzheng("guzheng", SoundGroup.Music),
+    Harp("harp", SoundGroup.Music),
+    Violin("violin", SoundGroup.Music),
+    Harmony("harmony", SoundGroup.Music),
+    Hope("hope", SoundGroup.Music),
+    Within("within", SoundGroup.Music),
+    SleepTight("sleep_tight", SoundGroup.Music),
+    Bell("bell", SoundGroup.Music);
 
     companion object {
         fun byKey(key: String): Sound? = entries.firstOrNull { it.key == key }

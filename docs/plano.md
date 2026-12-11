@@ -116,6 +116,11 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.5 — catálogo de sons substituído pelo pacote do usuário (D-044 🟡)
+
+- 60 gravações novas, em 8 grupos, no lugar de todas as anteriores (inclusive os pássaros sintetizados). Laços refeitos sem o fade das pontas; nivelamento e memória (`LoopCache` por orçamento) ajustados; folha de sons com chips que quebram de linha.
+- Pendente: o usuário confirmar a licença/origem dos arquivos e ouvir no aparelho (`docs/sons.md`).
+
 ### 0.9.4 — ambiente de castelo: animais e trovões, painel em folha (D-044 🟡)
 
 - Botão "Configurar ambiente sonoro" abre uma folha com os sons; a tela de foco fica curta e o "Começar" à vista.
