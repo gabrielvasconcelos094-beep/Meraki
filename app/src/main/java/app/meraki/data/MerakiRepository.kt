@@ -193,6 +193,7 @@ class MerakiRepository(
                     entries = d.entries + Entry(
                         id = entryId, kind = EntryKind.Task, day = day, at = now, zone = zone().id,
                         text = task.title, projectId = task.projectId, taskId = id, createdAt = now, updatedAt = now,
+                        plannedStart = task.startMinute, plannedMinutes = task.startMinute?.let { task.durationMinutes },
                     ),
                     misses = d.misses.replace({ it.taskId == id && it.isOpen }) { it.copy(resolvedOn = day, updatedAt = now) },
                 )
@@ -212,7 +213,7 @@ class MerakiRepository(
             val saved = build(practice).let { it.copy(pausedSpans = it.pausedSpans.toggled(it.paused, dayOf(now))) }.copy(updatedAt = now)
             d.copy(
                 practices = d.practices.replace({ it.id == practice.id }) { saved },
-                scheduleHistory = Schedules.record(d.scheduleHistory, saved, dayOf(now), ::newId, now),
+                scheduleHistory = Schedules.record(d.scheduleHistory, saved, Schedules.effectiveFrom(d, saved.id, dayOf(now)), ::newId, now),
             )
         }
     }
@@ -377,6 +378,7 @@ class MerakiRepository(
                         entries = c.entries + Entry(
                             id = newId, kind = EntryKind.Task, day = doneDay, at = at, zone = zone().id, text = task.title,
                             projectId = task.projectId, taskId = taskId, note = detail.note, minutes = detail.minutes, createdAt = now, updatedAt = now,
+                            plannedStart = task.startMinute, plannedMinutes = task.startMinute?.let { task.durationMinutes },
                         ),
                         // Faltas de dias anteriores: feita agora, ficam repostas.
                         misses = c.misses.replace({ it.taskId == taskId && it.isOpen }) { it.copy(resolvedOn = doneDay, updatedAt = now) },
@@ -385,7 +387,10 @@ class MerakiRepository(
                 Mark.Missed -> {
                     val existing = c.misses.firstOrNull { it.taskId == taskId && it.deletedAt == null && it.resolvedOn == null && it.expiredOn == null }
                     if (existing != null) c.copy(misses = c.misses.replace({ it.id == existing.id }) { it.copy(dismissed = false, note = detail.note, tagIds = detail.tagIds, auto = false, updatedAt = now) })
-                    else c.copy(misses = c.misses + Miss(id = newId(), day = day, taskId = taskId, note = detail.note, tagIds = detail.tagIds, createdAt = now, updatedAt = now))
+                    else c.copy(misses = c.misses + Miss(
+                        id = newId(), day = day, taskId = taskId, note = detail.note, tagIds = detail.tagIds, createdAt = now, updatedAt = now,
+                        plannedStart = task.startMinute, plannedMinutes = task.startMinute?.let { task.durationMinutes },
+                    ))
                 }
                 Mark.Neutral -> c.copy(skips = c.skips + Skip(id = newId(), day = day, taskId = taskId, note = detail.note, createdAt = now, updatedAt = now))
             }
@@ -442,9 +447,11 @@ class MerakiRepository(
                     created = pending.size
                     d.copy(
                         misses = d.misses + pending.map {
+                            val task = d.task(it.taskId)
                             Miss(
                                 id = newId(), day = it.day, practiceId = it.practiceId, taskId = it.taskId, auto = true,
                                 expiredOn = it.day.takeIf { _ -> it.closed }, createdAt = now, updatedAt = now,
+                                plannedStart = task?.startMinute, plannedMinutes = task?.startMinute?.let { _ -> task.durationMinutes },
                             )
                         },
                         closedThrough = yesterday,

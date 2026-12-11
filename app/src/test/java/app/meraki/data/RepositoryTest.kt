@@ -46,7 +46,7 @@ class RepositoryTest {
 
     /** Um backup da 0.3 (schema 2, sem os campos novos) abre na 0.4 com os valores padrão. */
     @Test fun schema2BackupOpensWithDefaults() {
-        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto", "scheduleHistory", "dormantSpans", "pausedSpans")
+        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto", "scheduleHistory", "dormantSpans", "pausedSpans", "plannedStart", "plannedMinutes", "soundVolumes")
         fun strip(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
             is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonObject(e.filterKeys { it !in newKeys }.mapValues { strip(it.value) })
             is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { strip(it) })

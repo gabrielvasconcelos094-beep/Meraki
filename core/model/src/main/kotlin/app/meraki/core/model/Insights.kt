@@ -23,6 +23,8 @@ data class Occurrence(
     val outcome: Outcome,
     /** Início planejado (minutos desde a meia-noite); nulo = sem horário fixo, se [timeKnown]. */
     val start: Int?,
+    /** Duração planejada em minutos, quando há horário fixo: junto com [start] forma o intervalo exato (15h–16h, 15h30–16h30…). */
+    val minutes: Int? = null,
     /** Falso quando ninguém registrou o horário vigente naquele dia (antes do histórico). */
     val timeKnown: Boolean,
     val tagIds: List<String>,
@@ -30,6 +32,18 @@ data class Occurrence(
 ) {
     val achieved: Boolean get() = outcome != Outcome.Missed
     val fixed: Boolean get() = timeKnown && start != null
+
+    /** Intervalo planejado exato, se houver horário fixo. */
+    val interval: TimeInterval? get() = if (fixed) TimeInterval(start!!, minutes ?: DEFAULT_MINUTES) else null
+
+    companion object { const val DEFAULT_MINUTES = 60 }
+}
+
+/** Um intervalo do dia, do início ao fim em minutos desde a meia-noite. Intervalos diferentes nunca se confundem, mesmo na mesma faixa. */
+data class TimeInterval(val start: Int, val minutes: Int) : Comparable<TimeInterval> {
+    val end: Int get() = start + minutes
+    fun overlaps(o: TimeInterval) = start < o.end && o.start < end
+    override fun compareTo(other: TimeInterval) = compareValuesBy(this, other, { it.start }, { it.minutes })
 }
 
 /** Proporção k de n com o intervalo de Wilson (95 %); [low] avisa que a amostra é pequena demais. */
@@ -66,6 +80,16 @@ object Stats {
 object Schedules {
     fun records(data: MerakiData, practiceId: String): List<ScheduleRecord> =
         data.scheduleHistory.filter { it.practiceId == practiceId }.sortedBy { it.from }
+
+    /**
+     * A partir de quando uma mudança de horário vale. Se hoje já tem sessão ou falta da prática, o resultado de hoje
+     * pertence ao horário de antes: a mudança só vale a partir de amanhã (nunca reescreve um dia já decidido).
+     */
+    fun effectiveFrom(data: MerakiData, practiceId: String, today: LocalDate): LocalDate {
+        val decided = data.liveEntries.any { it.practiceId == practiceId && it.countsOn == today } ||
+            data.misses.any { it.deletedAt == null && it.practiceId == practiceId && it.day == today }
+        return if (decided) today.plusDays(1) else today
+    }
 
     /** Horários vigentes em [day]; nulo se o histórico ainda não existia. */
     fun slotsOn(data: MerakiData, practiceId: String, day: LocalDate): List<Slot>? =
@@ -123,6 +147,7 @@ object Insights {
                             out += Occurrence(
                                 d, ItemKind.Practice, p.id, p.projectId, data.areaIdOf(p), outcome,
                                 start = rec?.slots?.firstOrNull { it.day == d.dayOfWeek.value }?.start,
+                                minutes = rec?.slots?.firstOrNull { it.day == d.dayOfWeek.value }?.minutes,
                                 timeKnown = rec != null, tagIds = tagsOf(miss), auto = miss?.auto == true,
                             )
                         }
@@ -142,7 +167,13 @@ object Insights {
                 weekClosed -> Outcome.Missed
                 else -> null
             } ?: continue
-            out += Occurrence(planned, ItemKind.Task, t.id, t.projectId, data.areaIdOf(t), outcome, t.startMinute, true, tagsOf(miss), miss?.auto == true)
+            // o horário vale como estava quando a atividade foi feita ou falhou, não como está hoje
+            val entry = data.liveEntries.lastOrNull { it.taskId == t.id }
+            val frozenStart = if (outcome == Outcome.Missed) miss?.plannedStart else entry?.plannedStart
+            val frozenMinutes = if (outcome == Outcome.Missed) miss?.plannedMinutes else entry?.plannedMinutes
+            val frozen = (outcome == Outcome.Missed && miss?.plannedMinutes != null) || (outcome != Outcome.Missed && entry?.plannedMinutes != null)
+            val start = if (frozen) frozenStart else t.startMinute
+            out += Occurrence(planned, ItemKind.Task, t.id, t.projectId, data.areaIdOf(t), outcome, start, if (start != null) (if (frozen) frozenMinutes else t.durationMinutes) else null, true, tagsOf(miss), miss?.auto == true)
         }
         return out.sortedBy { it.day }
     }
@@ -231,18 +262,40 @@ object Insights {
         companion object { fun of(minute: Int): Band = entries.first { minute < it.to } }
     }
 
+    /** Resultado de um intervalo exato (ex.: 15h–16h) ao longo de todo o período analisado. */
+    data class IntervalStat(val interval: TimeInterval, val rate: Rate, val first: LocalDate, val last: LocalDate, val items: Int)
+
+    /**
+     * Ocorrências com horário fixo agrupadas pelo **intervalo exato** planejado naquele dia (início e término), sem faixas:
+     * 9h–10h, 10h–11h e 10h–12h são três grupos. Quem volta a um horário antigo se junta ao grupo dele. Ordenado do mais cedo ao mais tarde.
+     */
+    fun byInterval(occ: Collection<Occurrence>): List<IntervalStat> =
+        occ.filter { it.interval != null }.groupBy { it.interval!! }.map { (iv, l) ->
+            IntervalStat(iv, rate(l), l.minOf { it.day }, l.maxOf { it.day }, l.map { it.itemId }.distinct().size)
+        }.sortedBy { it.interval }
+
+    /** O melhor intervalo, só entre os de amostra suficiente; [clear] diz se ele se distingue de todos os outros com segurança. */
+    data class Best(val stat: IntervalStat?, val clear: Boolean)
+
+    fun bestInterval(stats: List<IntervalStat>): Best {
+        val reliable = stats.filter { !it.rate.low }
+        val top = reliable.maxWithOrNull(compareBy<IntervalStat>({ it.rate.value ?: 0.0 }, { it.rate.n })) ?: return Best(null, false)
+        val others = reliable - top
+        return Best(top, others.isNotEmpty() && others.all { Stats.clearlyDifferent(top.rate, it.rate) && (top.rate.value ?: 0.0) > (it.rate.value ?: 0.0) })
+    }
+
     fun byBand(occ: List<Occurrence>): List<Pair<Band, Rate>> =
         occ.filter { it.fixed }.groupBy { Band.of(it.start!!) }.map { (b, l) -> b to rate(l) }.sortedBy { it.first.from }
 
     /** Um trecho da vida de uma prática com os mesmos horários (entre duas mudanças registradas). */
-    data class Period(val from: LocalDate, val to: LocalDate?, val slots: List<Slot>, val rate: Rate, val onTime: Rate)
+    data class Period(val from: LocalDate, val to: LocalDate?, val slots: List<Slot>, val rate: Rate, val onTime: Rate, val intervals: List<IntervalStat> = emptyList())
 
     fun periods(data: MerakiData, practiceId: String, occ: List<Occurrence>): List<Period> {
         val recs = Schedules.records(data, practiceId)
         return recs.mapIndexed { i, r ->
             val end = recs.getOrNull(i + 1)?.from?.minusDays(1)
             val mine = occ.filter { it.itemId == practiceId && !it.day.isBefore(r.from) && (end == null || !it.day.isAfter(end)) }
-            Period(r.from, end, r.slots, rate(mine), onTimeRate(mine))
+            Period(r.from, end, r.slots, rate(mine), onTimeRate(mine), byInterval(mine))
         }
     }
 

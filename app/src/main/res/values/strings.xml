@@ -774,16 +774,14 @@
         <item quantity="other">%d práticas “N× por semana” não entram: não têm um dia devido.</item>
     </plurals>
     <string name="insight_confound">Isto descreve o que coincidiu, não o que causou. Práticas diferentes têm horários e dificuldades diferentes.</string>
-    <string name="insight_band_title">Por faixa do dia</string>
+    <string name="insight_band_title">Por horário exato</string>
     <string name="insight_band_empty">Nenhuma ocorrência com horário fixo no período.</string>
-    <string name="insight_band_help">Só ocorrências com horário fixo. Faixas com menos de 8 ocorrências aparecem apagadas.</string>
-    <string name="band_dawn">Madrugada (até 6h)</string>
-    <string name="band_morning">Manhã cedo (6h–9h)</string>
-    <string name="band_late_morning">Fim da manhã (9h–12h)</string>
-    <string name="band_midday">Começo da tarde (12h–15h)</string>
-    <string name="band_afternoon">Fim da tarde (15h–18h)</string>
-    <string name="band_evening">Noite (18h–21h)</string>
-    <string name="band_night">Tarde da noite (depois das 21h)</string>
+    <string name="insight_interval_dates">de %1$s a %2$s</string>
+    <string name="insight_interval_best_clear">Melhor resultado: %1$s, com diferença segura em relação aos outros horários.</string>
+    <string name="insight_interval_best_soft">%1$s está à frente, mas a diferença ainda não é segura: há poucos registros ou os resultados se aproximam.</string>
+    <string name="insight_interval_best_none">Ainda há poucos registros em cada horário para apontar o melhor.</string>
+    <string name="insight_period_intervals">Nesse trecho: %1$s</string>
+    <string name="insight_band_help">Cada horário planejado, com início e término, é um grupo: 9h–10h, 10h–11h e 10h–12h não se misturam. Vale o horário que estava em vigor em cada dia, então mudar o horário não altera o passado. Só entram ocorrências com horário fixo; grupos com menos de 8 ocorrências aparecem apagados. Horários de atividades diferentes misturam também o efeito de cada atividade.</string>
     <string name="insight_changes_title">Mudanças de horário</string>
     <string name="insight_changes_empty">Quando você mudar o horário de uma prática, o antes e o depois aparecem aqui.</string>
     <string name="insight_changes_pick">Escolha uma prática para ver o antes e o depois.</string>

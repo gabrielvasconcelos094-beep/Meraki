@@ -244,7 +244,8 @@ private fun ItemPicker(data: MerakiData, key: String?, onPick: (String?) -> Unit
 private fun TimeView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart: LocalDate, weeks: Int, today: LocalDate, areaId: String?, key: String?, onPick: (String?) -> Unit) {
     val occ = remember(data, from, to, today, areaId) { Insights.occurrences(data, from, to, today).filter { areaId == null || it.areaId == areaId } }
     val split = remember(occ) { Insights.fixedVsFree(occ) }
-    val bands = remember(occ) { Insights.byBand(occ) }
+    val intervals = remember(occ) { Insights.byInterval(occ) }
+    val best = remember(intervals) { Insights.bestInterval(intervals) }
     val skipped = remember(data, areaId) { data.livePractices.count { it.rhythm.kind == RhythmKind.TimesPerWeek && (areaId == null || data.areaIdOf(it) == areaId) } }
 
     SectionLabel(stringResource(R.string.insight_time_title), icon = PixelIcons.Calendar)
@@ -283,20 +284,18 @@ private fun TimeView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart
         }
     }
 
-    // 2. por faixa do dia
+    // 2. por horário exato (início e término), sem faixas
     SectionLabel(stringResource(R.string.insight_band_title))
-    if (bands.isEmpty()) EmptyNote(stringResource(R.string.insight_band_empty))
+    if (intervals.isEmpty()) EmptyNote(stringResource(R.string.insight_band_empty))
     else SurfaceCard(padding = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            bands.forEach { (b, r) ->
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row {
-                        Text(bandName(b), style = Meraki.type.body, color = if (r.low) Meraki.colors.ink3 else Meraki.colors.ink, modifier = Modifier.weight(1f))
-                        Text(rateLine(r), style = Meraki.type.support, color = if (r.low) Meraki.colors.ink3 else Meraki.colors.ink2)
-                    }
-                    Bar((r.value ?: 0.0).toFloat(), if (r.low) Meraki.colors.ink3 else Meraki.colors.brand)
-                }
-            }
+            best.stat?.let { b ->
+                Text(
+                    stringResource(if (best.clear) R.string.insight_interval_best_clear else R.string.insight_interval_best_soft, intervalText(b.interval)),
+                    style = Meraki.type.support, color = Meraki.colors.ink,
+                )
+            } ?: Text(stringResource(R.string.insight_interval_best_none), style = Meraki.type.support, color = Meraki.colors.ink2)
+            intervals.forEach { st -> IntervalRow(st) }
             Text(stringResource(R.string.insight_band_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
         }
     }
@@ -322,6 +321,7 @@ private fun TimeView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart
                                 stringResource(R.string.insight_period_line, per.from.short(), per.to?.short() ?: stringResource(R.string.insight_now), slotsText(per.slots)),
                                 style = Meraki.type.bodyStrong, color = Meraki.colors.ink,
                             )
+                            per.intervals.forEach { st -> IntervalRow(st, compact = true) }
                             Text(if (per.rate.n == 0) stringResource(R.string.insight_period_none) else rateLine(per.rate) + " · " + stringResource(R.string.insight_on_the_day, per.onTime.percent ?: 0), style = Meraki.type.support, color = if (per.rate.low) Meraki.colors.ink3 else Meraki.colors.ink2)
                         }
                     }
@@ -352,20 +352,26 @@ private fun rateLine(r: Rate): String = when {
     else -> stringResource(R.string.insight_rate_line, r.percent ?: 0, r.k, r.n)
 }
 
-@Composable
-private fun bandName(b: Insights.Band): String = stringResource(
-    when (b) {
-        Insights.Band.Dawn -> R.string.band_dawn; Insights.Band.Morning -> R.string.band_morning; Insights.Band.LateMorning -> R.string.band_late_morning
-        Insights.Band.Midday -> R.string.band_midday; Insights.Band.Afternoon -> R.string.band_afternoon; Insights.Band.Evening -> R.string.band_evening
-        Insights.Band.Night -> R.string.band_night
-    },
-)
-
-/** "seg, qua 19:00 · sex 07:30", ou "sem horário fixo". */
 private fun slotsText(slots: List<Slot>): String {
     if (slots.isEmpty()) return "–"
-    return slots.groupBy { it.start }.toSortedMap().entries.joinToString(" · ") { (start, l) ->
-        l.sortedBy { it.day }.joinToString(", ") { DayOfWeek.of(it.day).getDisplayName(TextStyle.SHORT, PtBr).removeSuffix(".") } + " " + start.hhmm()
+    return slots.groupBy { it.start to it.minutes }.toSortedMap(compareBy({ it.first }, { it.second })).entries.joinToString(" · ") { (iv, l) ->
+        l.sortedBy { it.day }.joinToString(", ") { DayOfWeek.of(it.day).getDisplayName(TextStyle.SHORT, PtBr).removeSuffix(".") } + " " + intervalText(TimeInterval(iv.first, iv.second))
+    }
+}
+
+/** "15:00–16:00": o intervalo exato, com início e término. */
+private fun intervalText(iv: TimeInterval): String = iv.start.hhmm() + "–" + iv.end.hhmm()
+
+@Composable
+private fun IntervalRow(st: Insights.IntervalStat, compact: Boolean = false) {
+    val low = st.rate.low
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row {
+            Text(intervalText(st.interval), style = if (compact) Meraki.type.support else Meraki.type.body, color = if (low) Meraki.colors.ink3 else Meraki.colors.ink, modifier = Modifier.weight(1f))
+            Text(rateLine(st.rate), style = Meraki.type.support, color = if (low) Meraki.colors.ink3 else Meraki.colors.ink2)
+        }
+        Bar((st.rate.value ?: 0.0).toFloat(), if (low) Meraki.colors.ink3 else Meraki.colors.brand)
+        if (!compact) Text(stringResource(R.string.insight_interval_dates, st.first.short(), st.last.short()), style = Meraki.type.caption, color = Meraki.colors.ink3)
     }
 }
 

@@ -254,6 +254,9 @@ data class Entry(
     val note: String = "",
     /** Sessão feita como reposição de uma falta neste dia (conta na semana da falta). */
     val makeUpFor: LocalDate? = null,
+    /** Horário planejado da atividade quando ela foi feita (início em minutos e duração); editar a atividade depois não o altera. */
+    val plannedStart: Int? = null,
+    val plannedMinutes: Int? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
@@ -289,6 +292,9 @@ data class Miss(
     val tagIds: List<String> = emptyList(),
     /** Criada pelo encerramento automático do dia (nada foi marcado). */
     val auto: Boolean = false,
+    /** Horário planejado da atividade quando a falta nasceu (só atividades); editar a atividade depois não o altera. */
+    val plannedStart: Int? = null,
+    val plannedMinutes: Int? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
