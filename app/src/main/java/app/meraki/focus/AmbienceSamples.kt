@@ -152,7 +152,9 @@ object OggDecoder {
             codec = c
             c.configure(format, null, null, 0); c.start()
 
-            var out = FloatArray(1 shl 18); var n = 0
+            // com a duração do arquivo o vetor já nasce do tamanho certo (crescer por dobra gastaria o dobro de memória)
+            val guess = if (format.containsKey(MediaFormat.KEY_DURATION)) (format.getLong(MediaFormat.KEY_DURATION) * rate / 1_000_000L).toInt() + 4096 else 1 shl 18
+            var out = FloatArray(guess.coerceIn(1 shl 16, 1 shl 24)); var n = 0
             val info = MediaCodec.BufferInfo()
             var inDone = false; var outDone = false
             val deadline = System.currentTimeMillis() + MAX_MS
@@ -192,18 +194,19 @@ object OggDecoder {
                 }
             }
             if (n == 0) return null
-            return resample(out.copyOf(n), rate, targetRate)
+            return resample(out, rate, targetRate, n)
         } finally {
             runCatching { codec?.stop() }; runCatching { codec?.release() }; runCatching { ex.release() }; runCatching { source.close() }
         }
     }
 
-    /** Interpolação linear (só entra em ação se o arquivo não vier na taxa da cadeia de áudio). */
-    internal fun resample(x: FloatArray, from: Int, to: Int): FloatArray {
-        if (from == to || x.isEmpty()) return x
-        val m = (x.size.toLong() * to / from).toInt()
+    /** Interpolação linear das primeiras [n] amostras (só entra em ação se o arquivo não vier na taxa da cadeia de áudio). */
+    internal fun resample(x: FloatArray, from: Int, to: Int, n: Int = x.size): FloatArray {
+        if (n == 0) return FloatArray(0)
+        if (from == to) return if (n == x.size) x else x.copyOf(n)
+        val m = (n.toLong() * to / from).toInt()
         return FloatArray(m) { i ->
-            val p = i.toDouble() * from / to; val i0 = floor(p).toInt().coerceIn(0, x.size - 1); val i1 = minOf(i0 + 1, x.size - 1)
+            val p = i.toDouble() * from / to; val i0 = floor(p).toInt().coerceIn(0, n - 1); val i1 = minOf(i0 + 1, n - 1)
             val t = (p - i0).toFloat(); x[i0] * (1 - t) + x[i1] * t
         }
     }

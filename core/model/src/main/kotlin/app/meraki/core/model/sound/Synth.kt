@@ -70,7 +70,9 @@ class LoopCache(private val source: SampleProvider, private val sr: Int = Synth.
     }
 
     /** Deixa os [sounds] prontos (para quando o usuário escolher um deles). */
-    fun warm(sounds: Collection<Sound>) { sounds.forEach { get(it) } }
+    fun warm(sounds: Collection<Sound>) {
+        for (s in sounds) { if (size > budget / 2) break; get(s) } // laços longos: não expulsa o que já está pronto
+    }
 
     companion object {
         /** Orçamento em amostras float: 10 milhões = 40 MB, o bastante para 3 camadas de 60 s com folga. */
@@ -112,26 +114,26 @@ object SampleLoop {
      */
     fun prepare(raw: FloatArray, sr: Int): FloatArray {
         if (raw.isEmpty()) return raw
-        val clean = highPass(highPass(raw, RUMBLE_HZ, sr), RUMBLE_HZ, sr)
-        val audible = highPass(highPass(clean, LOUDNESS_HZ, sr), LOUDNESS_HZ, sr)
+        // trabalha no próprio [raw] (que o chamador não usa mais): um laço de 56 s tem 11 MB, e cópias demais estouram a memória
+        highPassInPlace(raw, RUMBLE_HZ, sr); highPassInPlace(raw, RUMBLE_HZ, sr)
         // média quadrática do nível total e do nível acima de 150 Hz: sons graves (ruído marrom, ronronar)
         // não ficam altos demais nem somem, e os agudos (chuva fina) não ficam baixos
-        val rms = sqrt((rms(audible).let { it * it } + rms(clean).let { it * it }) / 2f)
+        val total = rms(raw); val high = highPassRms(raw, LOUDNESS_HZ, sr)
+        val rms = sqrt((high * high + total * total) / 2f)
         var peak = 0f
-        for (x in clean) peak = maxOf(peak, abs(x))
+        for (x in raw) peak = maxOf(peak, abs(x))
         var gain = if (rms < 1e-5f) 1f else (TARGET_RMS / rms).coerceIn(MIN_GAIN, MAX_BOOST)
         if (peak > 1e-5f) gain = minOf(gain, PEAK_IN / peak)
-        val fade = minOf((sr * 0.05f).toInt(), clean.size / 4)
-        val m = clean.size - fade
-        val out = FloatArray(m)
-        for (i in 0 until m) out[i] = soft(clean[i] * gain)
+        val fade = minOf((sr * 0.05f).toInt(), raw.size / 4)
+        val m = raw.size - fade
         // o começo recebe a fusão com o trecho que sobrou no fim: em i = 0 sai o que viria depois de raw[m - 1]
         for (i in 0 until fade) {
             val w = i.toFloat() / fade
             val a = sin(w * PI.toFloat() / 2f); val b = cos(w * PI.toFloat() / 2f)
-            out[i] = soft((clean[i] * a + clean[m + i] * b) * gain)
+            raw[i] = soft((raw[i] * a + raw[m + i] * b) * gain)
         }
-        return out
+        for (i in fade until m) raw[i] = soft(raw[i] * gain)
+        return raw.copyOf(m)
     }
 
     private fun soft(x: Float): Float = CEILING * tanh(x / CEILING)
@@ -139,18 +141,30 @@ object SampleLoop {
     private fun rms(x: FloatArray): Float { var sum = 0.0; for (v in x) sum += v.toDouble() * v; return sqrt(sum / x.size).toFloat() }
 
     /**
-     * Passa-altas de um polo. Como o som é um laço, passa duas voltas e guarda a segunda, para o
-     * começo e o fim do arquivo não terem transiente do filtro.
+     * Passa-altas de um polo, no próprio vetor. Como o som é um laço, passa duas voltas e guarda a segunda,
+     * para o começo e o fim do arquivo não terem transiente do filtro.
      */
-    internal fun highPass(x: FloatArray, hz: Float, sr: Int): FloatArray {
+    internal fun highPassInPlace(x: FloatArray, hz: Float, sr: Int) {
         val a = exp(-2.0 * PI * hz / sr).toFloat()
-        val out = FloatArray(x.size)
         var y = 0f; var px = 0f
         for (pass in 0 until 2) for (i in x.indices) {
-            y = a * (y + x[i] - px); px = x[i]
-            if (pass == 1) out[i] = y
+            val xi = x[i]
+            y = a * (y + xi - px); px = xi
+            if (pass == 1) x[i] = y
         }
-        return out
+    }
+
+    /** Nível (RMS) do sinal depois de dois passa-altas em cascata, sem criar vetores (duas voltas, conta a segunda). */
+    internal fun highPassRms(x: FloatArray, hz: Float, sr: Int): Float {
+        val a = exp(-2.0 * PI * hz / sr).toFloat()
+        var y1 = 0f; var p1 = 0f; var y2 = 0f; var p2 = 0f
+        var sum = 0.0
+        for (pass in 0 until 2) for (v in x) {
+            y1 = a * (y1 + v - p1); p1 = v
+            y2 = a * (y2 + y1 - p2); p2 = y1
+            if (pass == 1) sum += y2.toDouble() * y2
+        }
+        return sqrt(sum / x.size).toFloat()
     }
 }
 
@@ -222,7 +236,11 @@ class SoundMixer(
     }
 
     /** Carrega, sem tocar, os sons das [layers]. Pode demorar: chamar fora da tela. */
-    fun prepare(layers: List<SoundLayer>) { loops.warm(SoundMix.clean(layers).mapNotNull { Sound.byKey(it.key) }) }
+    fun prepare(layers: List<SoundLayer>) {
+        // o que já toca não precisa ser recarregado (o laço pode até ter saído do cache, a voz guarda o seu)
+        val playing = synchronized(this) { active.map { it.sound }.toSet() }
+        loops.warm(SoundMix.clean(layers).mapNotNull { Sound.byKey(it.key) }.filter { it !in playing })
+    }
 
     @Synchronized private fun nextSalt() = salt++
 

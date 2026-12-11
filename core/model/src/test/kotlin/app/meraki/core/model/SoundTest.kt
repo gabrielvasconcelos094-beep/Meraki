@@ -246,4 +246,26 @@ class SoundTest {
         val one = LoopCache(big, sr, budget = 10)
         assertNotNull(one.get(Sound.Rain)); assertNotNull(one.peek(Sound.Rain), "um laço maior que o orçamento ainda toca")
     }
+
+    @Test fun aSoundThatIsPlayingIsNotReloadedEvenIfTheCacheForgotIt() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val counting = SampleProvider { s -> if (s == Sound.Rain) calls.incrementAndGet(); fake.load(s) }
+        val one = fake.load(Sound.Rain)!!.size
+        val cache = LoopCache(counting, sr, budget = one * 2)
+        val m = SoundMixer(loops = cache)
+        val rain = listOf(SoundLayer("rain", 70))
+        m.prepare(rain); m.set(rain, 80); m.fadeTo(1f, 0f)
+        for (s in listOf(Sound.Wind, Sound.Sea, Sound.Forest)) cache.get(s) // passa do orçamento: a chuva sai do cache
+        assertNull(cache.peek(Sound.Rain))
+        m.prepare(rain + SoundLayer("wind", 50)); m.set(rain + SoundLayer("wind", 50), 80)
+        assertEquals(1, calls.get(), "a chuva que já toca não é carregada de novo")
+    }
+
+    @Test fun warmingStopsWhenHalfTheBudgetIsUsed() {
+        val big = SampleProvider { FloatArray(100_000) { 0.1f } }
+        val cache = LoopCache(big, sr, budget = 250_000)
+        cache.warm(listOf(Sound.Rain, Sound.Wind, Sound.Sea, Sound.Forest))
+        assertTrue(cache.size <= 250_000 / 2 + 100_000, "aqueceu demais: ${cache.size}")
+        assertFalse(cache.has(Sound.Forest))
+    }
 }

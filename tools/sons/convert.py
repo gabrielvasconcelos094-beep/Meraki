@@ -56,7 +56,14 @@ for n in names:
         if len(s)>CAP_STAT*SR: s=s[:int(CAP_STAT*SR)]
         y=bake(s,int(2*SR)); kind='estacionário'
     elif n in SPARSE:
-        s=trim_silence(m); s=s[:int(CAP_SPARSE*SR)]; y=fadeends(s); cut=(0,0); kind='esparso'
+        s=trim_silence(m)
+        if len(s)>CAP_SPARSE*SR:
+            # corta na janela mais quieta (0,25 s) entre 25 s e o limite, para não picotar um uivo ou trovão
+            w=SR//4; lo=int(25*SR)//w; hi=int(CAP_SPARSE*SR)//w
+            e=[float(np.sqrt(np.mean(s[i*w:(i+1)*w]**2))) for i in range(lo,hi)]
+            cutat=(lo+int(np.argmin(e)))*w+w//2; print('  corte em',cutat/SR,'s, nível',min(e))
+            s=s[:cutat]
+        y=fadeends(s); cut=(0,0); kind='esparso'
     elif n in RHYTHM:
         a,b=steady(m,0.5); s=m[a:b]; P,q=period(s); cnt=max(1,int(len(s)//(P*SR)))
         L=int(round(cnt*P*SR)); 
@@ -77,4 +84,5 @@ for n in names:
     subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac','1','-i',OUT+n+'.f32',wav])
     info[n]=dict(kind=kind,dur=len(y)/SR,phase=ph,cut=cut,note=note)
     print(f"{n:22s} {kind:12s} {len(y)/SR:6.1f}s phase={ph:.2f} cut={cut[0]:.1f}/{cut[1]:.1f} {note}")
-json.dump(info,open(OUT+'info.json','w'))
+old=json.load(open(OUT+'info.json')) if os.path.exists(OUT+'info.json') else {}
+old.update(info); json.dump(old,open(OUT+'info.json','w'))
