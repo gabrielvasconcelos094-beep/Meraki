@@ -256,4 +256,16 @@ class FlowTest {
         compose.onNodeWithText("37").assertExists()
         assertEquals(30, app.meraki.core.model.Settings().focusMinutes)
     }
+
+    @Test fun themeModeCanBeChosenInSettings() {
+        val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
+        val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        assertEquals(app.meraki.core.model.ThemeMode.System, repo.data.value.settings.themeMode)
+        compose.onNodeWithText("Escuro").performScrollTo().performClick()
+        assertEquals(app.meraki.core.model.ThemeMode.Dark, repo.data.value.settings.themeMode)
+        compose.onNodeWithText("Claro").performScrollTo().performClick()
+        assertEquals(app.meraki.core.model.ThemeMode.Light, repo.data.value.settings.themeMode)
+    }
 }

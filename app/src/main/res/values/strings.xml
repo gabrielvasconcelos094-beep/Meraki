@@ -550,6 +550,11 @@
     <string name="widget_any_time">livre</string>
     <string name="widget_make_up">repor</string>
     <string name="widget_until">até %1$s</string>
+    <string name="settings_theme_title">Tema</string>
+    <string name="settings_theme_body">Automático segue o claro/escuro do celular. O widget mantém as cores claras.</string>
+    <string name="theme_system">Automático</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
     <string name="settings_style_title">Aparência</string>
     <string name="settings_style_body">O estilo muda só a aparência; os dados continuam os mesmos.</string>
     <string name="style_organic">Orgânico</string>

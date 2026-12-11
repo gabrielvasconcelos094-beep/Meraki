@@ -74,5 +74,6 @@ class ProjectAbbreviationMigrationTest {
         val now = MerakiData(schemaVersion = 7, settings = Settings(focusMinutes = 25)) // escolheu 25 depois: respeitado
         assertEquals(25, Migrations.upgrade(now).settings.focusMinutes)
         assertEquals(100, Settings().widgetTextPercent)
+        assertEquals(ThemeMode.System, Settings().themeMode)
     }
 }

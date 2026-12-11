@@ -311,6 +311,10 @@ data class ScheduleRecord(
 @Serializable
 enum class VisualStyle { Organic, Pixel, Illustrated }
 
+/** Tema claro ou escuro: acompanha o sistema (padrão) ou fica fixo. */
+@Serializable
+enum class ThemeMode { System, Light, Dark }
+
 /** Preferências do usuário (vão junto no backup). */
 @Serializable
 data class Settings(
@@ -330,6 +334,7 @@ data class Settings(
     /** Dia em que a semana começa (1 = segunda … 7 = domingo). */
     val weekStartsOn: Int = 1,
     val style: VisualStyle = VisualStyle.Organic,
+    val themeMode: ThemeMode = ThemeMode.System,
     /** Ambiente sonoro do foco (D-044): camadas e volumes. Vazio = sem som (padrão). */
     val soundMix: List<app.meraki.core.model.sound.SoundLayer> = emptyList(),
     /** Volume geral do ambiente sonoro (0–100). */

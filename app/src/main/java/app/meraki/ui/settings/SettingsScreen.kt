@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import app.meraki.core.model.ThemeMode
 import app.meraki.core.model.VisualStyle
 import app.meraki.designsystem.PixelIcon
 import androidx.compose.material3.AlertDialog
@@ -76,6 +77,18 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         ScreenTitle(stringResource(R.string.settings_title))
 
         val st = data.settings
+        SectionLabel(stringResource(R.string.settings_theme_title), icon = PixelIcons.Today)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ChipRow {
+                    Chip(stringResource(R.string.theme_system), st.themeMode == ThemeMode.System, { repo.updateSettings { it.copy(themeMode = ThemeMode.System) } })
+                    Chip(stringResource(R.string.theme_light), st.themeMode == ThemeMode.Light, { repo.updateSettings { it.copy(themeMode = ThemeMode.Light) } })
+                    Chip(stringResource(R.string.theme_dark), st.themeMode == ThemeMode.Dark, { repo.updateSettings { it.copy(themeMode = ThemeMode.Dark) } })
+                }
+                Text(stringResource(R.string.settings_theme_body), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            }
+        }
+
         SectionLabel(stringResource(R.string.settings_style_title), icon = PixelIcons.Flower)
         SurfaceCard(padding = PaddingValues(vertical = 6.dp)) {
             Text(stringResource(R.string.settings_style_body), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))

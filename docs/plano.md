@@ -116,6 +116,10 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.8 — tema claro/escuro à escolha
+
+- Ajustes › Tema: Automático (segue o celular, como antes), Claro ou Escuro (`Settings.themeMode`); as barras do sistema acompanham. O widget continua com cores claras.
+
 ### 0.9.7 — widget ajustável, foco de 30 min, horários com início e término, minutos exatos
 
 - Ajustes › Widget: tamanho do texto de 80% a 170% (`Settings.widgetTextPercent`; textos e a largura da coluna da hora acompanham).

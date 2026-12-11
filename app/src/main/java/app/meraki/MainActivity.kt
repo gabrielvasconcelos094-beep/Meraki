@@ -4,10 +4,15 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import app.meraki.core.model.ThemeMode
 import app.meraki.core.model.VisualStyle
 import app.meraki.designsystem.UiStyle
 import app.meraki.designsystem.MerakiTheme
@@ -25,7 +30,18 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) open.value = request(intent)
         setContent {
             val data by repository.data.collectAsState()
-            MerakiTheme(style = data.settings.style.toUiStyle()) { MerakiApp(repository, open = open.value) }
+            val dark = when (data.settings.themeMode) {
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+                ThemeMode.System -> isSystemInDarkTheme()
+            }
+            // os ícones das barras do sistema seguem o tema escolhido, não o do sistema
+            DisposableEffect(dark) {
+                val bar = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
+                onDispose {}
+            }
+            MerakiTheme(darkTheme = dark, style = data.settings.style.toUiStyle()) { MerakiApp(repository, open = open.value) }
         }
     }
 
