@@ -12,7 +12,7 @@ class MigrationsTest {
         val up = Migrations.upgrade(MerakiData(schemaVersion = 3, projects = listOf(p)))
         val g = up.projects.single().goals.single()
         assertNull(up.projects.single().goal)
-        assertEquals(6, up.schemaVersion)
+        assertEquals(7, up.schemaVersion)
         assertEquals("Ler 12 livros", g.text)
         assertEquals(4, g.current)
         assertEquals(GoalPeriod.Custom, g.period)
@@ -52,7 +52,7 @@ class ProjectAbbreviationMigrationTest {
         val task = Task("t", "Fazer a inscrição", projectId = "pr", createdAt = T0, updatedAt = T0)
         val old = MerakiData(schemaVersion = 5, projects = listOf(proj), practices = listOf(own, inheriting, loose), tasks = listOf(task))
         val up = Migrations.upgrade(old)
-        assertEquals(6, up.schemaVersion)
+        assertEquals(7, up.schemaVersion)
         assertEquals("", up.projects.single().abbr)                       // projeto sem abreviação
         assertEquals("PODC", Abbr.of(up, up.practices.first { it.id == "own" }))   // a própria é mantida
         assertEquals("ENG", Abbr.of(up, up.practices.first { it.id == "inh" }))    // a herdada foi materializada
@@ -65,5 +65,14 @@ class ProjectAbbreviationMigrationTest {
         val data = MerakiData(projects = listOf(Project(id = "p", name = "Horta", colorKey = "menta", createdAt = T0, updatedAt = T0)), practices = listOf(practice("x")))
         assertEquals(data, Migrations.upgrade(data))
         assertEquals(Abbr.suggest("Fazer a inscrição"), Abbr.of(data, Task("t", "Fazer a inscrição", createdAt = T0, updatedAt = T0)))
+    }
+
+    @Test fun focusDefaultMovesFrom25To30Once() {
+        val old = MerakiData(schemaVersion = 6, settings = Settings(focusMinutes = 25))
+        assertEquals(30, Migrations.upgrade(old).settings.focusMinutes)
+        assertEquals(45, Migrations.upgrade(MerakiData(schemaVersion = 6, settings = Settings(focusMinutes = 45))).settings.focusMinutes)
+        val now = MerakiData(schemaVersion = 7, settings = Settings(focusMinutes = 25)) // escolheu 25 depois: respeitado
+        assertEquals(25, Migrations.upgrade(now).settings.focusMinutes)
+        assertEquals(100, Settings().widgetTextPercent)
     }
 }

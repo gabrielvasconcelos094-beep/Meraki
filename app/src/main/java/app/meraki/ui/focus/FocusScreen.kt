@@ -216,7 +216,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
                 ChipRow { targets.forEach { t -> Chip(t.label, t == target, { target = t }) } }
             }
             SectionLabel(stringResource(R.string.focus_how_long), icon = PixelIcons.Timer)
-            ChipRow { listOf(15, 25, 45, 50, 60, 90).forEach { m -> Chip("$m min", minutes == m, { minutes = m }) } }
+            MinutesPicker(listOf(15, 25, 30, 45, 50, 60, 90), minutes, { minutes = it ?: minutes }, { "$it min" }, max = 240)
 
             SectionLabel(stringResource(R.string.sound_section), icon = PixelIcons.Note)
             // um botão só: o painel de sons é grande e empurrava o "Começar" para muito longe

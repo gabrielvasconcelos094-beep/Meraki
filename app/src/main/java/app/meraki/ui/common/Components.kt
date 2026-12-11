@@ -11,6 +11,11 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import app.meraki.R
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -341,6 +346,34 @@ fun ChipRow(content: @Composable RowScope.() -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
+}
+
+/**
+ * Minutos com opções prontas e a escolha de um valor exato ("Outro"). [value] nulo = nenhum;
+ * com [allowClear], tocar de novo na opção escolhida a desmarca.
+ */
+@Composable
+fun MinutesPicker(presets: List<Int>, value: Int?, onChange: (Int?) -> Unit, format: (Int) -> String, max: Int = 999, allowClear: Boolean = false) {
+    var custom by rememberSaveable { mutableStateOf(value != null && value !in presets) }
+    var text by rememberSaveable { mutableStateOf(if (value != null && value !in presets) value.toString() else "") }
+    ChipRow {
+        presets.forEach { m ->
+            Chip(format(m), value == m && !custom, { custom = false; text = ""; onChange(if (allowClear && value == m) null else m) })
+        }
+        Chip(stringResource(R.string.minutes_other), custom, { custom = true; if (text.isBlank() && value != null) text = value.toString() })
+    }
+    if (custom) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.width(120.dp)) {
+                MerakiTextField(text, { t ->
+                    val d = t.filter { it.isDigit() }.take(max.toString().length)
+                    text = d
+                    d.toIntOrNull()?.takeIf { it > 0 }?.let { onChange(it.coerceAtMost(max)) }
+                }, stringResource(R.string.minutes_exact_hint), singleLine = true, number = true)
+            }
+            Text(stringResource(R.string.minutes_unit), style = Meraki.type.label, color = Meraki.colors.ink2)
+        }
+    }
 }
 
 /** Chips que quebram de linha (para listas longas, como os sons de um grupo). */

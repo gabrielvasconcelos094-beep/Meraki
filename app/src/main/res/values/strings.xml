@@ -357,6 +357,13 @@
     <string name="abbr_help">Aparece no widget e no quadro da parede. Ajuda a distinguir coisas da mesma área.</string>
     <string name="area_plant_help">Uma planta por área. Ela cresce com o que você faz aqui.</string>
     <string name="time_none">Sem horário</string>
+    <string name="time_end_before">O término precisa ser depois do início.</string>
+    <string name="minutes_other">Outro</string>
+    <string name="minutes_exact_hint">Minutos exatos</string>
+    <string name="minutes_unit">min</string>
+    <string name="settings_widget_title">Widget</string>
+    <string name="settings_widget_body">Tamanho do texto no widget da tela inicial. O padrão é 100%.</string>
+    <string name="settings_widget_now">Agora: %1$d%%</string>
     <string name="time_pick">Escolher horário</string>
     <string name="slots_need_days">Para pôr horários, use dias fixos ou todo dia.</string>
     <string name="slots_copy_all">Copiar para todos</string>

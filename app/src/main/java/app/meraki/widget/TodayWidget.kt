@@ -60,6 +60,8 @@ class TodayWidget : AppWidgetProvider() {
             runCatching { alarms.set(android.app.AlarmManager.RTC, at.toEpochMilli() + 30_000, pi) }
         }
 
+        private fun RemoteViews.setSize(id: Int, baseSp: Float, scale: Float) = setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_SP, baseSp * scale)
+
         /** O widget acompanha o estilo visual escolhido nos ajustes. */
         private val pixelStyle get() = ProjectPalette.style == app.meraki.designsystem.UiStyle.Pixel
 
@@ -73,8 +75,12 @@ class TodayWidget : AppWidgetProvider() {
         internal fun rows(context: Context, data: MerakiData, today: LocalDate): List<RemoteViews> {
             val timed = Timetable.day(data, today)
             val untimed = Timetable.untimed(data, today, flexible = true)
+            val k = data.settings.widgetTextPercent.coerceIn(70, 200) / 100f
             fun row(time: String, abbr: String, title: String, sub: String, colorKey: String, done: Boolean): RemoteViews =
                 RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_row_pixel else R.layout.widget_row).apply {
+                    // os tamanhos de base são os do layout; o ajuste do usuário multiplica todos
+                    setSize(R.id.row_time, if (pixelStyle) 15f else 12f, k); setSize(R.id.row_abbr, if (pixelStyle) 15f else 12f, k)
+                    setViewLayoutWidth(R.id.row_time, 44f * k, android.util.TypedValue.COMPLEX_UNIT_DIP); setSize(R.id.row_title, 13f, k); setSize(R.id.row_sub, 11f, k); setSize(R.id.row_done, if (pixelStyle) 20f else 16f, k)
                     val pc = color(colorKey)
                     setTextViewText(R.id.row_time, time)
                     setTextViewText(R.id.row_abbr, abbr)
@@ -122,6 +128,8 @@ class TodayWidget : AppWidgetProvider() {
             return RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_today_pixel else R.layout.widget_today).apply {
                 setTextViewText(R.id.widget_title, context.getString(R.string.widget_title, day, today.dayOfMonth))
                 setTextViewText(R.id.widget_count, if (total == 0) "" else "$done/$total")
+                val k = data.settings.widgetTextPercent.coerceIn(70, 200) / 100f
+                setSize(R.id.widget_title, if (pixelStyle) 20f else 16f, k); setSize(R.id.widget_count, if (pixelStyle) 17f else 14f, k); setSize(R.id.widget_empty, 13f, k)
                 setRemoteAdapter(R.id.widget_list, items.build())
                 setEmptyView(R.id.widget_list, R.id.widget_empty)
                 setPendingIntentTemplate(R.id.widget_list, template)

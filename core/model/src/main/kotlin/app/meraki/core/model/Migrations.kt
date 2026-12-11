@@ -12,6 +12,7 @@ import java.time.ZoneOffset
  *   hoje, datado do dia da migração: antes disso o horário é desconhecido, e nada é inventado.
  * - 5 → 6: projetos deixam de ter abreviação (D-041). A que já existia passa a quem a herdava, para
  *   nada mudar na tela: práticas e atividades sem abreviação própria recebem a do projeto.
+ * - 6 → 7: o foco padrão passa de 25 a 30 min; quem ainda estava nos 25 do padrão antigo vai para 30 (o 25 continua à escolha).
  */
 object Migrations {
     fun upgrade(data: MerakiData): MerakiData {
@@ -33,6 +34,7 @@ object Migrations {
         val inherited = { projectId: String? -> data.projects.firstOrNull { it.id == projectId }?.abbr.orEmpty() }
         return data.copy(
             schemaVersion = MerakiData.SCHEMA_VERSION,
+            settings = if (data.schemaVersion < 7 && data.settings.focusMinutes == 25) data.settings.copy(focusMinutes = 30) else data.settings,
             projects = projects.map { it.copy(abbr = "") },
             practices = data.practices.map { p -> if (p.abbr.isBlank()) p.copy(abbr = inherited(p.projectId)) else p },
             tasks = data.tasks.map { t -> if (t.abbr.isBlank()) t.copy(abbr = inherited(t.projectId)) else t },

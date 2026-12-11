@@ -333,16 +333,39 @@ private fun AbbrField(value: String, onChange: (String) -> Unit, name: String) {
     Text(stringResource(R.string.abbr_help), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
 }
 
-/** Horário opcional e duração. */
+/** Início e término do horário (as horas vêm do relógio; o término precisa ser depois do início). */
+@Composable
+fun TimeRangeChips(start: Int, minutes: Int, onChange: (start: Int, minutes: Int) -> Unit, modifier: Modifier = Modifier) {
+    var picking by remember { mutableStateOf<Int?>(null) } // 0 = início, 1 = término
+    var bad by remember { mutableStateOf(false) }
+    val end = (start + minutes).coerceAtMost(24 * 60 - 1)
+    Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(start.hhmm(), true, { bad = false; picking = 0 })
+        Text("–", style = Meraki.type.label, color = Meraki.colors.ink2)
+        Chip(end.hhmm(), true, { bad = false; picking = 1 })
+    }
+    if (bad) Text(stringResource(R.string.time_end_before), style = Meraki.type.caption, color = Meraki.colors.accent)
+    when (picking) {
+        0 -> TimeDialog(start, { s -> // mover o início leva o término junto, mantendo a duração
+            onChange(s.coerceAtMost(24 * 60 - 6), minutes.coerceAtMost(24 * 60 - 1 - s.coerceAtMost(24 * 60 - 6)).coerceAtLeast(5)); picking = null
+        }, { picking = null })
+        1 -> TimeDialog(end, { e ->
+            if (e > start) onChange(start, e - start) else bad = true
+            picking = null
+        }, { picking = null })
+    }
+}
+
+/** Horário opcional de uma atividade: sem horário, ou início e término. */
 @Composable
 fun TimeChooser(start: Int?, duration: Int, onStart: (Int?) -> Unit, onDuration: (Int) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     ChipRow {
         Chip(stringResource(R.string.time_none), start == null, { onStart(null) })
-        Chip(start?.let { it.hhmm() + "–" + (it + duration).hhmm() } ?: stringResource(R.string.time_pick), start != null, { picking = true })
+        if (start == null) Chip(stringResource(R.string.time_pick), false, { picking = true })
     }
-    if (start != null) ChipRow { listOf(30, 45, 60, 90, 120).forEach { m -> Chip(app.meraki.ui.rows.formatMinutes(m), duration == m, { onDuration(m) }) } }
-    if (picking) TimeDialog(start ?: 9 * 60, { onStart(it); picking = false }, { picking = false })
+    if (start != null) TimeRangeChips(start, duration, { s, m -> onStart(s); onDuration(m) })
+    if (picking) TimeDialog(9 * 60, { onStart(it); picking = false }, { picking = false })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -368,12 +391,9 @@ private fun SlotsEditor(days: Set<Int>, slots: List<Slot>, onChange: (List<Slot>
             val label = LocalDate.of(2026, 1, 5).plusDays((d - 1).toLong()).weekdayShort()
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(label, style = app.meraki.designsystem.PixelLabel, color = Meraki.colors.ink2, modifier = Modifier.width(44.dp))
-                Chip(slot?.let { it.start.hhmm() + "–" + it.end.hhmm() } ?: stringResource(R.string.time_none), slot != null, { picking = d })
-                if (slot != null) {
-                    Chip(app.meraki.ui.rows.formatMinutes(slot.minutes), false, {
-                        val next = listOf(30, 45, 60, 90, 120, 180).let { l -> l[(l.indexOf(slot.minutes) + 1).mod(l.size)] }
-                        onChange(slots.map { if (it.day == d) it.copy(minutes = next) else it })
-                    })
+                if (slot == null) Chip(stringResource(R.string.time_none), false, { picking = d })
+                else {
+                    TimeRangeChips(slot.start, slot.minutes, { s, m -> onChange(slots.map { if (it.day == d) it.copy(start = s, minutes = m) else it }) })
                     Chip("×", false, { onChange(slots.filter { it.day != d }) })
                 }
             }

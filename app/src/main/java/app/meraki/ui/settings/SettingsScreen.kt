@@ -92,6 +92,19 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
             }
         }
 
+        SectionLabel(stringResource(R.string.settings_widget_title), icon = PixelIcons.Today)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.settings_widget_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                ChipRow {
+                    listOf(80, 100, 120, 140, 170).forEach { p ->
+                        Chip("$p%", st.widgetTextPercent == p, { repo.updateSettings { it.copy(widgetTextPercent = p) } })
+                    }
+                }
+                Text(stringResource(R.string.settings_widget_now, st.widgetTextPercent), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            }
+        }
+
         SectionLabel(stringResource(R.string.settings_day_title), icon = PixelIcons.Today)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

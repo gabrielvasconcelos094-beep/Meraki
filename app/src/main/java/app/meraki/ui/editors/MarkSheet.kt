@@ -81,9 +81,7 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
             }
             MerakiTextField(note, { note = it }, stringResource(R.string.mark_done_hint), style = Meraki.type.reading, minLines = 2)
             FieldLabel(stringResource(R.string.field_minutes))
-            ChipRow {
-                listOf(15, 30, 45, 60, 90, 120).forEach { m -> Chip(app.meraki.ui.rows.formatMinutes(m), minutes == m, { minutes = if (minutes == m) null else m }) }
-            }
+            MinutesPicker(listOf(15, 30, 45, 60, 90, 120), minutes, { minutes = it }, { app.meraki.ui.rows.formatMinutes(it) }, allowClear = true)
         }
         Mark.Missed -> {
             Text(stringResource(R.string.mark_missed_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))

@@ -320,7 +320,7 @@ data class Settings(
     val askOnDone: Boolean = true,
     /** Fantasma, vergonha e outras provocações. */
     val teasing: Boolean = true,
-    val focusMinutes: Int = 25,
+    val focusMinutes: Int = 30,
     val breakMinutes: Int = 5,
     val silenceOnFocus: Boolean = true,
     /** Mortes já anunciadas ("áreaId@dataDoPlantio"), para a vergonha aparecer uma vez só. */
@@ -337,6 +337,8 @@ data class Settings(
     val soundFavorites: List<app.meraki.core.model.sound.SoundFavorite> = emptyList(),
     /** Tocar o ambiente também na pausa entre focos. */
     val soundOnBreak: Boolean = false,
+    /** Tamanho do texto do widget, em % do padrão (70–200). */
+    val widgetTextPercent: Int = 100,
 )
 
 /** Todo o conteúdo do usuário. É também o formato do backup. */
@@ -398,7 +400,7 @@ data class MerakiData(
     fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
 
     companion object {
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 7
         const val NEUTRAL_COLOR = "neutro"
     }
 }

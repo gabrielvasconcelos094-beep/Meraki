@@ -245,4 +245,15 @@ class FlowTest {
         compose.onNode(hasText("Café") and hasClickAction()).performScrollTo().performClick()
         assertEquals(listOf("rain"), repo.data.value.settings.soundMix.map { it.key })
     }
+
+    @Test fun focusHas30MinutesByDefaultAndAnExactOption() {
+        val store = MerakiStore(folder.newFolder()); store.save(SampleData.data.copy(settings = SampleData.data.settings.copy(focusMinutes = 30)))
+        val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
+        compose.onNodeWithText("30 min").performScrollTo().assertExists()
+        compose.onNodeWithText("Outro").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("30")).performTextReplacement("37")
+        compose.onNodeWithText("37").assertExists()
+        assertEquals(30, app.meraki.core.model.Settings().focusMinutes)
+    }
 }

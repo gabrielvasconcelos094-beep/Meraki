@@ -116,6 +116,13 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.7 — widget ajustável, foco de 30 min, horários com início e término, minutos exatos
+
+- Ajustes › Widget: tamanho do texto de 80% a 170% (`Settings.widgetTextPercent`; textos e a largura da coluna da hora acompanham).
+- Foco: 30 min entre as opções e como padrão (migração 6 → 7 leva o 25 do padrão antigo para 30); "Outro" aceita qualquer duração (1–240 min).
+- Horário de práticas (por dia) e de atividades: escolhe-se o início e o término, não a duração; mexer no início leva o término junto. Término antes do início é recusado com aviso.
+- "Tempo dedicado": além das opções, "Outro" aceita minutos exatos.
+
 ### 0.9.6 — mistura de até 8 sons e níveis visuais nos botões
 
 - A mistura do ambiente sonoro aceita até 8 sons (antes 3). O mixer abaixa o conjunto quando a soma passa de ~4 camadas em volume médio, para não distorcer.
