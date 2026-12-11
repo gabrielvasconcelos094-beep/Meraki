@@ -28,6 +28,8 @@ class SoundDraft(layers: List<SoundLayer>, master: Int, favorites: List<SoundFav
     var master by mutableIntStateOf(master)
     var favorites by mutableStateOf(favorites)
     var onBreak by mutableStateOf(onBreak)
+    /** Um som por vez (padrão): escolher outro troca o anterior. Ligado, mistura até 3. */
+    var mixing by mutableStateOf(layers.size > 1)
 }
 
 @Composable
@@ -44,7 +46,7 @@ private fun groupName(g: SoundGroup) = stringResource(
  * combinações favoritas e prévia. [changed] avisa a tela para gravar e atualizar o som que toca.
  */
 @Composable
-fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, changed: (commit: Boolean) -> Unit) {
+fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, audition: () -> Unit, changed: (commit: Boolean) -> Unit) {
     val c = Meraki.colors
     var group by remember { mutableStateOf(draft.layers.firstOrNull()?.let { Sound.byKey(it.key)?.group } ?: SoundGroup.Nature) }
     var full by remember { mutableStateOf(false) }
@@ -61,7 +63,7 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, ch
                 FieldLabel(stringResource(R.string.sound_favorites))
                 ChipRow {
                     favorites.forEach { (fav, layers) ->
-                        Chip(fav.name, draft.layers == layers, { draft.layers = layers; full = false; changed(true) })
+                        Chip(fav.name, draft.layers == layers, { draft.layers = layers; draft.mixing = layers.size > 1; full = false; changed(true); audition() })
                     }
                 }
             }
@@ -75,10 +77,22 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, ch
                     val on = SoundMix.has(draft.layers, s)
                     val label = stringResource(Ambience.soundName(s))
                     Chip(label, on, {
-                        if (!SoundMix.canAdd(draft.layers, s)) full = true
-                        else { full = false; draft.layers = SoundMix.toggle(draft.layers, s); changed(true) }
+                        if (draft.mixing) {
+                            if (!SoundMix.canAdd(draft.layers, s)) full = true
+                            else { full = false; draft.layers = SoundMix.toggle(draft.layers, s); changed(true); audition() }
+                        } else {
+                            // um som por vez: o novo toma o lugar do anterior e já toca; tocar no mesmo desliga
+                            full = false
+                            draft.layers = SoundMix.pick(draft.layers, s)
+                            changed(true); audition()
+                        }
                     })
                 }
+            }
+            ToggleRow(stringResource(R.string.sound_mix), stringResource(R.string.sound_mix_help), draft.mixing) { on ->
+                draft.mixing = on
+                if (!on && draft.layers.size > 1) { draft.layers = draft.layers.take(1); changed(true) }
+                full = false
             }
             if (full) Text(stringResource(R.string.sound_full), style = Meraki.type.caption, color = c.ink2)
 

@@ -73,10 +73,10 @@ object GardenImage {
 
         // nomes das plantas, em etiquetas discretas
         val font = { id: Int, fallback: Typeface -> runCatching { ResourcesCompat.getFont(ctx, id) }.getOrNull() ?: fallback }
-        val serif = if (pixel) font(app.meraki.designsystem.R.font.pixelify_700, Typeface.DEFAULT_BOLD) else font(app.meraki.designsystem.R.font.fraunces_600, Typeface.SERIF)
-        val sans = if (pixel) font(app.meraki.designsystem.R.font.pixelify_500, Typeface.DEFAULT) else font(app.meraki.designsystem.R.font.figtree_500, Typeface.SANS_SERIF)
+        val serif = if (pixel) font(app.meraki.designsystem.R.font.jersey15, Typeface.DEFAULT_BOLD) else font(app.meraki.designsystem.R.font.fraunces_600, Typeface.SERIF)
+        val sans = if (pixel) font(app.meraki.designsystem.R.font.jersey15, Typeface.DEFAULT) else font(app.meraki.designsystem.R.font.figtree_500, Typeface.SANS_SERIF)
         val names = garden.plants.associate { it.areaId to it.name }
-        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = sans; textSize = 34f; color = OrganicLightColors.ink.toArgb(); textAlign = Paint.Align.CENTER }
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = sans; textSize = if (pixel) 42f else 34f; color = OrganicLightColors.ink.toArgb(); textAlign = Paint.Align.CENTER }
         val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(225, 255, 252, 246) }
         slots.forEach { s ->
             val name = names[s.item.id] ?: return@forEach
@@ -88,8 +88,8 @@ object GardenImage {
         }
 
         // rodapé: título e data
-        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = serif; textSize = 72f; color = paper.ink.toArgb() }
-        val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = sans; textSize = 36f; color = paper.ink2.toArgb() }
+        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = serif; textSize = if (pixel) 88f else 72f; color = paper.ink.toArgb() }
+        val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = sans; textSize = if (pixel) 44f else 36f; color = paper.ink2.toArgb() }
         val base = margin + sceneH + 112f
         c.drawText(ctx.getString(R.string.share_garden_title), margin + 8f, base, title)
         val date = today.format(DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("pt-BR")))

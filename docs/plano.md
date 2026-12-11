@@ -116,6 +116,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.2 — sons em OGG, chuva corrigida, escolha de som e fonte pixel (D-044 🟡)
+
+- Os 12 loops passam de WAV (≈15 MB) para OGG (≈1,7 MB), decodificados no aparelho. Nivelamento refeito: mede só o que é audível, limita o pico e suaviza as gotas mais fortes (a chuva estourava).
+- Escolha de som: um por vez por padrão; tocar num som já o toca e troca o anterior; "Misturar vários sons" volta ao modo de até 3 camadas.
+- Pixel: Pixelify Sans trocada por Jersey 15 (letras e números mais legíveis), com tamanhos ajustados; vale também para o widget, o PDF e a imagem do jardim.
+
 ### 0.9.1 — sons do usuário no lugar dos sintetizados (D-044 🟡)
 
 - Os 12 loops enviados pelo usuário (fogueira, caverna, cidade à noite, vento do deserto, masmorra, floresta, noite, oceano, chuva no telhado, chuva, rio, vento) substituem todos os sons sintetizados, exceto os pássaros. Grupos: Natureza, Aconchego e Lugares.

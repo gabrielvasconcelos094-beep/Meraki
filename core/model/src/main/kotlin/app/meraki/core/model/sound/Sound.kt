@@ -60,6 +60,15 @@ object SoundMix {
         else -> layers
     }
 
+    /**
+     * Modo de um som por vez: escolher outro **troca** o som atual (herdando o volume dele); escolher
+     * o que já está ligado desliga. Sobra sempre no máximo uma camada.
+     */
+    fun pick(layers: List<SoundLayer>, sound: Sound): List<SoundLayer> = when {
+        layers.size == 1 && has(layers, sound) -> emptyList()
+        else -> listOf(SoundLayer(sound.key, layers.firstOrNull { it.key == sound.key }?.volume ?: layers.firstOrNull()?.volume ?: SoundLayer(sound.key).volume))
+    }
+
     fun setVolume(layers: List<SoundLayer>, sound: Sound, volume: Int): List<SoundLayer> =
         layers.map { if (it.key == sound.key) it.copy(volume = volume.coerceIn(0, 100)) else it }
 

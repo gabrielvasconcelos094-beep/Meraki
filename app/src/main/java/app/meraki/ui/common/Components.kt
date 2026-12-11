@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.meraki.designsystem.*
 
 /**
@@ -232,7 +233,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             PixelIcon(icon, fg, size = 16.dp)
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = Meraki.type.label.copy(fontFamily = if (Meraki.isPixel) Pixelify else Figtree, fontSize = Meraki.type.body.fontSize), color = fg)
+        Text(text, style = Meraki.type.label.copy(fontFamily = if (Meraki.isPixel) Pixelify else Figtree, fontSize = if (Meraki.isPixel) Meraki.type.body.fontSize * 1.25f else Meraki.type.body.fontSize), color = fg)
     }
 }
 
@@ -304,7 +305,7 @@ fun ChipRow(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 fun FieldLabel(text: String) {
-    val style = if (Meraki.isPixel) Meraki.type.caption.copy(fontFamily = Pixelify) else Meraki.type.caption.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.9f, androidx.compose.ui.unit.TextUnitType.Sp))
+    val style = if (Meraki.isPixel) Meraki.type.caption.copy(fontFamily = Pixelify, fontSize = 16.sp, lineHeight = 18.sp) else Meraki.type.caption.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.9f, androidx.compose.ui.unit.TextUnitType.Sp))
     Text(text.uppercase(PtBr), style = style, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 2.dp, top = 8.dp))
 }
 

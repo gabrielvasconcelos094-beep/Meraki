@@ -8,10 +8,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Pixelify Sans: títulos e números, no espírito de pixel art do app. */
+/**
+ * Jersey 15 (OFL): fonte pixel de formas limpas para títulos, rótulos e números. Substituiu a Pixelify Sans
+ * (0.9.2), cujos "e", "z", "1" e "7" eram difíceis de ler. Só tem um peso; o mesmo arquivo serve a todos,
+ * para o Compose não fabricar negrito. É menor que a Figtree no mesmo tamanho: por isso os tamanhos
+ * do estilo pixel são ~25% maiores.
+ */
 val Pixelify = FontFamily(
-    Font(R.font.pixelify_500, FontWeight.Medium),
-    Font(R.font.pixelify_700, FontWeight.Bold),
+    Font(R.font.jersey15, FontWeight.Normal),
+    Font(R.font.jersey15, FontWeight.Medium),
+    Font(R.font.jersey15, FontWeight.Bold),
 )
 
 val Figtree = FontFamily(
@@ -45,8 +51,8 @@ data class MerakiTypography(
 )
 
 val DefaultTypography = MerakiTypography(
-    display = TextStyle(fontFamily = Pixelify, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 38.sp),
-    title = TextStyle(fontFamily = Pixelify, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp),
+    display = TextStyle(fontFamily = Pixelify, fontWeight = FontWeight.Bold, fontSize = 42.sp, lineHeight = 44.sp),
+    title = TextStyle(fontFamily = Pixelify, fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = 30.sp),
     reading = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 24.sp),
     body = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp),
     bodyStrong = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp),
@@ -54,7 +60,7 @@ val DefaultTypography = MerakiTypography(
     support = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp),
     caption = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp),
     accent = Pixelify,
-    tag = TextStyle(fontFamily = Pixelify, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 18.sp),
+    tag = TextStyle(fontFamily = Pixelify, fontWeight = FontWeight.Medium, fontSize = 19.sp, lineHeight = 21.sp),
 )
 
 /**

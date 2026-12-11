@@ -194,6 +194,9 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
             SectionLabel(stringResource(R.string.sound_section), icon = PixelIcons.Note)
             SoundPanel(sound, playing, onPreview = {
                 if (Ambience.active) { Ambience.stop(ctx); playing = false } else { startSound(null) }
+            }, audition = {
+                // escolher um som já o toca (prévia), sem precisar apertar "Ouvir"
+                if (state == null && sound.layers.isNotEmpty() && !Ambience.active) startSound(null)
             }, changed = ::soundChanged)
 
             SectionLabel(stringResource(R.string.focus_silence_title), icon = PixelIcons.Bell)

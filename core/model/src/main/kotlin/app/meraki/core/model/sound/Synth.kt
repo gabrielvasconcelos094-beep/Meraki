@@ -52,30 +52,62 @@ internal class SampleVoice(private val loop: FloatArray, rng: Rng) : Voice() {
 
 /** Preparo de uma gravação para tocar em laço, no mesmo nível de todas as outras. */
 object SampleLoop {
-    /** RMS-alvo de cada gravação (as originais variam de 0,015 a 0,33). */
+    /** Nível-alvo (RMS da parte audível) de cada gravação. */
     const val TARGET_RMS = 0.12f
-    private const val MAX_BOOST = 3f
+    /** Pico máximo antes do limitador suave: gravações esparsas (gotas de chuva) não estouram. */
+    const val PEAK_IN = 1.6f
+    /** Teto do sinal depois do limitador suave. */
+    const val CEILING = 0.9f
+    private const val MAX_BOOST = 4f
     private const val MIN_GAIN = 0.3f
+    /** Abaixo disso não há som útil (infrassom): sai do sinal, para não gastar volume nem alto-falante. */
+    private const val RUMBLE_HZ = 30f
+    /** O nível é medido acima disso: é o que um alto-falante de celular reproduz. */
+    private const val LOUDNESS_HZ = 150f
 
     /**
-     * Normaliza o nível (ganho limitado, para não estourar sons esparsos) e emenda o fim no começo
-     * com uma fusão curta, para o laço não estalar mesmo que a gravação não feche perfeitamente.
+     * 1) tira o infrassom; 2) mede o nível só da parte audível (o RMS bruto de sons cheios de grave
+     * inaudível, como o do deserto, faria o resto ficar baixo demais); 3) ajusta o ganho, limitado
+     * pelo pico (a chuva tem gotas 18× mais fortes que a média); 4) limitador suave nos picos que
+     * sobram; 5) emenda o fim no começo com uma fusão curta, para o laço não estalar.
      */
     fun prepare(raw: FloatArray, sr: Int): FloatArray {
         if (raw.isEmpty()) return raw
-        var sum = 0.0
-        for (x in raw) sum += x.toDouble() * x
-        val rms = sqrt(sum / raw.size).toFloat()
-        val gain = if (rms < 1e-5f) 1f else (TARGET_RMS / rms).coerceIn(MIN_GAIN, MAX_BOOST)
-        val fade = minOf((sr * 0.05f).toInt(), raw.size / 4)
-        val m = raw.size - fade
+        val clean = highPass(highPass(raw, RUMBLE_HZ, sr), RUMBLE_HZ, sr)
+        val audible = highPass(highPass(clean, LOUDNESS_HZ, sr), LOUDNESS_HZ, sr)
+        val rms = rms(audible)
+        var peak = 0f
+        for (x in clean) peak = maxOf(peak, abs(x))
+        var gain = if (rms < 1e-5f) 1f else (TARGET_RMS / rms).coerceIn(MIN_GAIN, MAX_BOOST)
+        if (peak > 1e-5f) gain = minOf(gain, PEAK_IN / peak)
+        val fade = minOf((sr * 0.05f).toInt(), clean.size / 4)
+        val m = clean.size - fade
         val out = FloatArray(m)
-        for (i in 0 until m) out[i] = raw[i] * gain
+        for (i in 0 until m) out[i] = soft(clean[i] * gain)
         // o começo recebe a fusão com o trecho que sobrou no fim: em i = 0 sai o que viria depois de raw[m - 1]
         for (i in 0 until fade) {
             val w = i.toFloat() / fade
             val a = sin(w * PI.toFloat() / 2f); val b = cos(w * PI.toFloat() / 2f)
-            out[i] = (raw[i] * a + raw[m + i] * b) * gain
+            out[i] = soft((clean[i] * a + clean[m + i] * b) * gain)
+        }
+        return out
+    }
+
+    private fun soft(x: Float): Float = CEILING * tanh(x / CEILING)
+
+    private fun rms(x: FloatArray): Float { var sum = 0.0; for (v in x) sum += v.toDouble() * v; return sqrt(sum / x.size).toFloat() }
+
+    /**
+     * Passa-altas de um polo. Como o som é um laço, passa duas voltas e guarda a segunda, para o
+     * começo e o fim do arquivo não terem transiente do filtro.
+     */
+    internal fun highPass(x: FloatArray, hz: Float, sr: Int): FloatArray {
+        val a = exp(-2.0 * PI * hz / sr).toFloat()
+        val out = FloatArray(x.size)
+        var y = 0f; var px = 0f
+        for (pass in 0 until 2) for (i in x.indices) {
+            y = a * (y + x[i] - px); px = x[i]
+            if (pass == 1) out[i] = y
         }
         return out
     }

@@ -3,7 +3,7 @@
 Referência de design para o módulo `:designsystem`. **A partir da v0.2 vale D-015 (pixel art)**: as seções abaixo sobre seixos, flores vetoriais, Fraunces e "sem sombras" são históricas. Resumo atual:
 
 - Arte: `Pixels.kt` (tela de pixels), `Plants.kt` (plantas em vasos), `Scenes.kt` (jardim, canteiro, faixa do Hoje), `PixelIcons.kt` (ícones 12×12).
-- Tipos: títulos em Pixelify Sans 700; rótulos em Pixelify 500 caixa-alta (`PixelLabel`); texto em Figtree.
+- Tipos: títulos e rótulos em Jersey 15 (pixel, OFL; substituiu a Pixelify Sans na 0.9.2 por legibilidade) (`PixelLabel`); texto em Figtree.
 - Painéis: `pixelPanel` (borda 2 dp, sombra dura de 4 dp, cantos 14 dp) sobre fundo creme `#FBF3DC`; tema escuro em verde-noite.
 - Escala das cenas: um pixel da arte ≈ 2 dp (`sceneScale`).
 

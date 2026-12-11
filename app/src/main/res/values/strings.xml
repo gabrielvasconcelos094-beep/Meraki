@@ -410,7 +410,9 @@
     <!-- Ambiente sonoro (D-044) -->
     <string name="sound_section">Ambiente sonoro</string>
     <string name="sound_none">Sem som</string>
-    <string name="sound_help">Sons guardados no aparelho, sem internet. Até 3 ao mesmo tempo.</string>
+    <string name="sound_help">Toque num som para ouvir. Ao tocar em outro, o anterior é trocado. Tudo guardado no aparelho, sem internet.</string>
+    <string name="sound_mix">Misturar vários sons</string>
+    <string name="sound_mix_help">Até 3 ao mesmo tempo, cada um com seu volume.</string>
     <string name="sound_group_nature">Natureza</string>
     <string name="sound_group_cozy">Aconchego</string>
     <string name="sound_group_places">Lugares</string>

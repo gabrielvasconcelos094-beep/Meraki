@@ -5,12 +5,18 @@ import app.meraki.R
 import app.meraki.core.model.sound.SampleProvider
 import app.meraki.core.model.sound.Sound
 import app.meraki.core.model.sound.Synth
-import java.nio.ByteBuffer
+import android.media.AudioFormat
+import android.media.MediaCodec
+import android.media.MediaDataSource
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import java.nio.ByteOrder
+import kotlin.math.floor
 
 /**
- * Gravações em laço dos ambientes (WAV mono, 16 bits, 48 kHz, em `res/raw`). Lê o arquivo uma vez e
- * guarda em memória (~1,3 MB por som, só dos que foram usados).
+ * Gravações em laço dos ambientes (OGG Vorbis mono, 48 kHz, em `res/raw`, ~150 KB cada). O arquivo é
+ * decodificado uma vez pelo decodificador do próprio Android e o PCM fica em memória (~2,5 MB por som,
+ * só dos que foram usados). Arquivo ausente ou que não decodifica vira silêncio.
  */
 class AmbienceSamples(context: Context) : SampleProvider {
     private val res = context.applicationContext.resources
@@ -19,7 +25,7 @@ class AmbienceSamples(context: Context) : SampleProvider {
     @Synchronized
     override fun load(sound: Sound): FloatArray? = cache.getOrPut(sound) {
         val id = rawId(sound) ?: return@getOrPut null
-        runCatching { res.openRawResource(id).use { parseWav(it.readBytes()) } }.getOrNull()
+        runCatching { res.openRawResource(id).use { OggDecoder.decode(it.readBytes(), Synth.SAMPLE_RATE) } }.getOrNull()
     }
 
     companion object {
@@ -38,28 +44,121 @@ class AmbienceSamples(context: Context) : SampleProvider {
             Sound.Dungeon -> R.raw.amb_dungeon
             Sound.Birds -> null
         }
+    }
+}
 
-        /** WAV PCM de 16 bits, mono, na taxa da cadeia de áudio; qualquer outra coisa devolve nulo. */
-        fun parseWav(bytes: ByteArray): FloatArray? {
-            val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-            if (bytes.size < 44 || String(bytes, 0, 4) != "RIFF" || String(bytes, 8, 4) != "WAVE") return null
-            var pos = 12
-            var ok = false
-            while (pos + 8 <= bytes.size) {
-                val tag = String(bytes, pos, 4); val size = b.getInt(pos + 4)
-                val body = pos + 8
-                if (tag == "fmt ") {
-                    val format = b.getShort(body).toInt(); val channels = b.getShort(body + 2).toInt()
-                    val rate = b.getInt(body + 4); val bits = b.getShort(body + 14).toInt()
-                    ok = format == 1 && channels == 1 && bits == 16 && rate == Synth.SAMPLE_RATE
-                } else if (tag == "data") {
-                    if (!ok) return null
-                    val n = minOf(size, bytes.size - body) / 2
-                    return FloatArray(n) { b.getShort(body + it * 2) / 32768f }
-                }
-                pos = body + size + (size and 1)
+/** Cabeçalho de um OGG Vorbis: canais, taxa e total de amostras (lido sem decodificar). */
+data class OggInfo(val channels: Int, val rate: Int, val samples: Long) {
+    companion object {
+        /** Lê o cabeçalho e a posição final; devolve nulo se não for um OGG Vorbis válido. */
+        fun read(b: ByteArray): OggInfo? {
+            if (b.size < 64 || String(b, 0, 4, Charsets.ISO_8859_1) != "OggS") return null
+            val id = indexOf(b, byteArrayOf(1, 'v'.code.toByte(), 'o'.code.toByte(), 'r'.code.toByte(), 'b'.code.toByte(), 'i'.code.toByte(), 's'.code.toByte()), 0)
+            if (id < 0 || id + 16 > b.size) return null
+            val channels = b[id + 11].toInt() and 0xFF
+            val rate = le32(b, id + 12)
+            var last = -1; var from = 0
+            while (true) { val i = indexOf(b, "OggS".toByteArray(Charsets.ISO_8859_1), from); if (i < 0) break; last = i; from = i + 4 }
+            if (last < 0 || last + 14 > b.size) return null
+            var granule = 0L
+            for (k in 7 downTo 0) granule = (granule shl 8) or (b[last + 6 + k].toLong() and 0xFF)
+            return OggInfo(channels, rate, granule)
+        }
+        private fun le32(b: ByteArray, o: Int) = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8) or ((b[o + 2].toInt() and 0xFF) shl 16) or ((b[o + 3].toInt() and 0xFF) shl 24)
+        private fun indexOf(b: ByteArray, pat: ByteArray, from: Int): Int {
+            var i = from
+            while (i <= b.size - pat.size) { var ok = true; for (j in pat.indices) if (b[i + j] != pat[j]) { ok = false; break }; if (ok) return i; i++ }
+            return -1
+        }
+    }
+}
+
+/** Decodifica áudio comprimido (OGG) para PCM mono em float, na taxa pedida, com MediaExtractor + MediaCodec. */
+object OggDecoder {
+    private const val TIMEOUT_US = 10_000L
+    private const val MAX_MS = 8_000L
+
+    /** Devolve nulo se o arquivo não decodifica (o som então fica em silêncio). */
+    fun decode(bytes: ByteArray, targetRate: Int): FloatArray? = runCatching { run(bytes, targetRate) }.getOrNull()
+
+    private fun run(bytes: ByteArray, targetRate: Int): FloatArray? {
+        val source = object : MediaDataSource() {
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                if (position >= bytes.size) return -1
+                val n = minOf(size, bytes.size - position.toInt())
+                System.arraycopy(bytes, position.toInt(), buffer, offset, n)
+                return n
             }
-            return null
+            override fun getSize(): Long = bytes.size.toLong()
+            override fun close() {}
+        }
+        val ex = MediaExtractor()
+        var codec: MediaCodec? = null
+        try {
+            ex.setDataSource(source)
+            val track = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return null
+            ex.selectTrack(track)
+            val format = ex.getTrackFormat(track)
+            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var encoding = AudioFormat.ENCODING_PCM_16BIT
+            val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            codec = c
+            c.configure(format, null, null, 0); c.start()
+
+            var out = FloatArray(1 shl 18); var n = 0
+            val info = MediaCodec.BufferInfo()
+            var inDone = false; var outDone = false
+            val deadline = System.currentTimeMillis() + MAX_MS
+            while (!outDone) {
+                if (System.currentTimeMillis() > deadline) return null
+                if (!inDone) {
+                    val i = c.dequeueInputBuffer(TIMEOUT_US)
+                    if (i >= 0) {
+                        val buf = c.getInputBuffer(i)!!
+                        val size = ex.readSampleData(buf, 0)
+                        if (size < 0) { c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
+                        else { c.queueInputBuffer(i, 0, size, ex.sampleTime, 0); ex.advance() }
+                    }
+                }
+                val o = c.dequeueOutputBuffer(info, TIMEOUT_US)
+                when {
+                    o >= 0 -> {
+                        val ob = c.getOutputBuffer(o)!!
+                        ob.position(info.offset); ob.limit(info.offset + info.size); ob.order(ByteOrder.nativeOrder())
+                        val frames = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) info.size / 4 / channels else info.size / 2 / channels
+                        if (n + frames > out.size) out = out.copyOf(maxOf(out.size * 2, n + frames))
+                        if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                            val fb = ob.asFloatBuffer()
+                            for (f in 0 until frames) { var s = 0f; for (ch in 0 until channels) s += fb.get(); out[n++] = s / channels }
+                        } else {
+                            val sb = ob.asShortBuffer()
+                            for (f in 0 until frames) { var s = 0f; for (ch in 0 until channels) s += sb.get() / 32768f; out[n++] = s / channels }
+                        }
+                        c.releaseOutputBuffer(o, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outDone = true
+                    }
+                    o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        val f = c.outputFormat
+                        channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        encoding = if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
+                    }
+                }
+            }
+            if (n == 0) return null
+            return resample(out.copyOf(n), rate, targetRate)
+        } finally {
+            runCatching { codec?.stop() }; runCatching { codec?.release() }; runCatching { ex.release() }; runCatching { source.close() }
+        }
+    }
+
+    /** Interpolação linear (só entra em ação se o arquivo não vier na taxa da cadeia de áudio). */
+    internal fun resample(x: FloatArray, from: Int, to: Int): FloatArray {
+        if (from == to || x.isEmpty()) return x
+        val m = (x.size.toLong() * to / from).toInt()
+        return FloatArray(m) { i ->
+            val p = i.toDouble() * from / to; val i0 = floor(p).toInt().coerceIn(0, x.size - 1); val i1 = minOf(i0 + 1, x.size - 1)
+            val t = (p - i0).toFloat(); x[i0] * (1 - t) + x[i1] * t
         }
     }
 }

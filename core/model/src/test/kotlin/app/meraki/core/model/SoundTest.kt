@@ -68,8 +68,44 @@ class SoundTest {
         fun rmsOf(a: FloatArray) = sqrt(a.sumOf { it.toDouble() * it } / a.size).toFloat()
         val loud = SampleLoop.prepare(noise(0.6f), sr); val mid = SampleLoop.prepare(noise(0.1f), sr); val quiet = SampleLoop.prepare(noise(0.004f), sr)
         assertEquals(SampleLoop.TARGET_RMS, rmsOf(loud), 0.02f)
-        assertEquals(SampleLoop.TARGET_RMS, rmsOf(mid), 0.02f)
+        assertEquals(SampleLoop.TARGET_RMS, rmsOf(mid), 0.03f)
         assertTrue(rmsOf(quiet) < SampleLoop.TARGET_RMS, "sons muito baixos não são amplificados sem limite")
+    }
+
+    @Test fun sparseLoudDropsDoNotClipAndStayUnderTheCeiling() {
+        // "chuva": ruído fraco com gotas ~20x mais fortes; antes, o ganho levava as gotas a mais de 2 e estourava
+        val rng = Rng(5)
+        val raw = FloatArray(sr * 3) { rng.noise() * 0.03f }
+        for (k in 0 until 40) { val at = 2000 + k * 3500; for (j in 0 until 30) raw[at + j] += rng.noise() * 0.65f }
+        val loop = SampleLoop.prepare(raw, sr)
+        assertTrue(loop.maxOf { abs(it) } <= SampleLoop.CEILING + 1e-4f, "pico ${loop.maxOf { abs(it) }}")
+        // e continua sendo chuva: as gotas aparecem bem acima do fundo
+        val bed = rms(loop.copyOfRange(0, 1500))
+        assertTrue(loop.maxOf { abs(it) } > bed * 6f)
+    }
+
+    @Test fun infrasoundDoesNotStealLoudness() {
+        // 10 Hz muito forte + ruído audível fraco: o nível vem do ruído, e o infrassom sai
+        val rng = Rng(3)
+        val raw = FloatArray(sr * 3) { (sin(2.0 * PI * 10.0 * it / sr) * 0.3 + rng.noise() * 0.02).toFloat() }
+        val loop = SampleLoop.prepare(raw, sr)
+        val slow = sqrt(loop.drop(sr / 2).take(sr).map { it.toDouble() }.let { w -> val m = w.average(); w.sumOf { (it - m) * (it - m) } / w.size })
+        // com infrassom removido, o RMS final é de ruído amplificado (>> 0,02) e não de seno de 0,3
+        assertTrue(rms(loop, sr / 2) > 0.04f, "ruído amplificado, não atenuado: ${rms(loop, sr / 2)}")
+        assertTrue(slow < 0.3, "sem o seno de 10 Hz")
+    }
+
+    @Test fun pickReplacesThePreviousSoundAndKeepsItsVolume() {
+        var l = SoundMix.pick(emptyList(), Sound.Rain)
+        assertEquals(listOf("rain"), l.map { it.key })
+        l = SoundMix.setVolume(l, Sound.Rain, 35)
+        l = SoundMix.pick(l, Sound.Forest)
+        assertEquals(listOf("forest"), l.map { it.key }); assertEquals(35, l.single().volume)
+        assertEquals(emptyList(), SoundMix.pick(l, Sound.Forest), "tocar no mesmo desliga")
+        // vindo de uma mistura, escolher um som deixa só ele
+        val mix = listOf(SoundLayer("rain", 50), SoundLayer("birds", 60))
+        assertEquals(listOf("forest"), SoundMix.pick(mix, Sound.Forest).map { it.key })
+        assertEquals(listOf("rain"), SoundMix.pick(mix, Sound.Rain).map { it.key })
     }
 
     @Test fun loopSeamHasNoClick() {

@@ -83,7 +83,7 @@ object WeekPdf {
         val flexible = schedule.flexible
         // O PDF segue o estilo visual escolhido: serifa suave e tons naturais no orgânico.
         val organic = ProjectPalette.style != UiStyle.Pixel
-        val pixel = runCatching { ResourcesCompat.getFont(ctx, if (organic) app.meraki.designsystem.R.font.figtree_700 else app.meraki.designsystem.R.font.pixelify_700) }.getOrNull() ?: Typeface.DEFAULT_BOLD
+        val pixel = runCatching { ResourcesCompat.getFont(ctx, if (organic) app.meraki.designsystem.R.font.figtree_700 else app.meraki.designsystem.R.font.jersey15) }.getOrNull() ?: Typeface.DEFAULT_BOLD
         val titleFace = if (organic) runCatching { ResourcesCompat.getFont(ctx, app.meraki.designsystem.R.font.fraunces_600) }.getOrNull() ?: pixel else pixel
         val body = runCatching { ResourcesCompat.getFont(ctx, app.meraki.designsystem.R.font.figtree_500) }.getOrNull() ?: Typeface.DEFAULT
         val bodyBold = runCatching { ResourcesCompat.getFont(ctx, app.meraki.designsystem.R.font.figtree_700) }.getOrNull() ?: Typeface.DEFAULT_BOLD

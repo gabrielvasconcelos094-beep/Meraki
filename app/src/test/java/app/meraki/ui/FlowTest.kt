@@ -223,7 +223,14 @@ class FlowTest {
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
         assertEquals(emptyList<Any>(), repo.data.value.settings.soundMix) // padrão: sem som
+        // padrão: um som por vez; escolher outro troca o anterior
         compose.onNodeWithText("Chuva").performScrollTo().performClick()
+        compose.onNodeWithText("Floresta").performScrollTo().performClick()
+        assertEquals(listOf("forest"), repo.data.value.settings.soundMix.map { it.key })
+        compose.onNodeWithText("Chuva").performScrollTo().performClick()
+        assertEquals(listOf("rain"), repo.data.value.settings.soundMix.map { it.key })
+        // misturar vários: liga a chave
+        compose.onNodeWithContentDescription("Misturar vários sons").performScrollTo().performClick()
         compose.onNodeWithText("Lugares").performScrollTo().performClick()
         compose.onNode(hasText("Caverna") and hasClickAction()).performScrollTo().performClick()
         assertEquals(listOf("rain", "cave"), repo.data.value.settings.soundMix.map { it.key })

@@ -23,18 +23,18 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/pixelify_700"
+            android:fontFamily="@font/jersey15"
             android:maxLines="1"
             android:textColor="#FFFFFFFF"
-            android:textSize="16sp" />
+            android:textSize="20sp" />
 
         <TextView
             android:id="@+id/widget_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/pixelify_700"
+            android:fontFamily="@font/jersey15"
             android:textColor="#FFFFFBEF"
-            android:textSize="14sp" />
+            android:textSize="17sp" />
     </LinearLayout>
 
     <FrameLayout
