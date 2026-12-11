@@ -21,7 +21,7 @@ data class SpeciesLook(
     val thirsty: Boolean = false,
 )
 
-/** Desenho procedural das 15 espécies do jardim, em pixel art. */
+/** Desenho procedural das 25 espécies do jardim, em pixel art. */
 object SpeciesArt {
     const val W = 48
     const val H = 56
@@ -29,6 +29,8 @@ object SpeciesArt {
     val keys = listOf(
         "cacto", "goiabeira", "mangueira", "roseira", "begonia", "girassol", "margarida", "lirio",
         "cajueiro", "ipe_amarelo", "ipe_rosa", "flamboyant", "alecrim_dourado", "jaqueira", "laranjeira",
+        "salgueiro", "carvalho", "cerejeira", "coqueiro", "palmeira_real",
+        "tulipa", "lavanda", "hortensia", "papoula", "orquidea",
     )
 
     private val outline = px(0x2E2A1E)
@@ -56,6 +58,16 @@ object SpeciesArt {
         "alecrim_dourado" to Leaf(px(0xB8C24A), px(0xE2E27A), px(0x8C9A36)),
         "jaqueira" to Leaf(px(0x37803A), px(0x58A44A), px(0x245C2C)),
         "laranjeira" to Leaf(px(0x4C9A40), px(0x78C05A), px(0x33733A)),
+        "salgueiro" to Leaf(px(0x7CB452), px(0xA8D878), px(0x4E8A3E)),
+        "carvalho" to Leaf(px(0x3F8038), px(0x68A850), px(0x2A5E2E)),
+        "cerejeira" to Leaf(px(0x5FA648), px(0x8ECB68), px(0x3F7C3A)),
+        "coqueiro" to Leaf(px(0x4EA83E), px(0x84D060), px(0x32782E)),
+        "palmeira_real" to Leaf(px(0x58AA48), px(0x8CD06C), px(0x367C36)),
+        "tulipa" to Leaf(px(0x5CAA56), px(0x8ED078), px(0x3A7A3E)),
+        "lavanda" to Leaf(px(0x8CA874), px(0xB4C896), px(0x62784E)),
+        "hortensia" to Leaf(px(0x4E9A48), px(0x7CC062), px(0x33703A)),
+        "papoula" to Leaf(px(0x6CA85A), px(0x9ACC78), px(0x45783E)),
+        "orquidea" to Leaf(px(0x3F9446), px(0x6CC068), px(0x276A34)),
     )
 
     /** Desenha a planta com a base no chão em (x + W/2, baseY). */
@@ -108,6 +120,12 @@ object SpeciesArt {
             "margarida" -> daisies(layer, wood, deco, r, cx, ground, s, g, dead, peak, blooming)
             "lirio" -> lilies(layer, wood, deco, r, cx, ground, s, g, dead, peak, blooming)
             "alecrim_dourado" -> rosemary(layer, deco, r, cx, ground, s, g, dead, peak, blooming)
+            "tulipa" -> tulips(layer, wood, deco, r, cx, ground, s, g, dead, peak, blooming)
+            "lavanda" -> lavender(layer, wood, deco, r, cx, ground, s, g, dead, peak, blooming)
+            "hortensia" -> hydrangea(layer, wood, deco, r, cx, ground, s, g, dead, peak, blooming)
+            "papoula" -> poppies(layer, wood, deco, r, cx, ground, s, g, dead, peak, blooming)
+            "orquidea" -> orchid(layer, wood, deco, r, cx, ground, s, g, dead, peak, blooming)
+            "coqueiro", "palmeira_real" -> palm(layer, wood, deco, r, cx, ground, s, g, dead, peak, blooming, look.species == "coqueiro")
             else -> tree(layer, wood, deco, r, cx, ground, s, g, trunk, dead, peak, blooming, look.species)
         }
 
@@ -143,7 +161,13 @@ object SpeciesArt {
             w.vline(cx, ground - h, ground - 1, deadWood); w.line(cx, ground - 6, cx - 3, ground - 8, deadWood); return
         }
         if (sp == "cacto") { l.rect(cx - 2, ground - 7, 4, 7, g.mid); return }
-        w.vline(cx, ground - h + 2, ground - 1, if (sp in listOf("roseira", "girassol", "margarida", "lirio", "begonia")) g.dark else bark)
+        if (sp == "coqueiro" || sp == "palmeira_real") {
+            w.vline(cx, ground - 7, ground - 1, bark)
+            for ((dx, dy) in listOf(-5 to 2, -3 to -1, 0 to -3, 3 to -1, 5 to 2)) l.line(cx, ground - 8, cx + dx, ground - 8 + dy, g.mid)
+            for ((dx, dy) in listOf(-4 to 3, 4 to 3)) l.line(cx, ground - 8, cx + dx, ground - 8 + dy, g.mid)
+            return
+        }
+        w.vline(cx, ground - h + 2, ground - 1, if (sp in listOf("roseira", "girassol", "margarida", "lirio", "begonia", "tulipa", "lavanda", "hortensia", "papoula", "orquidea")) g.dark else bark)
         l.ellipse(cx - 3f, ground - h + 2f, 3f, 1.6f, g.mid); l.ellipse(cx + 3f, ground - h + 1f, 3f, 1.6f, g.mid)
         l.ellipse(cx.toFloat(), ground - h - 0.5f, 2f, 2f, g.mid)
         l.ellipse(cx - 2f, ground - 4f, 2.2f, 1.2f, g.mid)
@@ -160,11 +184,14 @@ object SpeciesArt {
             "jaqueira" -> Triple(16f, 17f, 22f)
             "cajueiro" -> Triple(20f, 10f, 15f)
             "laranjeira" -> Triple(15f, 13f, 15f)
+            "carvalho" -> Triple(21f, 13f, 15f)
+            "cerejeira" -> Triple(16f, 12f, 18f)
+            "salgueiro" -> Triple(15f, 9f, 21f)
             "goiabeira" -> Triple(17f, 12f, 17f)
             else -> Triple(17f, 14f, 22f) // ipês
         }
         val th = (trunkH * s).roundToInt().coerceAtLeast(5)
-        val tw = if (s >= 0.8f) 3 else 2
+        val tw = if (sp == "carvalho") (if (s >= 0.8f) 5 else 3) else if (s >= 0.8f) 3 else 2
         val top = ground - th
         val lean = if (sp == "cajueiro") 3 else 0
         // tronco e galhos
@@ -199,8 +226,11 @@ object SpeciesArt {
             for (y in (ccy + rh * 0.55f).roundToInt() until H) for (x in 0 until W) if (l[x, y] == g.mid) l[x, y] = 0
         }
 
+        if (sp == "salgueiro") willowStrands(l, r, ccx, ccy, rw, ground, s, g)
+
         // flores e frutos
         val flowerColor = when (sp) {
+            "cerejeira" -> px(0xF6AAC6)
             "ipe_amarelo" -> px(0xF6CF2F)
             "ipe_rosa" -> px(0xEE8CC0)
             "flamboyant" -> px(0xE8452C)
@@ -223,6 +253,7 @@ object SpeciesArt {
             "cajueiro" -> Triple(px(0xE24A3A), px(0xF5A04A), px(0xA9302A))
             "laranjeira" -> Triple(px(0xF28C28), px(0xF8B860), px(0xC9661E))
             "jaqueira" -> Triple(px(0xC8C24A), px(0xE8E07A), px(0x7A7424))
+            "carvalho" -> Triple(px(0xC88A44), px(0xEBC27E), px(0x6B4524))
             else -> null
         }
         if (fruit != null && blooming) {
@@ -250,6 +281,11 @@ object SpeciesArt {
                         d.vline(fx, fy - 2, fy - 1, g.dark)
                         d.ellipse(fx.toFloat(), fy + 1f, 1.6f + size, 2.2f + size, fc)
                         d[fx + 1, fy + 2 + size] = fd; d[fx + 1, fy + 1 + size] = fd; d[fx - 1, fy] = fl
+                    }
+                    "carvalho" -> {
+                        d.ellipse(fx.toFloat(), fy + 1f, 1.1f + size * 0.5f, 1.6f + size * 0.6f, fc)
+                        d.hline(fx - 1 - size, fx + 1 + size, fy - 1 - size, fd)
+                        d[fx - 1, fy] = fl
                     }
                     "cajueiro" -> {
                         d.ellipse(fx.toFloat(), fy.toFloat(), 1.4f + size * 0.8f, 2f + size, if (i % 2 == 0) fc else px(0xF2C230))
@@ -453,6 +489,213 @@ object SpeciesArt {
                 if (l[fx, fy] == 0) d[fx, fy] = 0x99FFE680.toInt()
             }
         }
+    }
+
+
+    // --- salgueiro e palmeiras ---
+
+    /** Cortina do salgueiro: fios de folhas que pendem da borda de baixo da copa. */
+    private fun willowStrands(l: PixelCanvas, r: Random, ccx: Int, ccy: Float, rw: Float, ground: Int, s: Float, g: Leaf) {
+        val half = rw.roundToInt()
+        var x = ccx - half + 1
+        while (x <= ccx + half - 1) {
+            var y = ccy.roundToInt()
+            while (y < ground - 5 && l[x, y + 1] == g.mid) y++
+            if (l[x, y] == g.mid) {
+                val len = ((6 + r.nextInt(10)) * s).roundToInt().coerceAtLeast(2)
+                val end = minOf(y + len, ground - 4)
+                for (yy in y + 1..end) l[x + (((yy - y) / 3) % 2), yy] = g.mid
+            }
+            x += 2
+        }
+    }
+
+    /** Coqueiro (frutos) e palmeira-real (flores). */
+    private fun palm(
+        l: PixelCanvas, w: PixelCanvas, d: PixelCanvas, r: Random, cx: Int, ground: Int, s: Float, g: Leaf,
+        dead: Boolean, peak: Boolean, blooming: Boolean, coco: Boolean,
+    ) {
+        val h = ((if (coco) 30 else 33) * s).roundToInt().coerceAtLeast(8)
+        val lean = if (coco) 4 else 0
+        val thick = if (s >= 0.84f) 3 else 2
+        val top = ground - h
+        val pale = !coco && !dead
+        for (k in 0..h) {
+            val y = ground - 1 - k
+            val t = k / h.toFloat()
+            val x = cx + (lean * t * t).roundToInt()
+            for (q in 0 until thick) {
+                w[x + q, y] = bark
+                if (pale) d[x + q, y] = if (q == 0) px(0xDDD2B6) else if (q == thick - 1) px(0xA09274) else px(0xC4B795)
+            }
+            if (k % 3 == 1 && k > 1) d[x + thick - 1, y] = if (pale) px(0x8C7E60) else px(0x5E3B20)
+        }
+        val tx = cx + lean
+        val len = ((if (coco) 14f else 15f) * s + 3f)
+        val count = if (s >= 0.84f) 9 else 7
+        val angles = List(count) { i -> -165.0 + 150.0 * i / (count - 1) } + listOf(14.0, 166.0)
+        if (dead) {
+            for ((i, a) in angles.withIndex()) {
+                if (i % 2 == 1) continue
+                val dir = if (a < -90) -1 else 1
+                val n = (len * (0.45f + 0.08f * (i % 3))).toInt()
+                for (k in 1..n) {
+                    w[tx + dir * (1 + k * 2 / 3), top + k - 1 + k / 5] = deadWood
+                    if (k % 2 == 0) w[tx + dir * (1 + k * 2 / 3), top + k + k / 5] = deadWood
+                }
+            }
+            return
+        }
+        if (!coco) l.rect(tx, top + 1, thick, (3 * s + 2).roundToInt(), g.mid)
+        for (a in angles.sortedByDescending { kotlin.math.abs(sin(Math.toRadians(it))) }) {
+            val rad = Math.toRadians(a)
+            val ca = cos(rad).toFloat(); val sa = sin(rad).toFloat()
+            val droop = len * 0.45f * kotlin.math.abs(ca)
+            val steps = (len * 1.3f).toInt()
+            for (i in 0..steps) {
+                val f = i / steps.toFloat()
+                val x = tx + (ca * len * f).roundToInt()
+                val y = top + (sa * len * f * 0.7f + droop * f * f).roundToInt()
+                l[x, y] = g.mid
+                if (i > 1) {
+                    l[x, y + 1] = g.mid
+                    if (i % 2 == 0) l[x, y + 2] = g.mid
+                    if (f < 0.85f && sa < -0.3f) l[x, y - 1] = g.mid
+                }
+            }
+        }
+        if (!blooming) return
+        if (coco) {
+            val n = if (peak) 4 else 2
+            repeat(n) { i ->
+                val fx = tx + i * 2 - n + 1; val fy = top + 3 + (i % 2)
+                d.ellipse(fx.toFloat() + 0.5f, fy.toFloat(), 1.6f, 1.8f, px(0x6E8A2C))
+                d[fx, fy - 1] = px(0xD4DC86)
+            }
+        } else {
+            val n = if (peak) 4 else 1
+            repeat(n) { i ->
+                val sx = tx + i * 2 - n / 2 + 1
+                for (k in 0 until (if (peak) 7 else 4)) {
+                    d[sx - (k / 4), top + (3 * s + 4).roundToInt() + k] = if (k % 2 == 0) px(0xF2E8C4) else px(0xFFFAE0)
+                }
+            }
+        }
+    }
+
+    // --- flores novas ---
+
+    private fun tulips(l: PixelCanvas, w: PixelCanvas, d: PixelCanvas, r: Random, cx: Int, ground: Int, s: Float, g: Leaf, dead: Boolean, peak: Boolean, blooming: Boolean) {
+        val n = if (peak) 5 else if (s >= 0.84f) 4 else 3
+        val colors = listOf(px(0xD8344A), px(0xF2C230), px(0xF08CB8), px(0xF28C28), px(0xA060C8))
+        if (!dead) for (k in -2..2) l.line(cx + k, ground - 1, cx + k * 3, ground - ((8 + (3 - kotlin.math.abs(k)) * 2) * s).roundToInt() - 2, g.mid)
+        repeat(n) { i ->
+            val fx = cx - (9 * s).roundToInt() + (i * 18 * s / (n - 1).coerceAtLeast(1)).roundToInt()
+            val fy = ground - ((18 + r.nextInt(8)) * s).roundToInt() - 3
+            w.line(cx + (fx - cx) / 3, ground - 2, fx, fy, if (dead) deadWood else g.dark)
+            if (dead) { d[fx, fy] = deadLight; return@repeat }
+            val col = colors[i % colors.size]; val hi = lighter(col, 0.4f); val sh = darker(col, 0.25f)
+            if (blooming) {
+                if (peak) {
+                    d[fx - 2, fy - 3] = col; d[fx, fy - 3] = hi; d[fx + 2, fy - 3] = col
+                    d.rect(fx - 2, fy - 2, 5, 2, col); d.rect(fx - 1, fy, 3, 1, sh); d[fx - 2, fy] = sh; d[fx + 2, fy] = sh; d[fx - 1, fy - 2] = hi
+                } else {
+                    d[fx - 1, fy - 2] = col; d[fx + 1, fy - 2] = col; d.rect(fx - 1, fy - 1, 3, 2, col); d[fx, fy + 1] = sh; d[fx - 1, fy - 1] = hi
+                }
+            } else { d.rect(fx, fy - 2, 2, 3, g.light); d[fx, fy - 2] = col }
+        }
+    }
+
+    private fun lavender(l: PixelCanvas, w: PixelCanvas, d: PixelCanvas, r: Random, cx: Int, ground: Int, s: Float, g: Leaf, dead: Boolean, peak: Boolean, blooming: Boolean) {
+        if (!dead) l.ellipse(cx.toFloat(), ground - 3f, 9f * s + 2, 3f * s + 1, g.mid)
+        val n = if (peak) 9 else if (s >= 0.84f) 7 else 5
+        val violet = px(0x9C80D2); val vl = px(0xD2C0F0); val vd = px(0x6C4CA8)
+        repeat(n) { i ->
+            val f = i / (n - 1f).coerceAtLeast(1f) - 0.5f
+            val tx = cx + (f * 22 * s).roundToInt(); val ty = ground - ((22 + r.nextInt(8)) * s).roundToInt() - 3
+            w.line(cx + (f * 4).roundToInt(), ground - 2, tx, ty + 5, if (dead) deadWood else g.dark)
+            if (dead) return@repeat
+            for (k in 0 until 6) {
+                val y = ty + k
+                val col = if (!blooming) g.light else if (k % 2 == 0) violet else vd
+                d[tx, y] = col; if (k in 1..4) d[tx + (if (k % 2 == 0) 1 else -1), y] = if (blooming) (if (k % 2 == 0) vl else violet) else g.mid
+            }
+            if (blooming) d[tx, ty - 1] = vl
+        }
+    }
+
+    private fun hydrangea(l: PixelCanvas, w: PixelCanvas, d: PixelCanvas, r: Random, cx: Int, ground: Int, s: Float, g: Leaf, dead: Boolean, peak: Boolean, blooming: Boolean) {
+        val rw = 13 * s; val rh = 10 * s
+        val cy = ground - rh - 2
+        if (dead) { repeat(5) { k -> w.line(cx + k - 2, ground - 1, cx - 8 + k * 4, (cy - rh * 0.5f).roundToInt() + r.nextInt(3), deadWood) }; return }
+        repeat(3) { k -> w.line(cx - 1 + k, ground - 1, cx - 3 + k * 3, cy.roundToInt(), g.dark) }
+        l.ellipse(cx.toFloat(), cy, rw, rh, g.mid)
+        l.ellipse(cx - rw * 0.6f, cy + rh * 0.25f, rw * 0.55f, rh * 0.6f, g.mid)
+        l.ellipse(cx + rw * 0.6f, cy + rh * 0.2f, rw * 0.55f, rh * 0.6f, g.mid)
+        if (!blooming) return
+        val n = if (peak) 5 else 2
+        repeat(n) { i ->
+            val a = if (n == 1) 0.0 else PI * (1.1 + 0.8 * i / (n - 1))
+            val bx = cx + (cos(a) * rw * 0.6).roundToInt(); val by = (cy + sin(a) * rh * 0.55).roundToInt() + 1
+            val blue = i % 3 != 2
+            val mid = if (blue) px(0x7C9CE8) else px(0xEC9CB8); val lo = if (blue) px(0xB8CCF6) else px(0xFAD6E4); val dk = if (blue) px(0x4A62A8) else px(0xA85476)
+            val rr = if (peak) 3.6f else 3f
+            d.ellipse(bx.toFloat(), by.toFloat(), rr, rr, mid)
+            for (yy in -4..4) for (xx in -4..4) {
+                if (d[bx + xx, by + yy] != mid) continue
+                if (yy > rr / 2 && (xx + yy) % 2 == 0) d[bx + xx, by + yy] = dk
+                else if (yy < 0 && xx < 1 && (xx + yy) % 2 == 0) d[bx + xx, by + yy] = lo
+            }
+        }
+    }
+
+    private fun poppies(l: PixelCanvas, w: PixelCanvas, d: PixelCanvas, r: Random, cx: Int, ground: Int, s: Float, g: Leaf, dead: Boolean, peak: Boolean, blooming: Boolean) {
+        if (!dead) l.ellipse(cx.toFloat(), ground - 2.5f, 8f * s + 2, 3f * s + 1, g.mid)
+        val n = if (peak) 6 else if (s >= 0.84f) 5 else 3
+        val red = px(0xE23B2E); val rl = px(0xFF8A70); val rd = px(0xA01E22); val black = px(0x2A1A1A)
+        repeat(n) { i ->
+            val fx = cx - (11 * s).roundToInt() + (i * 22 * s / (n - 1).coerceAtLeast(1)).roundToInt()
+            val fy = ground - ((14 + r.nextInt(14)) * s).roundToInt() - 3
+            w.line(cx + (fx - cx) / 4, ground - 2, fx, fy, if (dead) deadWood else g.dark)
+            when {
+                dead -> d[fx, fy] = px(0x5E4632)
+                blooming && (peak || i % 3 != 2) -> if (peak) {
+                    d.rect(fx - 2, fy - 2, 5, 4, red); d.rect(fx - 1, fy - 3, 3, 1, red); d[fx - 2, fy - 2] = rl; d[fx - 1, fy - 3] = rl
+                    d[fx + 2, fy + 1] = rd; d[fx - 1, fy + 1] = rd; d[fx, fy] = black; d[fx - 1, fy] = black; d[fx + 1, fy] = black; d[fx, fy - 1] = black
+                } else {
+                    d.rect(fx - 1, fy - 1, 3, 3, red); d[fx - 1, fy - 1] = rl; d[fx, fy] = black; d[fx + 1, fy + 1] = rd
+                }
+                else -> { d[fx, fy] = g.light; d[fx, fy - 1] = g.mid; d[fx, fy + 1] = red }
+            }
+        }
+    }
+
+    private fun orchid(l: PixelCanvas, w: PixelCanvas, d: PixelCanvas, r: Random, cx: Int, ground: Int, s: Float, g: Leaf, dead: Boolean, peak: Boolean, blooming: Boolean) {
+        if (dead) {
+            l.ellipse(cx.toFloat(), ground - 2f, 9f * s, 2f, deadWood)
+            w.line(cx, ground - 3, cx + 8, ground - (18 * s).roundToInt(), deadWood); return
+        }
+        for ((dx, w0) in listOf(-6 to 6f, 5 to 6f, 0 to 5f)) l.ellipse(cx + dx.toFloat(), ground - 3f - (if (dx == 0) 2f else 0f), w0 * s + 1.5f, 2.6f * s + 1f, g.mid)
+        val h = (30 * s).roundToInt()
+        var lastX = cx; var lastY = ground - 5
+        val pts = mutableListOf<Pair<Int, Int>>()
+        for (i in 0..h) {
+            val f = i / h.toFloat()
+            val x = cx + (13 * f * (0.4f + 0.6f * f)).roundToInt()
+            val y = ground - 5 - (h * (1f - (1f - f) * (1f - f))).roundToInt()
+            w.line(lastX, lastY, x, y, g.dark); lastX = x; lastY = y
+            pts += x to y
+        }
+        if (s < 0.6f) return
+        val white = px(0xFFF6FA); val pink = px(0xF3C2D8); val shade = px(0xD99AB8); val magenta = px(0xC4407E)
+        val total = if (peak) 5 else if (blooming) 3 else 0
+        for (i in 0 until total) {
+            val (fx, fy) = pts[(pts.size * (0.35 + 0.6 * i / (total - 1).coerceAtLeast(1))).toInt().coerceAtMost(pts.size - 1)]
+            d.rect(fx - 2, fy - 2, 5, 3, white); d[fx - 2, fy - 2] = pink; d[fx + 2, fy - 2] = pink; d[fx, fy - 3] = white
+            d[fx - 3, fy - 1] = pink; d[fx + 3, fy - 1] = pink; d[fx - 1, fy + 1] = shade; d[fx + 1, fy + 1] = shade
+            d[fx, fy] = magenta; d[fx, fy + 1] = magenta
+        }
+        repeat(3) { k -> val (bx, by) = pts[(pts.size - 1 - k * 2).coerceAtLeast(0)]; d[bx + 1, by - 1] = g.light; d[bx + 1, by] = pink }
     }
 
     // --- acabamento ---

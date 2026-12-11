@@ -180,7 +180,7 @@ O usuário trouxe uma lista de ideias com um amigo (12/2026), um print do app My
 - **Aba Semana** (no lugar do quadro de hábitos do My Habits): cada prática mostra os 7 dias em círculos. Dias que não são da prática (dias fixos) ficam cinza e bloqueados. Toque cicla *feito → não feito → vazio*. No topo, a execução da semana em %, com a comparação por área e as últimas 6 semanas ("encontro sabático": execução, sessões, atividades, faltas e minutos de foco, com ▲▼ em relação à semana anterior).
 - **Execução** = feito ÷ previsto até hoje. Hoje só conta quando já foi feito (ninguém é cobrado pelo que ainda pode fazer). Práticas "N vezes por semana" esperam o proporcional aos dias passados.
 - **Falta e reposição**: marcar "não fiz" cria uma **falta** (`Miss`), que vai para a seção Reposição de Hoje e da Semana. A pessoa escolhe os **dias de reposição** em Ajustes (padrão: sábado) e pode escolher o dia de cada falta, repor agora ou descartar (feriado etc., sem efeito na planta).
-- **Planta por área** (15 espécies escolhidas pelo usuário: cacto, goiabeira, mangueira, roseira, begônias, girassol, margaridas, lírios, cajueiro, ipê-amarelo, ipê-rosa, flamboyant, alecrim-dourado, pé de jaca, laranjeira). Cresce com o **cuidado** (média móvel da execução da área, meia-vida de 3 semanas) e não passa da idade (ninguém vira árvore em dois dias). No auge, as de flor se cobrem de flores e as de fruto dão frutos grandes.
+- **Planta por área** (15 espécies escolhidas pelo usuário, depois 25 com a D-047: cacto, goiabeira, mangueira, roseira, begônias, girassol, margaridas, lírios, cajueiro, ipê-amarelo, ipê-rosa, flamboyant, alecrim-dourado, pé de jaca, laranjeira). Cresce com o **cuidado** (média móvel da execução da área, meia-vida de 3 semanas) e não passa da idade (ninguém vira árvore em dois dias). No auge, as de flor se cobrem de flores e as de fruto dão frutos grandes.
 - **Saúde (regra justa)**: cada falta acumula *reposições perdidas* (0 a 3). A saúde da área usa a **média** entre os itens da área (práticas e projetos cujo trabalho não está nas práticas): média ≥ 0,5 (ou alguém com 2) → doente; ≥ 1,5 → muito doente; ≥ 2,5 → morta. Assim, um projeto falhando entre três só adoece a planta; tudo falhando por três reposições a mata. Planta morta pode ser **replantada** (recomeça como semente; faltas anteriores ao replantio não pesam).
 - **Provocações** (desligáveis em Ajustes): ≤ 30% a partir de quarta → fantasma com a plaquinha "SHAME ON YOU"; ≥ 90% → beija-flor; 100% → chuva de flores amarelas; planta morta → sino e "SHAME! SHAME! SHAME!" uma vez por morte.
 - **Diário ao concluir**: ao marcar algo feito, abre uma caixinha "O que você fez?" (pular é um toque; dá para desligar). O diário de cada projeto tem busca por palavras (sem acento) e datas.
@@ -387,3 +387,11 @@ Ao iniciar o foco numa atividade, a tela mostra **a planta real da área daquela
 - **Desempenho e bateria:** a planta fica numa camada estática; só a camada de cuidados é redesenhada (≈20 quadros/s no vetor), e só com a tela acesa e o app visível (parada no `onStop`). Movimento reduzido (escala de animação do sistema = 0) mostra um quadro parado de cada ato.
 - **Legibilidade:** o cronômetro continua sendo o maior elemento; a cena fica acima dele, não por trás.
 - **Acessibilidade:** a descrição da cena muda a cada ato (não a cada quadro); o tempo restante é anunciado por minuto.
+
+## D-047 · Mais plantas no jardim: 25 espécies 🟡 (proposta)
+
+A pedido do usuário ("escolha por mim"), o catálogo passa de 15 para 25 espécies, todas nos três estilos: salgueiro, carvalho, cerejeira, coqueiro, palmeira-real, tulipas, lavanda, hortênsias, papoulas e orquídeas (goiabeira já existia).
+- **Escolha:** árvores pedidas pelo usuário (palmeiras em duas: com frutos e com flores) e cinco flores de silhuetas distintas, para não se confundirem em tamanho pequeno. Hibisco ficou de fora: já aparece como enfeite do Jardim ilustrado.
+- **Compatibilidade:** as novas ficam no fim da lista; quem nunca escolheu planta mantém o sorteio entre as 15 originais.
+- **Frutos × flores:** carvalho (bolotas) e coqueiro (cocos) dão fruto no auge; as demais florescem.
+

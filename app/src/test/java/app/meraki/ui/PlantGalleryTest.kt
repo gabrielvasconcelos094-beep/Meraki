@@ -47,7 +47,8 @@ class PlantGalleryTest {
     }
 
     @Test fun gallery1() = sheet(SpeciesArt.keys.take(8), "build/preview/plants1.png")
-    @Test fun gallery2() = sheet(SpeciesArt.keys.drop(8), "build/preview/plants2.png")
+    @Test fun gallery2() = sheet(SpeciesArt.keys.drop(8).take(7), "build/preview/plants2.png")
+    @Test fun gallery3() = sheet(SpeciesArt.keys.drop(15), "build/preview/plants3.png")
 
     /** Prancha ampliada: algumas espécies no auge, uma com sede, para conferir o detalhe. */
     @Test fun closeUp() {
@@ -90,7 +91,7 @@ class PlantGalleryTest {
         "build/preview/small.png",
     )
 
-    /** Jardim ilustrado: as 15 espécies no auge, saudáveis, no estilo tropical. */
+    /** Jardim ilustrado: as espécies no auge, saudáveis, no estilo tropical. */
     private fun tropical(keys: List<String>, file: String) {
         compose.setContent {
             Canvas(Modifier.fillMaxSize().background(Color(0xFFFFEFD6))) {
@@ -104,7 +105,8 @@ class PlantGalleryTest {
     }
 
     @Test fun tropical1() = tropical(SpeciesArt.keys.take(8), "build/preview/tropical1.png")
-    @Test fun tropical2() = tropical(SpeciesArt.keys.drop(8), "build/preview/tropical2.png")
+    @Test fun tropical2() = tropical(SpeciesArt.keys.drop(8).take(8), "build/preview/tropical2.png")
+    @Test fun tropical3() = tropical(SpeciesArt.keys.drop(16), "build/preview/tropical3.png")
 
     /** Jardim ilustrado: cada espécie em semente, muda, jovem, adulta, auge, doente, muito doente e morta. */
     private fun tropicalStages(keys: List<String>, file: String) {
@@ -124,7 +126,8 @@ class PlantGalleryTest {
     }
 
     @Test fun tropicalStages1() = tropicalStages(SpeciesArt.keys.take(8), "build/preview/tropical-stages1.png")
-    @Test fun tropicalStages2() = tropicalStages(SpeciesArt.keys.drop(8), "build/preview/tropical-stages2.png")
+    @Test fun tropicalStages2() = tropicalStages(SpeciesArt.keys.drop(8).take(7), "build/preview/tropical-stages2.png")
+    @Test fun tropicalStages3() = tropicalStages(SpeciesArt.keys.drop(15), "build/preview/tropical-stages3.png")
 
     /** Jardim ilustrado com seis plantas saudáveis (flores e frutos), de dia e de noite. */
     private fun tropicalGarden(night: Boolean, file: String) {

@@ -151,7 +151,7 @@ class FlowTest {
         compose.onNodeWithContentDescription("Projetos").performClick()
         compose.onNodeWithText("Nova área").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("Saúde")
-        compose.onNodeWithText("Salvar").performClick()
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
         compose.onNodeWithText("Saúde").assertIsDisplayed()
         compose.onNodeWithContentDescription("Novo projeto em Saúde").performClick()
         compose.onNode(hasSetTextAction() and hasText("Nome do projeto")).performTextInput("Meia maratona")

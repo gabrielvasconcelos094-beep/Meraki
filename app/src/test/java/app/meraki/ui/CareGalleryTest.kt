@@ -57,6 +57,15 @@ class CareGalleryTest {
     @Test fun pixelNight() = sheet(UiStyle.Pixel, true, shrub, "build/preview/care-pixel-night.png")
     @Test fun illustratedDay() = sheet(UiStyle.Illustrated, false, tree, "build/preview/care-illustrated-day.png")
     @Test fun illustratedNight() = sheet(UiStyle.Illustrated, true, shrub, "build/preview/care-illustrated-night.png")
+    private val palm = SpeciesLook("coqueiro", 4, 0, 9L)
+    private val willow = SpeciesLook("salgueiro", 3, 0, 4L)
+    private val orchid = SpeciesLook("orquidea", 4, 0, 2L)
+
+    @Test fun palmOrganic() = sheet(UiStyle.Organic, false, palm, "build/preview/care-palm-organic.png")
+    @Test fun palmPixel() = sheet(UiStyle.Pixel, false, palm, "build/preview/care-palm-pixel.png")
+    @Test fun willowIllustrated() = sheet(UiStyle.Illustrated, false, willow, "build/preview/care-willow-illustrated.png")
+    @Test fun orchidOrganic() = sheet(UiStyle.Organic, false, orchid, "build/preview/care-orchid-organic.png")
+
     @Test fun noPlantOrganic() = sheet(UiStyle.Organic, false, null, "build/preview/care-organic-noplant.png")
     @Test fun noPlantPixel() = sheet(UiStyle.Pixel, false, null, "build/preview/care-pixel-noplant.png")
 }

@@ -340,6 +340,16 @@
     <string name="sp_alecrim">Alecrim-dourado</string>
     <string name="sp_jaqueira">Pé de jaca</string>
     <string name="sp_laranjeira">Laranjeira</string>
+    <string name="sp_salgueiro">Salgueiro</string>
+    <string name="sp_carvalho">Carvalho</string>
+    <string name="sp_cerejeira">Cerejeira</string>
+    <string name="sp_coqueiro">Coqueiro</string>
+    <string name="sp_palmeira_real">Palmeira-real</string>
+    <string name="sp_tulipa">Tulipas</string>
+    <string name="sp_lavanda">Lavanda</string>
+    <string name="sp_hortensia">Hortênsias</string>
+    <string name="sp_papoula">Papoulas</string>
+    <string name="sp_orquidea">Orquídeas</string>
     <string name="plant_care">Cuidado</string>
     <string name="plant_care_help">Cuidado acumulado: %1$d%%. Esta semana, até hoje: %2$s.</string>
     <string name="plant_change">Trocar a planta</string>

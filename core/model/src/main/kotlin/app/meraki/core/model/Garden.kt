@@ -21,11 +21,26 @@ enum class Species(val key: String, val fruits: Boolean, val tree: Boolean) {
     Flamboyant("flamboyant", false, true),
     AlecrimDourado("alecrim_dourado", false, false),
     Jaqueira("jaqueira", true, true),
-    Laranjeira("laranjeira", true, true);
+    Laranjeira("laranjeira", true, true),
+
+    // Desde a 0.9.9. Sempre no fim da lista: a ordem não muda as plantas já escolhidas.
+    Salgueiro("salgueiro", false, true),
+    Carvalho("carvalho", true, true),
+    Cerejeira("cerejeira", false, true),
+    Coqueiro("coqueiro", true, true),
+    PalmeiraReal("palmeira_real", false, true),
+    Tulipa("tulipa", false, false),
+    Lavanda("lavanda", false, false),
+    Hortensia("hortensia", false, false),
+    Papoula("papoula", false, false),
+    Orquidea("orquidea", false, false);
 
     companion object {
+        /** As 15 primeiras: o sorteio de quem não escolheu planta continua o de antes. */
+        private const val ORIGINAL = 15
+
         fun of(key: String, fallbackId: String): Species =
-            entries.firstOrNull { it.key == key } ?: entries[abs(fallbackId.hashCode()) % entries.size]
+            entries.firstOrNull { it.key == key } ?: entries[abs(fallbackId.hashCode()) % ORIGINAL]
     }
 }
 

@@ -3,12 +3,32 @@ package app.meraki.core.model
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class GardenTest {
     private val monday = LocalDate.of(2026, 11, 2)
     private val daily = Rhythm(RhythmKind.Daily)
 
     private fun inArea(id: String) = practice(id, daily).copy(areaId = "a")
+
+    @Test fun newSpeciesDoNotChangeTheDefaultOfUnchosenPlants() {
+        // Quem nunca escolheu planta continua com a mesma das 15 originais.
+        listOf("a1", "area-trabalho", "xyz", "0f3c-77", "casa").forEach { id ->
+            val expected = Species.entries[kotlin.math.abs(id.hashCode()) % 15]
+            assertEquals(expected, Species.of("", id))
+            assertTrue(Species.entries.indexOf(Species.of("", id)) < 15)
+        }
+        assertEquals(Species.Salgueiro, Species.of("salgueiro", "qualquer"))
+        assertEquals(Species.Orquidea, Species.of("orquidea", "qualquer"))
+    }
+
+    @Test fun speciesKeysAreUniqueAndOriginalOnesKeepTheirPlace() {
+        assertEquals(Species.entries.size, Species.entries.map { it.key }.toSet().size)
+        assertEquals(25, Species.entries.size)
+        assertEquals(Species.Laranjeira, Species.entries[14])
+        assertTrue(Species.Carvalho.fruits && Species.Coqueiro.fruits)
+        assertTrue(Species.Salgueiro.tree && Species.PalmeiraReal.tree && !Species.Tulipa.tree)
+    }
 
     @Test fun constantAreaReachesPeak() {
         val entries = (0 until 42).map { session("p", monday.plusDays(it.toLong())) }

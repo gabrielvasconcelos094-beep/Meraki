@@ -299,6 +299,16 @@ fun speciesName(s: Species): String = stringResource(
         Species.AlecrimDourado -> R.string.sp_alecrim
         Species.Jaqueira -> R.string.sp_jaqueira
         Species.Laranjeira -> R.string.sp_laranjeira
+        Species.Salgueiro -> R.string.sp_salgueiro
+        Species.Carvalho -> R.string.sp_carvalho
+        Species.Cerejeira -> R.string.sp_cerejeira
+        Species.Coqueiro -> R.string.sp_coqueiro
+        Species.PalmeiraReal -> R.string.sp_palmeira_real
+        Species.Tulipa -> R.string.sp_tulipa
+        Species.Lavanda -> R.string.sp_lavanda
+        Species.Hortensia -> R.string.sp_hortensia
+        Species.Papoula -> R.string.sp_papoula
+        Species.Orquidea -> R.string.sp_orquidea
     },
 )
 
@@ -322,7 +332,7 @@ private fun HowLine(text: String, look: SpeciesLook) {
     }
 }
 
-/** Seletor de espécie: as 15 plantas no auge, para escolher a da área. */
+/** Seletor de espécie: as plantas no auge, para escolher a da área. */
 @Composable
 fun SpeciesPicker(selected: String, onSelect: (String) -> Unit) {
     val rows = Species.entries.chunked(3)

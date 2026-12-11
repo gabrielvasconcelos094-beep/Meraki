@@ -116,6 +116,13 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.9 — dez plantas novas, nos três estilos (D-047 🟡)
+
+- Árvores: **salgueiro** (cortina de ramos pendentes), **carvalho** (copa larga, bolotas no auge), **cerejeira** (cobre-se de flores rosadas), **coqueiro** (frutos) e **palmeira-real** (flores cremes sob a coroa). Goiabeira já existia e não foi duplicada; carvalho foi pedido duas vezes e entra uma só.
+- Flores (escolhidas por mim, com silhuetas bem diferentes): **tulipas** (cálice), **lavanda** (espigas), **hortênsias** (bolas de florzinhas), **papoulas** (taça vermelha com miolo escuro) e **orquídeas** (haste arqueada com flores-borboleta).
+- Desenhadas em Orgânico, Jardim ilustrado (mesma pintura vetorial, com cores tropicais) e Pixel; cenas de cuidado, imagem do jardim e widget usam as mesmas funções.
+- As 15 espécies originais mantêm a ordem; quem nunca escolheu planta continua com a mesma de antes (o sorteio só usa as 15 primeiras). Teste cobre isso e a correspondência entre as chaves do domínio e do desenho.
+
 ### 0.9.8 — tema claro/escuro à escolha
 
 - Ajustes › Tema: Automático (segue o celular, como antes), Claro ou Escuro (`Settings.themeMode`); as barras do sistema acompanham. O widget continua com cores claras.
