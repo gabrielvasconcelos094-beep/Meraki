@@ -395,3 +395,11 @@ A pedido do usuário ("escolha por mim"), o catálogo passa de 15 para 25 espéc
 - **Compatibilidade:** as novas ficam no fim da lista; quem nunca escolheu planta mantém o sorteio entre as 15 originais.
 - **Frutos × flores:** carvalho (bolotas) e coqueiro (cocos) dão fruto no auge; as demais florescem.
 
+## D-048 · O passado não muda quando um item se encerra 🟡 (proposta)
+
+Pedido do usuário: projetos arquivados precisam continuar disponíveis para as estatísticas de longo prazo.
+- **Problema achado:** pausar, concluir ou arquivar um projeto (ou pausar uma prática) tirava todas as semanas passadas dele das contas, porque "em andamento" valia pelo estado de hoje. Reativar fazia o inverso: o tempo parado virava dias perdidos.
+- **Decisão proposta:** cada projeto e cada prática guarda os **períodos** em que esteve parado (`dormantSpans`, `pausedSpans`). Cada dia é julgado pelo estado daquele dia: depois de encerrado nada é cobrado, antes dele tudo continua contando. Arquivar continua não apagando nada; excluir continua sendo a única forma de tirar um projeto das contas.
+- **"N× por semana":** semana em que o item parou no meio conta só o que foi feito, sem cobrar a meta que ficou pela metade.
+- **Migração 7 → 8:** itens já parados ganham um período aberto na data da última alteração (fuso UTC, margem de um dia). Sem período registrado, vale o estado de hoje, como antes.
+- **Interface:** o Balanço lista também os arquivados (por último) e mostra as semanas deles com um aviso de que estão encerrados.

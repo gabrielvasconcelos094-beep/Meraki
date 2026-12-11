@@ -115,18 +115,24 @@ object Progress {
      *   (não há cobrança antecipada; o feito conta); no último dia, a meta inteira é devida.
      */
     fun practice(data: MerakiData, p: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
-        if (!data.isActive(p)) return null
+        if (p.deletedAt != null) return null
         val end = weekStart.plusDays(6)
         val from = maxOf(weekStart, p.startDate)
         if (from.isAfter(end)) return null
         val cut = minOf(today, end)
+        // D-048: o que vale é o estado do prazo naquele dia, não o de hoje. Pausada ou arquivada depois, a semana de antes continua.
+        val probe = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(maxOf(cut, from)) }.toList()
+        val activeDays = probe.count { data.isActive(p, it) }
+        val allActive = activeDays == probe.size
         val entries = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(cut) }
         return when (p.rhythm.kind) {
             RhythmKind.Daily, RhythmKind.Weekdays -> {
                 val sessionDays = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(end) }
                     .map { it.countsOn }.toSet()
                 val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }
-                val counted = days.filter { d -> p.rhythm.isScheduledOn(d) && (d in sessionDays || !(data.skipped(p.id, d) || dismissedMiss(data, p.id, d))) }.toList()
+                val counted = days.filter { d ->
+                    p.rhythm.isScheduledOn(d) && (data.isActive(p, d) && (d in sessionDays || !(data.skipped(p.id, d) || dismissedMiss(data, p.id, d))))
+                }.toList()
                 if (counted.isEmpty()) return null
                 val target = counted.size
                 val done = min(target, entries.map { it.countsOn }.distinct().size)
@@ -135,9 +141,12 @@ object Progress {
                 Tally(target.toDouble(), done.toDouble(), min(target, maxOf(dueDays, done)).toDouble(), min(lostDays, target - done).toDouble())
             }
             RhythmKind.TimesPerWeek -> {
+                if (activeDays == 0) return null
                 val target = weeklyTarget(p, weekStart)
                 if (target <= 0) return null
                 val done = min(target, entries.size)
+                // Pausada ou encerrada no meio da semana: só vale o que foi feito; não se cobra meta que ficou pela metade.
+                if (!allActive) return if (done == 0) null else Tally(done.toDouble(), done.toDouble(), done.toDouble(), 0.0)
                 val due = if (today.isBefore(end)) done else target
                 val lost = if (today.isAfter(end)) target - done else 0
                 Tally(target.toDouble(), done.toDouble(), due.toDouble(), lost.toDouble())
@@ -152,7 +161,7 @@ object Progress {
      * Dia neutro tira a atividade do plano.
      */
     fun task(data: MerakiData, t: Task, weekStart: LocalDate, today: LocalDate): Tally? {
-        if (!data.isActive(t)) return null
+        if (t.deletedAt != null) return null
         val end = weekStart.plusDays(6)
         val cut = minOf(today, end)
         val inWeek = { d: LocalDate? -> d != null && !d.isBefore(weekStart) && !d.isAfter(end) }
@@ -162,6 +171,7 @@ object Progress {
         if (planned != null && missDay == null && (data.skippedTask(t.id, planned) ||
                 data.misses.any { it.taskId == t.id && it.deletedAt == null && it.dismissed && it.day == planned })) return null
         val dueDay = planned ?: missDay!!
+        if (!data.isActive(t, dueDay)) return null   // D-048: vale o projeto do dia devido, não o de hoje
         val doneInTime = t.doneDay != null && !t.doneDay.isAfter(cut)
         val done = if (doneInTime) 1.0 else 0.0
         val due = if (doneInTime || !dueDay.isAfter(cut)) 1.0 else 0.0

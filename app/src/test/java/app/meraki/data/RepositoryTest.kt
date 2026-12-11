@@ -46,14 +46,14 @@ class RepositoryTest {
 
     /** Um backup da 0.3 (schema 2, sem os campos novos) abre na 0.4 com os valores padrão. */
     @Test fun schema2BackupOpensWithDefaults() {
-        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto", "scheduleHistory")
+        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto", "scheduleHistory", "dormantSpans", "pausedSpans")
         fun strip(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
             is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonObject(e.filterKeys { it !in newKeys }.mapValues { strip(it.value) })
             is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { strip(it) })
             else -> e
         }
         val current = kotlinx.serialization.json.Json.parseToJsonElement(Backup.export(SampleData.data, "0.3.2", SampleData.now))
-        val old = strip(current).toString().replace("\"schemaVersion\":7", "\"schemaVersion\":2")
+        val old = strip(current).toString().replace("\"schemaVersion\":8", "\"schemaVersion\":2")
         assertTrue(old.contains("\"schemaVersion\":2") && !old.contains("dayStartHour"))
         val backup = (Backup.parse(old) as BackupResult.Ok).backup
         assertEquals(SampleData.data.misses.size, backup.data.misses.size)
@@ -73,7 +73,7 @@ class RepositoryTest {
         assertEquals(null, migrated.goal)
         assertEquals("Ler 6 livros", migrated.goals.single().text)
         assertEquals(2, migrated.goals.single().current)
-        assertEquals(7, backup.data.schemaVersion)
+        assertEquals(app.meraki.core.model.MerakiData.SCHEMA_VERSION, backup.data.schemaVersion)
     }
 
     /** Um backup anterior ao histórico de horários abre com um primeiro registro por prática, sem inventar o passado. */
@@ -353,4 +353,25 @@ class RepositoryTest {
         id = "", title = title, plannedDate = SampleData.today, startMinute = start, durationMinutes = minutes,
         createdAt = java.time.Instant.EPOCH, updatedAt = java.time.Instant.EPOCH,
     )
+
+    /** D-048: arquivar, pausar e reativar ficam registrados, o passado não muda e o backup leva tudo. */
+    @Test fun archivingKeepsHistoryAndSurvivesBackup() {
+        val dir = folder.newFolder()
+        val r = repo(dir)
+        r.saveArea(null, "Estudo", "rosa")
+        val area = r.data.value.areas.single().id
+        val id = r.saveProject(null) { it.copy(name = "Tese", areaId = area) }
+        r.saveProject(r.data.value.projects.first { it.id == id }) { it.copy(state = app.meraki.core.model.ProjectState.Archived) }
+        val archived = r.data.value.projects.first { it.id == id }
+        assertEquals(1, archived.dormantSpans.size)
+        assertNull(archived.dormantSpans.single().to)
+        assertTrue(r.data.value.liveProjects.any { it.id == id })               // continua guardado
+        r.saveProject(archived) { it.copy(state = app.meraki.core.model.ProjectState.Active) }
+        r.saveProject(r.data.value.projects.first { it.id == id }) { it.copy(state = app.meraki.core.model.ProjectState.Paused) }
+        val spans = r.data.value.projects.first { it.id == id }.dormantSpans
+        assertTrue("reativar no mesmo dia desfaz o período, pausar abre outro: $spans", spans.size == 1 && spans.single().to == null)
+        val text = Backup.export(r.data.value, "0.9.10", SampleData.now)
+        assertEquals(r.data.value, (Backup.parse(text) as BackupResult.Ok).backup.data)
+        assertEquals(r.data.value, repo(dir).data.value)
+    }
 }

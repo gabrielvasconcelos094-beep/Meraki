@@ -50,7 +50,7 @@ interface WeekActions {
 fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek: (LocalDate) -> Unit, actions: WeekActions) {
     val end = weekStart.plusDays(6)
     val summary = remember(data, weekStart, today) { Progress.week(data, weekStart, today) }
-    val practices = data.livePractices.filter { data.isActive(it) && !it.startDate.isAfter(end) }.sortedBy { it.createdAt }
+    val practices = data.livePractices.filter { p -> !p.startDate.isAfter(end) && (0L..6L).any { data.isActive(p, weekStart.plusDays(it)) } }.sortedBy { it.createdAt }
     val tasks = data.liveTasks.filter { t ->
         val d = t.plannedDate ?: t.doneDay
         d != null && !d.isBefore(weekStart) && !d.isAfter(end)

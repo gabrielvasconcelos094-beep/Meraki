@@ -101,13 +101,13 @@ object Insights {
         val out = mutableListOf<Occurrence>()
         val tagsOf = { m: Miss? -> m?.tagIds.orEmpty() }
         for (p in data.livePractices) {
-            if (!data.isActive(p) || p.rhythm.kind == RhythmKind.TimesPerWeek) continue
+            if (p.deletedAt != null || p.rhythm.kind == RhythmKind.TimesPerWeek) continue
             val entries = data.liveEntries.filter { it.practiceId == p.id }
             val sessionDays = entries.map { it.countsOn }.toSet()
             val history = Schedules.records(data, p.id)
             var d = maxOf(from, p.startDate)
             while (!d.isAfter(last)) {
-                if (p.rhythm.isScheduledOn(d)) {
+                if (p.rhythm.isScheduledOn(d) && data.isActive(p, d)) {
                     val has = d in sessionDays
                     val dismissed = data.misses.any { it.deletedAt == null && it.dismissed && it.practiceId == p.id && it.day == d }
                     if (has || !(data.skipped(p.id, d) || dismissed)) {

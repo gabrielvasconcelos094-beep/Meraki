@@ -111,10 +111,10 @@ object DayClose {
         val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.toList()
         val entries = data.liveEntries
         val misses = data.misses.filter { it.deletedAt == null }
-        data.livePractices.filter { data.isActive(it) }.forEach { p ->
+        data.livePractices.forEach { p ->
             when (p.rhythm.kind) {
                 RhythmKind.Daily, RhythmKind.Weekdays -> days.forEach { d ->
-                    val owed = !d.isBefore(p.startDate) && p.rhythm.isScheduledOn(d) &&
+                    val owed = !d.isBefore(p.startDate) && data.isActive(p, d) && p.rhythm.isScheduledOn(d) &&
                         entries.none { it.practiceId == p.id && it.countsOn == d } &&
                         misses.none { it.practiceId == p.id && it.day == d } &&
                         !data.skipped(p.id, d)
@@ -122,6 +122,7 @@ object DayClose {
                 }
                 RhythmKind.TimesPerWeek -> days.filter { it.dayOfWeek.value == Week.lastDayOfWeek(data.settings.weekStartsOn) }.forEach { last ->
                     val ws = last.minusDays(6)
+                    if (!data.isActive(p, last) || (0..6).any { !data.isActive(p, ws.plusDays(it.toLong())) }) return@forEach   // pausada ou encerrada na semana: meta pela metade não se cobra
                     val goal = Progress.weeklyTarget(p, ws)
                     if (goal <= 0) return@forEach
                     val done = entries.count { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(last) }
@@ -130,9 +131,9 @@ object DayClose {
                 }
             }
         }
-        data.liveTasks.filter { data.isActive(it) && !it.isDone }.forEach { t ->
+        data.liveTasks.filter { !it.isDone }.forEach { t ->
             val d = t.plannedDate ?: return@forEach
-            if (d.isBefore(from) || d.isAfter(to)) return@forEach
+            if (d.isBefore(from) || d.isAfter(to) || !data.isActive(t, d)) return@forEach
             if (misses.none { it.taskId == t.id && it.day == d } && !data.skippedTask(t.id, d)) out += Pending(d, taskId = t.id)
         }
         return out

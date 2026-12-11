@@ -116,6 +116,13 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.10 — árvores redesenhadas e histórico que não se apaga (D-048 🟡)
+
+- **Salgueiro e palmeiras refeitos** nos três estilos: o salgueiro tem cortina em duas camadas (atrás e na frente do tronco), as palmeiras têm frondes com curvatura e folíolos caídos, tronco afilado e anelado, coqueiro com cocos e palmeira-real com coluna clara e coroa verde; carvalho e cerejeira ajustados.
+- **Auditoria de três anos de uso** (`LongTermTest`): arquivar, concluir ou pausar um projeto (ou pausar uma prática) fazia **sumir retroativamente** todas as semanas dele da aba Semana, do Balanço, das séries e do jardim, porque "em andamento" era julgado pelo estado de hoje. Reativar fazia o contrário: o período parado virava dias perdidos.
+- **Correção (D-048):** `Project.dormantSpans` e `Practice.pausedSpans` registram os períodos; `Progress`, `Insights`, `DayClose` e `Timetable` julgam cada dia pelo estado daquele dia. Migração 7 → 8 data os itens já encerrados pelo dia da última alteração. O Balanço passa a listar projetos arquivados e a mostrar suas semanas.
+- Arquivados nunca saíram dos dados nem do backup (arquivar não apaga); o que faltava era o histórico aparecer. Teste de carga: 12 práticas diárias por três anos (≈10 mil registros) fecham as análises em cerca de 2 s no computador.
+
 ### 0.9.9 — dez plantas novas, nos três estilos (D-047 🟡)
 
 - Árvores: **salgueiro** (cortina de ramos pendentes), **carvalho** (copa larga, bolotas no auge), **cerejeira** (cobre-se de flores rosadas), **coqueiro** (frutos) e **palmeira-real** (flores cremes sob a coroa). Goiabeira já existia e não foi duplicada; carvalho foi pedido duas vezes e entra uma só.

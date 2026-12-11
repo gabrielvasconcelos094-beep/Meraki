@@ -12,7 +12,7 @@ class MigrationsTest {
         val up = Migrations.upgrade(MerakiData(schemaVersion = 3, projects = listOf(p)))
         val g = up.projects.single().goals.single()
         assertNull(up.projects.single().goal)
-        assertEquals(7, up.schemaVersion)
+        assertEquals(MerakiData.SCHEMA_VERSION, up.schemaVersion)
         assertEquals("Ler 12 livros", g.text)
         assertEquals(4, g.current)
         assertEquals(GoalPeriod.Custom, g.period)
@@ -52,7 +52,7 @@ class ProjectAbbreviationMigrationTest {
         val task = Task("t", "Fazer a inscrição", projectId = "pr", createdAt = T0, updatedAt = T0)
         val old = MerakiData(schemaVersion = 5, projects = listOf(proj), practices = listOf(own, inheriting, loose), tasks = listOf(task))
         val up = Migrations.upgrade(old)
-        assertEquals(7, up.schemaVersion)
+        assertEquals(MerakiData.SCHEMA_VERSION, up.schemaVersion)
         assertEquals("", up.projects.single().abbr)                       // projeto sem abreviação
         assertEquals("PODC", Abbr.of(up, up.practices.first { it.id == "own" }))   // a própria é mantida
         assertEquals("ENG", Abbr.of(up, up.practices.first { it.id == "inh" }))    // a herdada foi materializada

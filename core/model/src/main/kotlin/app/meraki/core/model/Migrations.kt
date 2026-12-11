@@ -12,6 +12,9 @@ import java.time.ZoneOffset
  *   hoje, datado do dia da migração: antes disso o horário é desconhecido, e nada é inventado.
  * - 5 → 6: projetos deixam de ter abreviação (D-041). A que já existia passa a quem a herdava, para
  *   nada mudar na tela: práticas e atividades sem abreviação própria recebem a do projeto.
+ * - 7 → 8 (D-048): projetos pausados, concluídos ou arquivados e práticas pausadas ganham um período em aberto,
+ *   datado do dia da última alteração; daí em diante o passado deles não muda mais. Itens sem período
+ *   registrado continuam valendo pelo estado de agora.
  * - 6 → 7: o foco padrão passa de 25 a 30 min; quem ainda estava nos 25 do padrão antigo vai para 30 (o 25 continua à escolha).
  */
 object Migrations {
@@ -35,8 +38,14 @@ object Migrations {
         return data.copy(
             schemaVersion = MerakiData.SCHEMA_VERSION,
             settings = if (data.schemaVersion < 7 && data.settings.focusMinutes == 25) data.settings.copy(focusMinutes = 30) else data.settings,
-            projects = projects.map { it.copy(abbr = "") },
-            practices = data.practices.map { p -> if (p.abbr.isBlank()) p.copy(abbr = inherited(p.projectId)) else p },
+            projects = projects.map { p ->
+                val spans = if (data.schemaVersion < 8 && p.isDormant && p.dormantSpans.isEmpty()) listOf(DaySpan(p.updatedAt.atZone(ZoneOffset.UTC).toLocalDate())) else p.dormantSpans
+                p.copy(abbr = "", dormantSpans = spans)
+            },
+            practices = data.practices.map { p ->
+                val spans = if (data.schemaVersion < 8 && p.paused && p.pausedSpans.isEmpty()) listOf(DaySpan(p.updatedAt.atZone(ZoneOffset.UTC).toLocalDate())) else p.pausedSpans
+                p.copy(abbr = p.abbr.ifBlank { inherited(p.projectId) }, pausedSpans = spans)
+            },
             tasks = data.tasks.map { t -> if (t.abbr.isBlank()) t.copy(abbr = inherited(t.projectId)) else t },
             scheduleHistory = seeded,
         )

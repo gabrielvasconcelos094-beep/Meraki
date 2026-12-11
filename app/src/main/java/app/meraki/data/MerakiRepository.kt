@@ -1,5 +1,6 @@
 package app.meraki.data
 
+import app.meraki.core.model.toggled
 import app.meraki.core.model.Area
 import app.meraki.core.model.Entry
 import app.meraki.core.model.Schedules
@@ -98,11 +99,14 @@ class MerakiRepository(
     fun saveProject(project: Project?, build: (Project) -> Project): String {
         val id = project?.id ?: newId()
         edit { d, now ->
+            // D-048: pausar, concluir ou arquivar abre um período; reativar o fecha. O passado do projeto não muda.
+            val today = dayOf(now)
+            val track = { p: Project -> p.copy(dormantSpans = p.dormantSpans.toggled(p.isDormant, today)) }
             if (project == null) {
                 val base = Project(id = id, name = "", colorKey = "salvia", createdAt = now, updatedAt = now)
-                d.copy(projects = d.projects + build(base))
+                d.copy(projects = d.projects + track(build(base)))
             } else {
-                d.copy(projects = d.projects.replace({ it.id == id }) { build(it).copy(updatedAt = now) })
+                d.copy(projects = d.projects.replace({ it.id == id }) { track(build(it)).copy(updatedAt = now) })
             }
         }
         return id
@@ -202,10 +206,10 @@ class MerakiRepository(
     fun savePractice(practice: Practice?, build: (Practice) -> Practice) = edit { d, now ->
         if (practice == null) {
             val base = Practice(id = newId(), title = "", colorKey = "salvia", startDate = dayOf(now), createdAt = now, updatedAt = now)
-            val made = build(base)
+            val made = build(base).let { it.copy(pausedSpans = it.pausedSpans.toggled(it.paused, dayOf(now))) }
             d.copy(practices = d.practices + made, scheduleHistory = Schedules.record(d.scheduleHistory, made, dayOf(now), ::newId, now))
         } else {
-            val saved = build(practice).copy(updatedAt = now)
+            val saved = build(practice).let { it.copy(pausedSpans = it.pausedSpans.toggled(it.paused, dayOf(now))) }.copy(updatedAt = now)
             d.copy(
                 practices = d.practices.replace({ it.id == practice.id }) { saved },
                 scheduleHistory = Schedules.record(d.scheduleHistory, saved, dayOf(now), ::newId, now),

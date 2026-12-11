@@ -51,11 +51,39 @@ data class Project(
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
+    /**
+     * Períodos em que o projeto esteve pausado, concluído ou arquivado (D-048). O passado não muda
+     * quando o projeto se encerra: as semanas anteriores continuam nas estatísticas.
+     */
+    val dormantSpans: List<DaySpan> = emptyList(),
 ) {
     val isOpen: Boolean get() = state == ProjectState.Active || state == ProjectState.Planned || state == ProjectState.Paused
 
     /** Pausado, concluído ou arquivado: o que é dele deixa de ser cobrado. */
     val isDormant: Boolean get() = state == ProjectState.Paused || state == ProjectState.Done || state == ProjectState.Archived
+
+    /**
+     * Estava pausado, concluído ou arquivado em [day]? Sem períodos registrados (dados anteriores à
+     * migração), vale o estado de agora para qualquer dia.
+     */
+    fun dormantOn(day: LocalDate): Boolean = if (dormantSpans.isEmpty()) isDormant else dormantSpans.any { it.covers(day) }
+}
+
+/** Intervalo de dias: de [from] a [to], inclusive; sem [to], segue em aberto. */
+@Serializable
+data class DaySpan(val from: LocalDate, val to: LocalDate? = null) {
+    fun covers(day: LocalDate): Boolean = !day.isBefore(from) && (to == null || !day.isAfter(to))
+}
+
+/** Abre ou fecha o período em aberto conforme a pessoa passou a estar [inactive] em [today]. */
+fun List<DaySpan>.toggled(inactive: Boolean, today: LocalDate): List<DaySpan> {
+    val open = lastOrNull()?.takeIf { it.to == null }
+    return when {
+        inactive && open == null -> this + DaySpan(today)
+        !inactive && open != null ->
+            if (open.from.isBefore(today)) dropLast(1) + open.copy(to = today.minusDays(1)) else dropLast(1)   // aberto e fechado no mesmo dia: nunca existiu
+        else -> this
+    }
 }
 
 /**
@@ -194,6 +222,8 @@ data class Practice(
     val rhythm: Rhythm = Rhythm(),
     val startDate: LocalDate,
     val paused: Boolean = false,
+    /** Períodos em que a prática esteve pausada (D-048); o passado não muda ao pausar. */
+    val pausedSpans: List<DaySpan> = emptyList(),
     /** Área direta, para práticas sem projeto. */
     val areaId: String? = null,
     val abbr: String = "",
@@ -397,6 +427,14 @@ data class MerakiData(
     /** Atividade cobrada: não pertence a um projeto pausado, concluído ou arquivado. */
     fun isActive(task: Task): Boolean = task.deletedAt == null && project(task.projectId)?.isDormant != true
 
+    /** A prática estava em andamento em [day]? Olha o que era verdade naquele dia, não o estado de agora (D-048). */
+    fun isActive(practice: Practice, day: LocalDate): Boolean = practice.deletedAt == null &&
+        (if (practice.pausedSpans.isEmpty()) !practice.paused else practice.pausedSpans.none { it.covers(day) }) &&
+        project(practice.projectId)?.dormantOn(day) != true
+
+    /** A atividade pertencia a um projeto em andamento em [day]? */
+    fun isActive(task: Task, day: LocalDate): Boolean = task.deletedAt == null && project(task.projectId)?.dormantOn(day) != true
+
     /** Primeiro dia da semana que contém [day], conforme os ajustes. */
     fun weekStart(day: LocalDate): LocalDate = Week.start(day, settings.weekStartsOn)
     fun weekEnd(day: LocalDate): LocalDate = weekStart(day).plusDays(6)
@@ -405,7 +443,7 @@ data class MerakiData(
     fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
 
     companion object {
-        const val SCHEMA_VERSION = 7
+        const val SCHEMA_VERSION = 8
         const val NEUTRAL_COLOR = "neutro"
     }
 }

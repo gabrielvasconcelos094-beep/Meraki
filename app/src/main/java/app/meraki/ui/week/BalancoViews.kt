@@ -180,8 +180,8 @@ private fun ItemView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = Meraki.type.title, color = Meraki.colors.ink)
             val dormant = when (sel) { is Sel.Proj -> data.project(sel.id)?.isDormant == true; is Sel.Prac -> practice?.let { !data.isActive(it) } == true }
-            if (dormant) Text(stringResource(R.string.insight_item_dormant), style = Meraki.type.support, color = Meraki.colors.ink3)
-            else if (total.n == 0) Text(stringResource(R.string.insight_item_nodata), style = Meraki.type.support, color = Meraki.colors.ink3)
+            if (dormant) Text(stringResource(R.string.insight_item_dormant), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            if (total.n == 0) Text(stringResource(R.string.insight_item_nodata), style = Meraki.type.support, color = Meraki.colors.ink3)
             else {
                 Text(rateLine(total), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
                 if (total.low) Text(stringResource(R.string.insight_low_sample), style = Meraki.type.caption, color = Meraki.colors.ink3)
@@ -224,7 +224,8 @@ private fun parseKey(data: MerakiData, key: String?): Sel? = when {
 
 @Composable
 private fun ItemPicker(data: MerakiData, key: String?, onPick: (String?) -> Unit) {
-    val projects = data.liveProjects.filter { it.state != ProjectState.Archived }
+    // Arquivados também: o histórico deles é o que alimenta as estatísticas de longo prazo (D-048).
+    val projects = data.liveProjects.sortedWith(compareBy({ it.state == ProjectState.Archived }, { it.name.lowercase() }))
     if (projects.isNotEmpty()) {
         FieldLabel(stringResource(R.string.nav_projects))
         ChipRow { projects.forEach { p -> Chip(p.name, key == "j:${p.id}", { onPick(if (key == "j:${p.id}") null else "j:${p.id}") }) } }
