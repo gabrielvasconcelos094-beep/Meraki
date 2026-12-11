@@ -112,12 +112,12 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     // ambiente sonoro (D-044): o rascunho vive na tela; grava ao soltar o controle
-    val sound = remember { SoundDraft(data.settings.soundMix, data.settings.soundMaster, data.settings.soundFavorites, data.settings.soundOnBreak) }
+    val sound = remember { SoundDraft(data.settings.soundMix, data.settings.soundMaster, data.settings.soundFavorites, data.settings.soundOnBreak, data.settings.soundVolumes) }
     // vem do próprio Ambience (some sozinho quando a prévia acaba, o foco de áudio se perde etc.)
     val playing by Ambience.activeFlow.collectAsState()
     var soundSheet by remember { mutableStateOf(false) }
     fun soundChanged(commit: Boolean) {
-        if (commit) repo.updateSettings { it.copy(soundMix = SoundMix.clean(sound.layers), soundMaster = sound.master, soundFavorites = sound.favorites, soundOnBreak = sound.onBreak) }
+        if (commit) repo.updateSettings { it.copy(soundMix = SoundMix.clean(sound.layers), soundMaster = sound.master, soundFavorites = sound.favorites, soundOnBreak = sound.onBreak, soundVolumes = sound.volumes) }
         if (Ambience.active) Ambience.update(sound.layers, sound.master)
     }
     fun startSound(until: Long?) {

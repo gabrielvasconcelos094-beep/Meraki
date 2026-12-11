@@ -23,7 +23,9 @@ import app.meraki.ui.common.*
 
 /** Estado editável do ambiente sonoro na tela (a tela grava nas preferências ao soltar o controle). */
 @Stable
-class SoundDraft(layers: List<SoundLayer>, master: Int, favorites: List<SoundFavorite>, onBreak: Boolean) {
+class SoundDraft(layers: List<SoundLayer>, master: Int, favorites: List<SoundFavorite>, onBreak: Boolean, remembered: Map<String, Int> = emptyMap()) {
+    /** Último volume de cada som, mesmo depois de ele sair da mistura. */
+    var volumes by mutableStateOf(SoundMix.remember(remembered, layers))
     var layers by mutableStateOf(layers)
     var master by mutableIntStateOf(master)
     var favorites by mutableStateOf(favorites)
@@ -87,11 +89,11 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, au
                     Chip(label, on, {
                         if (draft.mixing) {
                             if (!SoundMix.canAdd(draft.layers, s)) full = true
-                            else { full = false; draft.layers = SoundMix.toggle(draft.layers, s); changed(true); audition() }
+                            else { full = false; draft.layers = SoundMix.toggle(draft.layers, s, draft.volumes); changed(true); audition() }
                         } else {
                             // um som por vez: o novo toma o lugar do anterior e já toca; tocar no mesmo desliga
                             full = false
-                            draft.layers = SoundMix.pick(draft.layers, s)
+                            draft.layers = SoundMix.pick(draft.layers, s, draft.volumes)
                             changed(true); audition()
                         }
                     }, level = 1)
@@ -104,15 +106,14 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, au
             }
             if (full) Text(stringResource(R.string.sound_full), style = Meraki.type.caption, color = c.ink2)
 
-            draft.layers.forEach { layer ->
-                val s = Sound.byKey(layer.key) ?: return@forEach
+            draft.layers.forEach { layer -> Sound.byKey(layer.key)?.let { s -> key(layer.key) {
                 val label = stringResource(Ambience.soundName(s))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(label, style = Meraki.type.label, color = c.ink, modifier = Modifier.width(112.dp), maxLines = 2)
                     VolumeBar(layer.volume, stringResource(R.string.sound_volume_of, label), Modifier.weight(1f),
-                        onChange = { v -> draft.layers = SoundMix.setVolume(draft.layers, s, v); changed(false) }, onCommit = { changed(true) })
+                        onChange = { v -> draft.layers = SoundMix.setVolume(draft.layers, s, v); draft.volumes = SoundMix.remember(draft.volumes, draft.layers); changed(false) }, onCommit = { changed(true) })
                 }
-            }
+            } } }
             if (draft.layers.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.sound_master), style = Meraki.type.label, color = c.ink2, modifier = Modifier.width(112.dp), maxLines = 2)
@@ -150,6 +151,10 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, au
 fun VolumeBar(value: Int, description: String, modifier: Modifier = Modifier, onChange: (Int) -> Unit, onCommit: () -> Unit) {
     val c = Meraki.colors
     var width by remember { mutableIntStateOf(1) }
+    // Os gestos rodam numa corrotina que guarda a primeira versão dos callbacks; estas leituras pegam sempre a atual,
+    // senão a barra poderia continuar mexendo no som que ocupava a linha antes (e parecer travada).
+    val change by rememberUpdatedState(onChange)
+    val commit by rememberUpdatedState(onCommit)
     fun at(x: Float) = ((x / width * 100f) / 5f).toInt().times(5).coerceIn(0, 100)
     val shape = if (Meraki.isPixel) RoundedCornerShape(4.dp) else RoundedCornerShape(50)
     Box(
@@ -161,8 +166,8 @@ fun VolumeBar(value: Int, description: String, modifier: Modifier = Modifier, on
                 stateDescription = "$value%"
                 setProgress { target -> onChange((target * 100).toInt().coerceIn(0, 100)); onCommit(); true }
             }
-            .pointerInput(Unit) { detectTapGestures { p -> onChange(at(p.x)); onCommit() } }
-            .pointerInput(Unit) { detectDragGestures(onDragEnd = onCommit, onDragCancel = onCommit) { change, _ -> change.consume(); onChange(at(change.position.x)) } }
+            .pointerInput(Unit) { detectTapGestures { p -> change(at(p.x)); commit() } }
+            .pointerInput(Unit) { detectDragGestures(onDragEnd = { commit() }, onDragCancel = { commit() }) { ev, _ -> ev.consume(); change(at(ev.position.x)) } }
             .onSizeChanged { width = it.width.coerceAtLeast(1) },
         contentAlignment = Alignment.CenterStart,
     ) {

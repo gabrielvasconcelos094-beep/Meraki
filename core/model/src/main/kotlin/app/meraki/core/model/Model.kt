@@ -370,6 +370,8 @@ data class Settings(
     /** Volume geral do ambiente sonoro (0–100). */
     val soundMaster: Int = 80,
     val soundFavorites: List<app.meraki.core.model.sound.SoundFavorite> = emptyList(),
+    /** Último volume de cada som (chave → 0–100): quem sai da mistura e volta recupera o volume que tinha. */
+    val soundVolumes: Map<String, Int> = emptyMap(),
     /** Tocar o ambiente também na pausa entre focos. */
     val soundOnBreak: Boolean = false,
     /** Tamanho do texto do widget, em % do padrão (70–200). */

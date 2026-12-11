@@ -88,6 +88,20 @@ class PlantGalleryTest {
 
     @Test fun newTreesBig() = big(newTrees.mapIndexed { i, k -> SpeciesLook(k, if (i == 5) 3 else 4, 0, 5L + i) }, "build/preview/new-trees.png")
 
+    private val focusTrees = listOf("salgueiro", "carvalho", "cerejeira", "ipe_amarelo", "ipe_rosa", "goiabeira")
+
+    @Test fun focusTreesBig() = big(focusTrees.mapIndexed { i, k -> SpeciesLook(k, 4, 0, 5L + i) }, "build/preview/focus-trees.png")
+
+    @Test fun focusTreesTropicalBig() {
+        compose.setContent {
+            Canvas(Modifier.fillMaxSize().background(Color(0xFFFFEFD6))) {
+                val cw = size.width / 3; val ch = cw * PlantPainter.H / PlantPainter.W
+                focusTrees.forEachIndexed { i, k -> PlantPainter.draw(this, SpeciesLook(k, 4, 0, 5L + i), Offset((i % 3) * cw, (i / 3) * ch), Size(cw, ch), tropical = true) }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/preview/focus-trees-tropical.png")
+    }
+
     @Test fun newTreesTropicalBig() {
         compose.setContent {
             Canvas(Modifier.fillMaxSize().background(Color(0xFFFFEFD6))) {

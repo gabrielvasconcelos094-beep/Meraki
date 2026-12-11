@@ -100,9 +100,9 @@ object SoundMix {
     fun canAdd(layers: List<SoundLayer>, sound: Sound) = has(layers, sound) || layers.size < MAX_LAYERS
 
     /** Liga ou desliga um som. Se a mistura está cheia, não muda. */
-    fun toggle(layers: List<SoundLayer>, sound: Sound): List<SoundLayer> = when {
+    fun toggle(layers: List<SoundLayer>, sound: Sound, remembered: Map<String, Int> = emptyMap()): List<SoundLayer> = when {
         has(layers, sound) -> layers.filterNot { it.key == sound.key }
-        layers.size < MAX_LAYERS -> layers + SoundLayer(sound.key)
+        layers.size < MAX_LAYERS -> layers + SoundLayer(sound.key, remembered[sound.key]?.coerceIn(0, 100) ?: SoundLayer(sound.key).volume)
         else -> layers
     }
 
@@ -110,10 +110,14 @@ object SoundMix {
      * Modo de um som por vez: escolher outro **troca** o som atual (herdando o volume dele); escolher
      * o que já está ligado desliga. Sobra sempre no máximo uma camada.
      */
-    fun pick(layers: List<SoundLayer>, sound: Sound): List<SoundLayer> = when {
+    fun pick(layers: List<SoundLayer>, sound: Sound, remembered: Map<String, Int> = emptyMap()): List<SoundLayer> = when {
         layers.size == 1 && has(layers, sound) -> emptyList()
-        else -> listOf(SoundLayer(sound.key, layers.firstOrNull { it.key == sound.key }?.volume ?: layers.firstOrNull()?.volume ?: SoundLayer(sound.key).volume))
+        else -> listOf(SoundLayer(sound.key, layers.firstOrNull { it.key == sound.key }?.volume ?: remembered[sound.key]?.coerceIn(0, 100) ?: layers.firstOrNull()?.volume ?: SoundLayer(sound.key).volume))
     }
+
+    /** Guarda o último volume de cada som que está na mistura, para que ele volte como estava depois de sair e entrar de novo. */
+    fun remember(remembered: Map<String, Int>, layers: List<SoundLayer>): Map<String, Int> =
+        (remembered + layers.associate { it.key to it.volume.coerceIn(0, 100) }).filterKeys { Sound.byKey(it) != null }
 
     fun setVolume(layers: List<SoundLayer>, sound: Sound, volume: Int): List<SoundLayer> =
         layers.map { if (it.key == sound.key) it.copy(volume = volume.coerceIn(0, 100)) else it }
