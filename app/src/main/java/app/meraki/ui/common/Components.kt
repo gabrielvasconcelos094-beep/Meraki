@@ -356,7 +356,8 @@ fun ChipRow(content: @Composable RowScope.() -> Unit) {
 fun MinutesPicker(presets: List<Int>, value: Int?, onChange: (Int?) -> Unit, format: (Int) -> String, max: Int = 999, allowClear: Boolean = false) {
     var custom by rememberSaveable { mutableStateOf(value != null && value !in presets) }
     var text by rememberSaveable { mutableStateOf(if (value != null && value !in presets) value.toString() else "") }
-    ChipRow {
+    // quebra de linha, não rolagem: o "Outro" tem de estar sempre à vista
+    WrapChips {
         presets.forEach { m ->
             Chip(format(m), value == m && !custom, { custom = false; text = ""; onChange(if (allowClear && value == m) null else m) })
         }

@@ -338,7 +338,7 @@ private fun AbbrField(value: String, onChange: (String) -> Unit, name: String) {
 fun TimeRangeChips(start: Int, minutes: Int, onChange: (start: Int, minutes: Int) -> Unit, modifier: Modifier = Modifier) {
     var picking by remember { mutableStateOf<Int?>(null) } // 0 = início, 1 = término
     var bad by remember { mutableStateOf(false) }
-    val end = (start + minutes).coerceAtMost(24 * 60 - 1)
+    val end = start + minutes // pode passar da meia-noite: hhmm() mostra a hora do dia seguinte
     Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip(start.hhmm(), true, { bad = false; picking = 0 })
         Text("–", style = Meraki.type.label, color = Meraki.colors.ink2)
@@ -346,11 +346,11 @@ fun TimeRangeChips(start: Int, minutes: Int, onChange: (start: Int, minutes: Int
     }
     if (bad) Text(stringResource(R.string.time_end_before), style = Meraki.type.caption, color = Meraki.colors.accent)
     when (picking) {
-        0 -> TimeDialog(start, { s -> // mover o início leva o término junto, mantendo a duração
-            onChange(s.coerceAtMost(24 * 60 - 6), minutes.coerceAtMost(24 * 60 - 1 - s.coerceAtMost(24 * 60 - 6)).coerceAtLeast(5)); picking = null
-        }, { picking = null })
-        1 -> TimeDialog(end, { e ->
-            if (e > start) onChange(start, e - start) else bad = true
+        0 -> TimeDialog(start, { s -> onChange(s, minutes); picking = null }, { picking = null }) // o término anda junto: a duração fica
+        1 -> TimeDialog(end % (24 * 60), { e ->
+            // término depois do início; antes dele vale como "no dia seguinte" (até 12 h), senão é recusado
+            val m = if (e > start) e - start else e + 24 * 60 - start
+            if (e > start || m <= 12 * 60) onChange(start, m) else bad = true
             picking = null
         }, { picking = null })
     }

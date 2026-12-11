@@ -357,7 +357,7 @@
     <string name="abbr_help">Aparece no widget e no quadro da parede. Ajuda a distinguir coisas da mesma área.</string>
     <string name="area_plant_help">Uma planta por área. Ela cresce com o que você faz aqui.</string>
     <string name="time_none">Sem horário</string>
-    <string name="time_end_before">O término precisa ser depois do início.</string>
+    <string name="time_end_before">O término precisa ser depois do início. Passando da meia-noite, até 12 h de duração.</string>
     <string name="minutes_other">Outro</string>
     <string name="minutes_exact_hint">Minutos exatos</string>
     <string name="minutes_unit">min</string>
