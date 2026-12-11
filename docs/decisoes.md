@@ -351,3 +351,34 @@ O desenho segue 🟡 até o usuário aprovar ou pedir ajustes.
 ## D-043 · Plantas do estilo Pixel mais limpas ✅ (pedido do usuário)
 
 A folhagem das árvores deixou de usar pontos claros e escuros ao acaso (que viravam ruído quando ampliados) e passou a usar **tufos**: pequenos carimbos de claro em cima e escuro embaixo, numa grade deslocada, que se leem como monte de folhas. As folhas do girassol agora são apontadas, com nervura central, e deixam de parecer bambu. Nada muda nas espécies, estágios, estados de saúde, flores e frutos. Imagens guardadas continuam as mesmas; só o desenho é novo.
+
+## D-044 · Ambiente sonoro do foco: som sintetizado no aparelho 🟡 (proposta)
+
+**Problema.** O temporizador não tem som. O pedido é uma biblioteca de ambientes (natureza, aconchego, ruídos contínuos, música), com mistura, volume, combinações favoritas e a opção de não usar áudio, sem internet, sem custo recorrente e sem material protegido.
+**Alternativas avaliadas.**
+1. *Gravações empacotadas no APK* (CC0 ou licenciadas): melhor realismo para café, biblioteca, floresta; custa tamanho do APK (2–6 MB por faixa em Opus/OGG, ou mais em loops sem emendas audíveis), exige conferir licença de cada arquivo (e o repositório é público) e este ambiente de desenvolvimento não alcança nenhum banco de sons livres para baixar e conferir. Fica como recurso a produzir, não como dependência.
+2. *Streaming*: descartado (o MVP não tem permissão de internet, D-007, e funcionar offline é regra).
+3. *Síntese no aparelho* (escolhida): cada ambiente é gerado em tempo real por filtros e osciladores (`:core:model`, Kotlin puro, sem Android, testado). Zero bytes de arquivos de áudio, zero licenças, nenhum loop que se repita (o som não tem emenda), custo de CPU baixo (taxa de 24 kHz mono, algumas dezenas de operações por amostra).
+**Catálogo da 0.9.0** (só o que a síntese entrega com qualidade): *Natureza*: chuva, floresta (vento, folhas e pássaros), pássaros, vento, riacho, ondas. *Aconchego*: lareira, chuva na janela, relógio de parede. *Ruídos*: branco, rosa, marrom. *Música*: piano suave (notas pentatônicas, sem repetição), ambiente (tapete de acordes lentos), tigelas tibetanas.
+**Fora desta versão, por honestidade:** café, biblioteca e música clássica. Murmúrio de vozes e instrumentos reais não saem convincentes de síntese; precisam de gravações livres (CC0) ou licenciadas. Ficam listados como recurso a produzir; a estrutura do catálogo aceita acrescentá-los depois.
+**Uso.** Até 3 camadas ao mesmo tempo, cada uma com volume próprio, mais um volume geral; combinações favoritas com nome; "Sem som" é o padrão (quem não ligar nada tem o comportamento de antes). O som só toca com uma sessão de foco em andamento (e na prévia, ao escolher). Pausa e fim de sessão baixam o som em ~1,5 s; a pausa curta entre focos fica sem som, a menos que o usuário peça.
+**Dados.** `Settings` ganha `soundMix` (camadas e volumes), `soundMaster` e `soundFavorites`, todos com padrão vazio; entram no backup sem mudar o esquema.
+
+## D-045 · Som com a tela apagada: serviço em primeiro plano de mídia 🟡 (proposta)
+
+Para o som continuar com a tela apagada, o app usa um serviço em primeiro plano do tipo `mediaPlayback` (permissões `FOREGROUND_SERVICE` e `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, ambas comuns, sem pedido ao usuário e **sem internet**).
+- Só é iniciado por um toque do usuário com o app aberto (iniciar foco ou tocar a prévia).
+- Reaproveita a notificação do foco (cronômetro) com a ação "Parar som"; não cria uma segunda.
+- Pede foco de áudio (mídia) e pausa se outro app tomar o som ou se os fones forem desligados.
+- Todo fim de estado do `Focus` (pausa, retomada, parar, concluir, inclusive pelo alarme com o app fechado) avisa o serviço; ele também se encerra sozinho na hora do fim como garantia.
+- O modo "Meraki · Foco" (Não perturbe) passa a permitir **mídia** na política, para o silêncio de notificações não calar o próprio ambiente sonoro.
+
+## D-046 · Cuidado visual da planta durante o foco: cenas simbólicas 🟡 (proposta)
+
+Ao iniciar o foco numa atividade, a tela mostra **a planta real da área daquela atividade** (mesma espécie, estágio e saúde do Jardim, nada inventado) e uma sequência de cuidados: luz do sol, rega, mexer a terra, cuidar das folhas e, no fim, uma brisa de brilho. A sessão se divide em atos pela fração decorrida do tempo.
+- **Simbólico:** os cuidados são objetos e partículas que passam por cima da planta (regador, gotas, pá, tesoura, luz). A planta desenhada é sempre `plant.look()`, nunca maior, mais saudável ou mais viçosa por causa da sessão. Concluir uma sessão não muda o Jardim além do que o registro de foco já fazia.
+- **Honestidade com a saúde:** planta com sede começa pela rega; doente, pelas folhas; **morta** só recebe luz e brisa (regar uma planta morta sugeriria ressurreição). Atividade sem área mostra uma muda de terra vazia e a frase "esta atividade ainda não tem planta no jardim", em vez da margarida genérica de antes.
+- **Três linguagens, sem misturar:** Orgânico (vetores suaves, traço fino, paleta névoa), Pixel (sprites em `PixelCanvas`, quadros em passos de 6–8 por segundo) e Jardim ilustrado (contorno de tinta, cores tropicais, beija-flor).
+- **Desempenho e bateria:** a planta fica numa camada estática; só a camada de cuidados é redesenhada (≈20 quadros/s no vetor), e só com a tela acesa e o app visível (parada no `onStop`). Movimento reduzido (escala de animação do sistema = 0) mostra um quadro parado de cada ato.
+- **Legibilidade:** o cronômetro continua sendo o maior elemento; a cena fica acima dele, não por trás.
+- **Acessibilidade:** a descrição da cena muda a cada ato (não a cada quadro); o tempo restante é anunciado por minuto.

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import app.meraki.data.MerakiRepository
 import app.meraki.data.MerakiStore
 import app.meraki.designsystem.MerakiTheme
+import app.meraki.ui.navigation.Destination
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -215,5 +216,24 @@ class FlowTest {
         assertEquals("Horta na varanda", project.name)
         assertEquals("", project.abbr)
         compose.onNodeWithText("Horta na varanda").assertExists()
+    }
+
+    @Test fun focusSoundMixIsSavedAndFavoriteCanBeCreated() {
+        val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
+        val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
+        assertEquals(emptyList<Any>(), repo.data.value.settings.soundMix) // padrão: sem som
+        compose.onNodeWithText("Chuva").performScrollTo().performClick()
+        compose.onNodeWithText("Música").performScrollTo().performClick()
+        compose.onNode(hasText("Piano suave") and hasClickAction()).performScrollTo().performClick()
+        assertEquals(listOf("rain", "piano"), repo.data.value.settings.soundMix.map { it.key })
+        compose.onNodeWithText("Guardar esta combinação").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Nome da combinação")).performTextInput("Tarde de estudo")
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        assertEquals("Tarde de estudo", repo.data.value.settings.soundFavorites.single().name)
+        assertEquals(2, repo.data.value.settings.soundFavorites.single().layers.size)
+        // desligar um som tira da mistura
+        compose.onNode(hasText("Piano suave") and hasClickAction()).performScrollTo().performClick()
+        assertEquals(listOf("rain"), repo.data.value.settings.soundMix.map { it.key })
     }
 }

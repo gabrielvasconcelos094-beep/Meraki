@@ -2,6 +2,7 @@ package app.meraki.focus
 
 import android.app.AlarmManager
 import android.app.AutomaticZenRule
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -40,9 +41,10 @@ data class FocusState(
  */
 object Focus {
     private const val PREFS = "focus"
-    private const val CHANNEL_RUNNING = "focus_running"
+    internal const val CHANNEL_RUNNING = "focus_running"
     private const val CHANNEL_DONE = "focus_done"
-    private const val NOTIF_ID = 4201
+    internal const val NOTIF_ID = 4201
+    private const val POLICY_VERSION = 2
     private val conditionId: Uri = Uri.parse("meraki://focus")
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -68,13 +70,11 @@ object Focus {
     /** Tela do sistema onde o usuário autoriza o Meraki a silenciar notificações. */
     fun permissionIntent(): Intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
 
-    /** Cria (uma vez) o modo "Meraki · Foco" e devolve seu id. */
-    fun ensureRule(ctx: Context): String? {
-        val nm = nm(ctx)
-        if (!nm.isNotificationPolicyAccessGranted) return null
-        prefs(ctx).getString("ruleId", null)?.let { id -> if (nm.getAutomaticZenRule(id) != null) return id }
+    /** O modo "Meraki · Foco" com a política desejada: sem avisos, mas **com mídia** (D-045), para não calar o ambiente sonoro. */
+    private fun buildRule(ctx: Context): AutomaticZenRule {
         val policy = ZenPolicy.Builder()
             .allowAlarms(true)
+            .allowMedia(true)
             .allowCalls(ZenPolicy.PEOPLE_TYPE_STARRED)
             .allowRepeatCallers(true)
             .allowMessages(ZenPolicy.PEOPLE_TYPE_NONE)
@@ -84,7 +84,7 @@ object Focus {
             .build()
         val name = ctx.getString(R.string.focus_rule_name)
         val config = ComponentName(ctx, MainActivity::class.java)
-        val rule = if (Build.VERSION.SDK_INT >= 35) {
+        return if (Build.VERSION.SDK_INT >= 35) {
             AutomaticZenRule.Builder(name, conditionId)
                 .setType(AutomaticZenRule.TYPE_OTHER)
                 .setTriggerDescription(ctx.getString(R.string.focus_rule_trigger))
@@ -97,8 +97,22 @@ object Focus {
             @Suppress("DEPRECATION")
             AutomaticZenRule(name, null, config, conditionId, policy, NotificationManager.INTERRUPTION_FILTER_PRIORITY, true)
         }
-        val id = runCatching { nm.addAutomaticZenRule(rule) }.getOrNull() ?: return null
-        prefs(ctx).edit { putString("ruleId", id) }
+    }
+
+    /** Cria (uma vez) o modo "Meraki · Foco" e devolve seu id; regras antigas ganham a permissão de mídia. */
+    fun ensureRule(ctx: Context): String? {
+        val nm = nm(ctx)
+        if (!nm.isNotificationPolicyAccessGranted) return null
+        prefs(ctx).getString("ruleId", null)?.let { id ->
+            if (nm.getAutomaticZenRule(id) != null) {
+                if (prefs(ctx).getInt("policyVersion", 1) < POLICY_VERSION) {
+                    runCatching { nm.updateAutomaticZenRule(id, buildRule(ctx)) }.onSuccess { prefs(ctx).edit { putInt("policyVersion", POLICY_VERSION) } }
+                }
+                return id
+            }
+        }
+        val id = runCatching { nm.addAutomaticZenRule(buildRule(ctx)) }.getOrNull() ?: return null
+        prefs(ctx).edit { putString("ruleId", id); putInt("policyVersion", POLICY_VERSION) }
         return id
     }
 
@@ -145,6 +159,7 @@ object Focus {
         prefs(ctx).edit { putLong("paused", (s.endsAt - System.currentTimeMillis()).coerceAtLeast(0)) }
         cancelAlarm(ctx)
         if (s.silenced) setSilence(ctx, false)
+        Ambience.stop(ctx)
         NotificationManagerCompat.from(ctx).cancel(NOTIF_ID)
     }
 
@@ -183,6 +198,7 @@ object Focus {
         prefs(ctx).edit { remove("endsAt"); remove("paused") }
         cancelAlarm(ctx)
         if (s?.silenced == true) setSilence(ctx, false)
+        Ambience.stop(ctx)
         NotificationManagerCompat.from(ctx).cancel(NOTIF_ID)
     }
 
@@ -198,30 +214,57 @@ object Focus {
 
     private fun cancelAlarm(ctx: Context) = ctx.getSystemService(AlarmManager::class.java).cancel(alarmIntent(ctx))
 
+    internal fun ensureChannels(ctx: Context) = channels(ctx)
+
     private fun channels(ctx: Context) {
         val nm = nm(ctx)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_RUNNING, ctx.getString(R.string.focus_channel_running), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_DONE, ctx.getString(R.string.focus_channel_done), NotificationManager.IMPORTANCE_HIGH))
     }
 
+    internal fun openAppIntent(ctx: Context) = openApp(ctx)
+
+    internal fun stopSoundIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 2, Intent(ctx, StopSoundReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     private fun openApp(ctx: Context) = PendingIntent.getActivity(
         ctx, 1, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "focus").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    @android.annotation.SuppressLint("MissingPermission")
-    private fun showRunning(ctx: Context, endsAt: Long, label: String) {
+    /**
+     * A notificação da sessão em curso (a mesma que o serviço de som usa em primeiro plano, para não
+     * haver duas). Nula se não há sessão correndo.
+     */
+    internal fun runningNotification(ctx: Context, withStopSound: Boolean = Ambience.active): Notification? {
+        val s = state(ctx)?.takeIf { it.pausedLeft == null } ?: return null
         channels(ctx)
-        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
-        val n = NotificationCompat.Builder(ctx, CHANNEL_RUNNING)
+        return buildRunning(ctx, s.endsAt, s.label, withStopSound)
+    }
+
+    private fun buildRunning(ctx: Context, endsAt: Long, label: String, withStopSound: Boolean): Notification =
+        NotificationCompat.Builder(ctx, CHANNEL_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_meraki)
             .setContentTitle(ctx.getString(R.string.focus_running_title))
             .setContentText(label)
             .setWhen(endsAt).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true)
             .setOngoing(true).setSilent(true)
             .setContentIntent(openApp(ctx))
+            .apply { if (withStopSound) addAction(0, ctx.getString(R.string.sound_stop_action), stopSoundIntent(ctx)) }
             .build()
-        runCatching { NotificationManagerCompat.from(ctx).notify(NOTIF_ID, n) }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun showRunning(ctx: Context, endsAt: Long, label: String) {
+        channels(ctx)
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
+        runCatching { NotificationManagerCompat.from(ctx).notify(NOTIF_ID, buildRunning(ctx, endsAt, label, Ambience.active)) }
+    }
+
+    /** Depois de ligar ou desligar o som no meio da sessão, a notificação ganha ou perde o "Parar som". */
+    fun refreshNotification(ctx: Context) {
+        val s = state(ctx)?.takeIf { it.pausedLeft == null } ?: return
+        showRunning(ctx, s.endsAt, s.label)
     }
 
     @android.annotation.SuppressLint("MissingPermission")

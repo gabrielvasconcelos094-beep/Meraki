@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Ambiente sonoro do foco: som gerado no aparelho, tocando com a tela apagada (D-044, D-045). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <application
         android:name=".MerakiApplication"
@@ -29,6 +32,15 @@
         <receiver
             android:name=".focus.FocusEndReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".focus.StopSoundReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".focus.AmbienceService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <receiver
             android:name=".widget.TodayWidget"

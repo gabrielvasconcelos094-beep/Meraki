@@ -116,6 +116,13 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.0 — foco com ambiente sonoro e cuidado da planta (D-044 a D-046 🟡)
+
+- **Ambiente sonoro**: 15 sons sintetizados no aparelho (natureza, aconchego, ruídos, música gerada), até 3 ao mesmo tempo com volume próprio e geral, combinações favoritas, prévia ("Ouvir") e "Sem som" como padrão. Toca com a tela apagada (serviço de mídia em primeiro plano, notificação do foco com "Parar som", foco de áudio, pausa ao desligar os fones). Café, biblioteca e música clássica ficam para quando houver gravações livres ou licenciadas.
+- **Cuidado da planta**: a tela de foco mostra a planta real da área da atividade (a mesma do Jardim) numa cena com luz, rega, terra, folhas e brisa, em três linguagens: Orgânico (vetor suave), Pixel (quadros em passos) e Jardim ilustrado (guache tropical com beija-flor). Simbólico: não altera planta, registro nem Jardim. Planta com sede começa pela rega, doente pelas folhas, morta só recebe luz e brisa; atividade sem área mostra um canteiro vazio.
+- Movimento reduzido (escala de animação do sistema = 0) mostra quadros parados; as cenas só animam com o app visível.
+- Configurações novas (`soundMix`, `soundMaster`, `soundFavorites`, `soundOnBreak`) entram no backup, sem mudar o esquema.
+
 ### 0.8.2 — Projetos, Jardim e Sobre
 
 - Projetos: "Nova área" e "Novo projeto" passam para o topo da tela (antes ficavam depois de todas as áreas).

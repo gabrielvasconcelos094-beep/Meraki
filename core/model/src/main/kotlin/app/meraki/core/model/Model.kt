@@ -330,6 +330,13 @@ data class Settings(
     /** Dia em que a semana começa (1 = segunda … 7 = domingo). */
     val weekStartsOn: Int = 1,
     val style: VisualStyle = VisualStyle.Organic,
+    /** Ambiente sonoro do foco (D-044): camadas e volumes. Vazio = sem som (padrão). */
+    val soundMix: List<app.meraki.core.model.sound.SoundLayer> = emptyList(),
+    /** Volume geral do ambiente sonoro (0–100). */
+    val soundMaster: Int = 80,
+    val soundFavorites: List<app.meraki.core.model.sound.SoundFavorite> = emptyList(),
+    /** Tocar o ambiente também na pausa entre focos. */
+    val soundOnBreak: Boolean = false,
 )
 
 /** Todo o conteúdo do usuário. É também o formato do backup. */
