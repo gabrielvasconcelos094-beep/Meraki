@@ -184,19 +184,23 @@ object SpeciesArt {
             "jaqueira" -> Triple(16f, 17f, 22f)
             "cajueiro" -> Triple(20f, 10f, 15f)
             "laranjeira" -> Triple(15f, 13f, 15f)
-            "carvalho" -> Triple(21f, 13f, 15f)
-            "cerejeira" -> Triple(16f, 12f, 18f)
+            "carvalho" -> Triple(24f, 13f, 15f)
+            "cerejeira" -> Triple(22f, 12f, 17f)
             "salgueiro" -> Triple(15f, 9f, 21f)
             "goiabeira" -> Triple(17f, 12f, 17f)
-            else -> Triple(17f, 14f, 22f) // ipês
+            else -> Triple(12f, 17f, 24f) // ipês: copa alta e estreita, bem diferente da cerejeira larga
         }
         val th = (trunkH * s).roundToInt().coerceAtLeast(5)
-        val tw = if (sp == "carvalho") (if (s >= 0.8f) 5 else 3) else if (s >= 0.8f) 3 else 2
+        val tw = if (sp == "carvalho") (if (s >= 0.8f) 6 else 3) else if (s >= 0.8f) 3 else 2
         val top = ground - th
         val lean = if (sp == "cajueiro") 3 else 0
         // tronco e galhos
         for (k in 0 until tw) w.line(cx - tw / 2 + k, ground - 1, cx - tw / 2 + k + lean, top, trunkColor)
         w[cx - 2, ground - 1] = trunkColor; w[cx + 2, ground - 1] = trunkColor
+        if (sp == "carvalho" && s >= 0.8f) { // raízes aparentes
+            for (k in 1..3) { w[cx - tw / 2 - k, ground - 1] = trunkColor; w[cx + tw / 2 + k, ground - 1] = trunkColor }
+            w[cx - tw / 2 - 1, ground - 2] = trunkColor; w[cx + tw / 2, ground - 2] = trunkColor
+        }
         val ccx = cx + lean
         val ccy = top - (crownH * s * 0.45f)
         val branches = if (sp == "flamboyant") 4 else 3
@@ -214,12 +218,25 @@ object SpeciesArt {
 
         // copa: um aglomerado de bolas
         val rw = crownW * s; val rh = crownH * s
-        l.ellipse(ccx.toFloat(), ccy, rw, rh, g.mid)
-        val lumps = 7
-        for (k in 0 until lumps) {
-            val a = 2 * PI * k / lumps + r.nextDouble() * 0.4
-            val lx = ccx + cos(a) * rw * 0.72; val ly = ccy + sin(a) * rh * 0.7 - (if (sin(a) < 0) 1 else 0)
-            l.ellipse(lx.toFloat(), ly.toFloat(), rw * 0.42f, rh * 0.48f, g.mid)
+        if (sp == "cerejeira") {
+            // três andares achatados, o de baixo o mais largo, com vão entre eles por onde se vê o galho
+            val tiers = floatArrayOf(1f, 0.74f, 0.46f)
+            for (t in 0..2) {
+                val ty = ccy + rh * (0.5f - 0.5f * t)
+                l.ellipse(ccx.toFloat(), ty, rw * tiers[t], rh * 0.4f, g.mid)
+                for (k in -1..1 step 2) l.ellipse(ccx + k * rw * tiers[t] * 0.62f, ty + 0.5f, rw * tiers[t] * 0.4f, rh * 0.34f, g.mid)
+                if (t < 2) w.line(ccx, top + 1, (ccx + (if (t % 2 == 0) -1 else 1) * rw * tiers[t] * 0.9f).roundToInt(), ty.roundToInt(), trunkColor)
+            }
+        } else {
+            val lumps = if (sp == "carvalho") 9 else 7
+            if (sp != "carvalho") l.ellipse(ccx.toFloat(), ccy, rw, rh, g.mid)
+            else l.ellipse(ccx.toFloat(), ccy + rh * 0.15f, rw * 0.8f, rh * 0.7f, g.mid)
+            for (k in 0 until lumps) {
+                val a = 2 * PI * k / lumps + r.nextDouble() * 0.4
+                val big = sp == "carvalho"
+                val lx = ccx + cos(a) * rw * (if (big) 0.78 else 0.72); val ly = ccy + sin(a) * rh * (if (big) 0.78 else 0.7) - (if (sin(a) < 0) 1 else 0)
+                l.ellipse(lx.toFloat(), ly.toFloat(), rw * (if (big) 0.3f else 0.42f), rh * (if (big) 0.5f else 0.48f), g.mid)
+            }
         }
         if (sp == "flamboyant") {
             // copa em guarda-chuva, bem achatada embaixo
@@ -494,18 +511,27 @@ object SpeciesArt {
 
     // --- salgueiro e palmeiras ---
 
-    /** Cortina do salgueiro: fios de folhas que pendem da borda de baixo da copa até perto do chão. */
+    /**
+     * Cortina do salgueiro: fios de folhas que nascem na superfície da copa, em toda a largura, e caem em arco até
+     * perto do chão, cada um num comprimento; no miolo o tronco fica à vista.
+     */
     private fun willowStrands(l: PixelCanvas, r: Random, ccx: Int, ccy: Float, rw: Float, ground: Int, s: Float, g: Leaf) {
         val half = rw.roundToInt()
         var x = ccx - half
         while (x <= ccx + half) {
-            var y = ccy.roundToInt()
-            while (y < ground - 5 && l[x, y + 1] == g.mid) y++
-            if (l[x, y] == g.mid) {
-                val len = ((9 + r.nextInt(16)) * s).roundToInt().coerceAtLeast(2)
-                val end = minOf(y + len, ground - 3)
+            var y = 0
+            while (y < ground && l[x, y] == 0) y++
+            if (y < ground - 5) {
+                val out = if (x < ccx) -1 else 1
+                val edge = kotlin.math.abs(x - ccx).toFloat() / half.coerceAtLeast(1)
+                val end = (ground - 3 - r.nextInt((6 * s).roundToInt().coerceAtLeast(2))).coerceAtLeast(y + 3)
                 val col = if ((x / 2) % 2 == 0) g.mid else g.light
-                for (yy in y + 1..end) l[x + (((yy - y) / 3) % 2), yy] = if (yy == end) g.dark else col
+                for (yy in y + 1..end) {
+                    val skip = edge < 0.18f && yy > ccy + 6 * s
+                    if (skip) break
+                    val dx = if (yy - y > 3) out * ((yy - y) / 6).coerceAtMost((edge * 3).toInt()) else 0
+                    l[x + dx + (((yy - y) / 3) % 2), yy] = if (yy == end) g.dark else col
+                }
             }
             x += 2
         }

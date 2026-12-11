@@ -77,6 +77,8 @@ object PlantPainter {
 
     private val bark = Leaf(c(0xB08660), c(0x86603F), c(0x5A3E28))
     private val paleBark = Leaf(c(0xCDB89A), c(0xA68D6E), c(0x76604A))
+    /** Casca da cerejeira: cinza-avermelhada e lisa, com lenticelas. */
+    private val cherryBark = Leaf(c(0xB69488), c(0x8C6A5E), c(0x5C4038))
     private val deadWood = Leaf(c(0xB9B1A4), c(0x91897C), c(0x655E54))
     private val sick = c(0xD3BE5C)
     private val verySick = c(0xA97D48)
@@ -434,11 +436,11 @@ object PlantPainter {
             "laranjeira" -> Tree(27f, 24f, 24f, Foliage.Shape(3.4f, 1.7f), 8f, 17, 4)
             "goiabeira" -> Tree(31f, 21f, 34f, Foliage.Shape(3.8f, 2f), 7.8f, 13, 4)
             "cajueiro" -> Tree(40f, 18f, 24f, Foliage.Shape(4.2f, 2.4f), 8.5f, 15, 4, lean = 7f)
-            "carvalho" -> Tree(38f, 26f, 26f, Foliage.Shape(3.8f, 2.4f, droop = 0.2f), 10f, 16, 4, thick = 1.55f)
-            "cerejeira" -> Tree(29f, 21f, 27f, Foliage.Shape(3.2f, 1.6f), 7.6f, 14, 5, thick = 0.85f)
-            "salgueiro" -> Tree(27f, 15f, 33f, Foliage.Shape(3.2f, 1.0f, outward = 0.4f, droop = 0.8f), 7.6f, 12, 4, thick = 1.15f, lean = 2f)
+            "carvalho" -> Tree(45f, 25f, 17f, Foliage.Shape(3.8f, 2.4f, droop = 0.2f), 10.5f, 16, 5, thick = 2.1f)
+            "cerejeira" -> Tree(42f, 19f, 24f, Foliage.Shape(3.2f, 1.6f), 7.4f, 14, 5, thick = 0.8f, lean = 3f)
+            "salgueiro" -> Tree(24f, 12f, 27f, Foliage.Shape(3.0f, 1.0f, outward = 0.4f, droop = 0.9f), 7f, 10, 4, thick = 1.2f, lean = 2f)
             "flamboyant" -> Tree(46f, 17f, 36f, Foliage.Shape(2f, 0.8f, outward = 0.5f, droop = 0.2f), 8.5f, 17, 5, umbrella = true)
-            else -> Tree(30f, 24f, 40f, Foliage.Shape(3.4f, 1.6f), 7.8f, 13, 4) // ipês
+            else -> Tree(23f, 30f, 36f, Foliage.Shape(3.4f, 1.6f), 7.2f, 13, 4) // ipês: copa alta e estreita, bem diferente da cerejeira larga
         }
 
         /**
@@ -448,7 +450,7 @@ object PlantPainter {
         fun tree() {
             val sp = look.species
             val t = treeSpec(sp)
-            val wood = when { dead -> deadWood; sp == "goiabeira" || sp == "ipe_amarelo" || sp == "ipe_rosa" -> paleBark; else -> bark }
+            val wood = when { dead -> deadWood; sp == "cerejeira" -> cherryBark; sp == "goiabeira" || sp == "ipe_amarelo" || sp == "ipe_rosa" -> paleBark; else -> bark }
             val th = t.trunkH * s
             val lean = t.lean * s
             val forkY = GROUND - th
@@ -458,9 +460,17 @@ object PlantPainter {
             val cy = forkY - ry * (if (t.umbrella) 0.35f else 0.55f)
 
             val rad = t.clusterR * s
-            val centers = crownCenters(cx, cy, rx, ry, rad, t.umbrella)
+            val centers = when (sp) {
+                "carvalho" -> lobedCrown(cx, cy, rx, ry, rad)
+                "cerejeira" -> tieredCrown(cx, cy, rx, ry, rad)
+                else -> crownCenters(cx, cy, rx, ry, rad, t.umbrella)
+            }
             // galhos: do garfo até alguns cachos, com galhos secundários
-            val limbEnds = centers.sortedBy { atan2(it.y - forkY, it.x - forkX) }.let { all ->
+            val limbEnds = if (sp == "cerejeira") {
+                // a cerejeira estende ramos quase horizontais até a ponta de cada andar
+                (0..2).flatMap { tier -> centers.filter { it.y in tierBand(cy, ry, tier) }.let { row -> listOfNotNull(row.minByOrNull { it.x }, row.maxByOrNull { it.x }) } }
+                    .ifEmpty { listOf(centers.first()) }
+            } else centers.sortedBy { atan2(it.y - forkY, it.x - forkX) }.let { all ->
                 List(t.limbs) { i -> all[(i * all.size / t.limbs + all.size / (2 * t.limbs)).coerceIn(0, all.size - 1)] }
             }
             val bloom = when (sp) {
@@ -495,6 +505,17 @@ object PlantPainter {
             if (sp == "salgueiro" && !dead) willowCurtain(cx, cy, rx * 0.95f, ry, leafTones, density, back = true)
             // tronco e galhos
             trunk(50f, GROUND - 1f, forkX, forkY, (6.5f * s + 2.4f) * t.thick, (3.6f * s + 1.1f) * (0.6f + 0.4f * t.thick), wood, bend = if (sp == "cajueiro") -4f * s else 1.2f * s)
+            if (sp == "cerejeira") for (k in 1..5) {
+                // lenticelas: os risquinhos horizontais da casca da cerejeira
+                val f = k / 6f; val y = GROUND - 3f - th * f; val x = 50f + lean * f * f
+                d.drawLine(wood.dark, Offset(x - 1.3f + (k % 2) * 0.6f, y), Offset(x + 0.9f + (k % 2) * 0.6f, y), strokeWidth = 0.4f, cap = StrokeCap.Round)
+            }
+            if (sp == "carvalho") {
+                // raízes aparentes: o carvalho se agarra ao chão
+                val w = (6.5f * s + 2.4f) * t.thick
+                limb(50f - w * 0.42f, GROUND - 5f, 50f - w * 0.95f, GROUND, 2.2f * s + 0.8f, 0.7f, wood, bend = -1f)
+                limb(50f + w * 0.42f, GROUND - 5f, 50f + w * 0.95f, GROUND, 2.2f * s + 0.8f, 0.7f, wood, bend = 1f)
+            }
             limbEnds.forEachIndexed { i, e ->
                 val w0 = (2.6f * s + 0.8f) * (if (i % 2 == 0) 1f else 0.8f)
                 limb(forkX, forkY + 2f, e.x, e.y, w0, w0 * 0.35f, wood, bend = (e.x - forkX) * 0.18f)
@@ -522,6 +543,16 @@ object PlantPainter {
                     val p = front[it % front.size]
                     val a = r.nextFloat() * 2 * PI.toFloat()
                     flower(p.x + cos(a) * rad * 0.6f - rad * 0.2f, p.y + sin(a) * rad * 0.5f - rad * 0.25f, 1.4f + r.nextFloat() * 0.5f, bloom!!.c[3], bloom.c[1], turn = r.nextFloat() * 72f)
+                }
+                if (sp == "cerejeira") repeat(if (peak) 16 else 7) {
+                    // pétalas soltas no ar, descendo da copa
+                    val px = cx + (r.nextFloat() - 0.5f) * rx * 2.1f; val py = cy + ry * 0.6f + r.nextFloat() * (GROUND - cy - ry * 0.8f)
+                    d.drawOval(bloom!!.c[2].copy(alpha = 0.85f), Offset(px, py), Size(1.6f, 0.9f))
+                }
+                if (sp == "ipe_amarelo" || sp == "ipe_rosa") repeat(if (peak) 26 else 12) {
+                    // flores em trompeta, em cachos grandes nas pontas
+                    val p = shown[(it * 7) % shown.size]
+                    flower(p.x + (r.nextFloat() - 0.5f) * rad * 1.1f, p.y + (r.nextFloat() - 0.5f) * rad, 2.2f + r.nextFloat() * 0.7f, bloom!!.c[3], bloom.c[0], turn = r.nextFloat() * 72f)
                 }
                 if (peak) repeat(8) {
                     val x = 26f + r.nextFloat() * 48f
@@ -566,6 +597,50 @@ object PlantPainter {
                 "jaqueira" -> repeat((5 * many).toInt().coerceAtLeast(2)) { i ->
                     val y = forkY + 4f + i * 5f
                     jackfruit(forkX + if (i % 2 == 0) -3.2f else 3.2f, minOf(y, GROUND - 10f))
+                }
+            }
+        }
+
+        private fun tierBand(cy: Float, ry: Float, tier: Int): ClosedFloatingPointRange<Float> {
+            val c = cy + ry * (0.38f - 0.42f * tier)
+            return (c - ry * 0.21f)..(c + ry * 0.21f)
+        }
+
+        /**
+         * Copa do carvalho: de seis a oito grandes lóbulos em arco, mais largos que altos, com entalhes entre eles e um
+         * miolo; a silhueta fica em nuvem, majestosa, em vez de uma bola.
+         */
+        fun lobedCrown(cx: Float, cy: Float, rx: Float, ry: Float, rad: Float): List<Offset> = buildList {
+            val n = 7
+            for (i in 0 until n) {
+                val th = PI.toFloat() * (1.04f + 0.92f * i / (n - 1))                  // de um lado, por cima, ao outro
+                val lift = 0.82f + (r.nextFloat() - 0.5f) * 0.3f
+                val lx = cx + cos(th) * rx * 0.7f; val ly = cy + sin(th) * ry * lift * 0.78f + ry * 0.1f
+                add(Offset(lx, ly))
+                // cada lóbulo é um monte de cachos
+                for (k in 0 until 4) {
+                    val a = r.nextFloat() * 2 * PI.toFloat(); val rr = rad * (0.55f + r.nextFloat() * 0.5f)
+                    add(Offset(lx + cos(a) * rr * 1.2f, ly + sin(a) * rr * 0.8f + rad * 0.2f))
+                }
+            }
+            for (side in listOf(-1f, 1f)) add(Offset(cx + side * rx * 0.62f, cy + ry * 0.42f))
+            for (k in 0 until 5) add(Offset(cx + (k - 2) * rad * 1.2f, cy + ry * 0.1f + (k % 2) * rad * 0.5f))
+        }
+
+        /**
+         * Copa da cerejeira: três andares achatados e arejados, cada um mais estreito que o de baixo, com vãos entre eles
+         * por onde se veem os ramos escuros.
+         */
+        fun tieredCrown(cx: Float, cy: Float, rx: Float, ry: Float, rad: Float): List<Offset> = buildList {
+            val widths = floatArrayOf(1f, 0.76f, 0.46f)
+            for (tier in 0..2) {
+                val yy = cy + ry * (0.38f - 0.42f * tier)
+                val w = rx * widths[tier] - rad * 0.5f
+                var x = cx - w
+                val step = rad * 1.25f
+                while (x <= cx + w + 0.01f) {
+                    add(Offset(x + (r.nextFloat() - 0.5f) * rad * 0.5f, yy + (r.nextFloat() - 0.5f) * rad * 0.5f - kotlin.math.abs(x - cx) / rx * rad * 0.35f))
+                    x += step
                 }
             }
         }
@@ -937,42 +1012,48 @@ object PlantPainter {
          */
         fun willowCurtain(cx: Float, cy: Float, rx: Float, ry: Float, t0: Foliage.Tones, density: Float, back: Boolean) {
             val t = if (back) t0.darker(0.6f) else t0
-            val n = ((if (back) 24 else 46) * density * (0.4f + 0.6f * s)).toInt().coerceAtLeast(6)
-            val floor = GROUND - 6f
+            val n = ((if (back) 34 else 64) * density * (0.4f + 0.6f * s)).toInt().coerceAtLeast(8)
+            val floor = GROUND - 4f
             val rib = Path()
             val leaves = List(5) { Path() }
             with(Foliage) {
                 for (i in 0 until n) {
-                    val u = (i + 0.5f + (r.nextFloat() - 0.5f) * 0.7f) / n   // 0..1 da direita para a esquerda
-                    val ang = PI.toFloat() * (0.03f + 0.94f * u)
-                    val x0 = cx + cos(ang) * rx * 0.92f
-                    val y0 = cy + sin(ang) * ry * 0.8f + ry * 0.12f
-                    val out = if (cos(ang) >= 0f) 1f else -1f
-                    val reach = (floor - y0).coerceAtLeast(5f)
-                    val len = reach * (0.55f + r.nextFloat() * 0.45f) * (if (thirsty) 0.85f else 1f) * (if (health > 0) 0.8f else 1f)
-                    val sway = out * (1.6f + r.nextFloat() * 2.4f) * (0.5f + 0.5f * kotlin.math.abs(cos(ang)))
-                    val wob = (r.nextFloat() - 0.5f) * 2.4f
-                    val x1 = x0 + sway; val y1 = y0 + len * 0.25f
-                    val x2 = x0 + sway * 0.7f + wob; val y2 = y0 + len * 0.62f
-                    val x3 = x0 + sway * 0.4f - wob * 0.5f; val y3 = y0 + len
+                    val u = (i + 0.5f + (r.nextFloat() - 0.5f) * 0.8f) / n   // 0..1 da direita para a esquerda
+                    val ang = PI.toFloat() * (0.02f + 0.96f * u)
+                    val ca = cos(ang)
+                    // na frente, o miolo fica ralo: o tronco aparece entre as cortinas dos dois lados
+                    if (!back && kotlin.math.abs(ca) < 0.2f && r.nextFloat() < 0.6f) continue
+                    // as pontas nascem na própria superfície da copa (de cima, em toda a largura), não debaixo dela
+                    val x0 = cx + ca * rx * 0.98f
+                    val y0 = cy - sin(ang) * ry * 0.85f + ry * 0.2f
+                    val out = if (ca >= 0f) 1f else -1f
+                    val reach = (floor - y0).coerceAtLeast(6f)
+                    val len = reach * (0.62f + r.nextFloat() * 0.38f) * (if (thirsty) 0.85f else 1f) * (if (health > 0) 0.8f else 1f)
+                    // sobe um pouco para fora e cai em arco: quanto mais perto da borda, mais aberto
+                    val spread = kotlin.math.abs(ca)
+                    val sway = out * (1.2f + 4.2f * spread * spread + r.nextFloat() * 1.6f)
+                    val wob = (r.nextFloat() - 0.5f) * 2.2f
+                    val x1 = x0 + sway * 0.9f; val y1 = y0 + len * 0.1f
+                    val x2 = x0 + sway * 0.8f + wob; val y2 = y0 + len * 0.5f
+                    val x3 = x0 + sway * 0.35f - wob * 0.5f; val y3 = y0 + len
                     rib.moveTo(x0, y0); rib.cubicTo(x1, y1, x2, y2, x3, y3)
-                    val m = (len / 2.0f).toInt().coerceAtLeast(3)
+                    val m = (len / 2.1f).toInt().coerceAtLeast(3)
                     for (k in 1..m) {
                         val f = k / (m + 1f)
                         val p = cubicAt(f, x0, y0, x1, y1, x2, y2, x3, y3)
                         val tone = when {
-                            u > 0.62f && f < 0.7f -> 4
-                            u > 0.5f || f < 0.3f -> 3
-                            f > 0.78f || u < 0.15f -> 1
+                            u > 0.62f && f < 0.75f -> 4
+                            u > 0.5f || f < 0.25f -> 3
+                            f > 0.8f || u < 0.15f -> 1
                             else -> 2
                         }
                         listOf(-1f, 1f).forEach { side ->
-                            leaves[tone].leaf(p.x + side * 0.5f, p.y + 0.6f, (PI / 2).toFloat() + side * (0.5f + r.nextFloat() * 0.25f), 3.3f, 0.8f)
+                            leaves[tone].leaf(p.x + side * 0.5f, p.y + 0.6f, (PI / 2).toFloat() + side * (0.5f + r.nextFloat() * 0.25f), 3.1f, 0.75f)
                         }
                     }
                 }
             }
-            d.drawPath(rib, t.c[1].copy(alpha = 0.8f), style = Stroke(0.32f, cap = StrokeCap.Round))
+            d.drawPath(rib, t.c[1].copy(alpha = 0.8f), style = Stroke(0.3f, cap = StrokeCap.Round))
             for (i in 1..4) d.drawPath(leaves[i], t.c[i])
         }
 

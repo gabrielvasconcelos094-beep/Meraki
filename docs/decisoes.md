@@ -403,3 +403,20 @@ Pedido do usuário: projetos arquivados precisam continuar disponíveis para as 
 - **"N× por semana":** semana em que o item parou no meio conta só o que foi feito, sem cobrar a meta que ficou pela metade.
 - **Migração 7 → 8:** itens já parados ganham um período aberto a partir do **dia seguinte à última atividade** deles (sessões, atividades feitas, faltas), nunca depois da última alteração; sem atividade, desde a criação. Datar pela última alteração inventaria meses de faltas num projeto arquivado e depois renomeado (fuso UTC, margem de um dia). Sem período registrado, vale o estado de hoje, como antes.
 - **Interface:** o Balanço lista também os arquivados (por último) e mostra as semanas deles com um aviso de que estão encerrados.
+
+## D-049 · Volume de cada som é independente 🟡 (proposta)
+
+- O limitador do mixer passa a reduzir o conjunto conforme o **número de vozes audíveis** (a partir de duas), e não pela potência dos volumes: mexer no volume de um som não altera o dos outros, e baixar um som nunca faz o conjunto subir.
+- Cada som lembra o último volume (`soundVolumes`, vai no backup): ao sair e voltar à mistura, volta como estava. O volume geral continua separado.
+- Efeito colateral aceito: misturas de poucos sons em volume médio ficam um pouco diferentes de antes (sem queda automática de ganho).
+
+## D-050 · Estatísticas de horário por intervalo exato 🟡 (proposta)
+
+- Cada ocorrência leva o intervalo planejado (início e duração) que estava em vigor **naquele dia**; o Balanço agrupa pelo intervalo exato, sem faixas (9–10, 10–11 e 10–12 são grupos distintos; quem volta a um horário antigo se junta ao grupo dele). Sobreposição não é somada: cada intervalo é um grupo, e a UI avisa que atividades diferentes misturam o efeito de cada uma.
+- "Melhor horário" só aparece entre grupos com amostra suficiente (≥ 8) e só como "seguro" se o intervalo de Wilson não se toca com o dos outros (`Rate.low`, `Stats.clearlyDifferent`).
+- Passado imutável: práticas usam `ScheduleRecord` (só se acrescenta); atividades congelam o horário ao serem feitas ou falharem. Edição de horário no dia já decidido vale a partir de amanhã.
+- Limites: a hora em que o usuário toca para marcar (`Entry.at`) não é a hora em que a sessão aconteceu, então não entra nas estatísticas; o horário "efetivo" é o planejado em vigor. Atividades antigas, sem foto do horário, usam o horário atual.
+
+## D-051 · Identidade visual das árvores 🟡 (proposta)
+
+Salgueiro (cortina pendente), carvalho (copa larga de lóbulos, raízes), cerejeira (andares achatados, casca avermelhada, pétalas) e ipê (copa alta e estreita, flores em trompeta) com silhuetas distintas nos três estilos.

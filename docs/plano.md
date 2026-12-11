@@ -116,6 +116,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.11 — volumes individuais confiáveis, horários exatos e árvores com identidade própria (D-049 a D-051 🟡)
+
+- **Volume individual (D-049):** a barra de cada som guardava a primeira versão do seu callback e as linhas não tinham chave (podiam mexer no som que ocupava a linha antes); as duas coisas foram corrigidas. Não consegui reproduzir a falha só com a primeira causa no Robolectric, então registro como **causa provável, não confirmada**. A causa **confirmada** por medição: o limitador do mixer abaixava o conjunto pela potência total, de modo que baixar um som fazia os outros subirem e o som parecia não baixar (em misturas de 4+ sons os degraus quase não mudavam o total). Agora o limitador depende do número de vozes audíveis, não dos volumes. Cada som lembra o último volume (`Settings.soundVolumes`) ao sair e voltar da mistura.
+- **Horários exatos (D-050):** `Occurrence` ganhou a duração; o Balanço agrupa por intervalo exato (início–término), sem faixas, com melhor horário só quando a amostra basta e a diferença é segura; cada período de horário mostra seus intervalos; texto dos horários mostra início e término. O histórico por prática já existia (`ScheduleRecord`) e foi mantido, sem migração. Atividades guardam o horário de quando foram feitas ou falharam (`plannedStart/plannedMinutes` em `Entry` e `Miss`); mudar o horário de hoje depois de o dia já estar decidido vale a partir de amanhã.
+- **Árvores (D-051):** salgueiro com cortina contínua que nasce da superfície da copa; carvalho largo, de lóbulos, tronco grosso com raízes; cerejeira achatada em três andares com ramos à vista e casca avermelhada; ipê de copa alta e estreita com flores em trompeta. Demais espécies inalteradas (conferido por comparação das imagens).
+
 ### 0.9.10 — árvores redesenhadas e histórico que não se apaga (D-048 🟡)
 
 - **Salgueiro e palmeiras refeitos** nos três estilos: o salgueiro tem cortina em duas camadas (atrás e na frente do tronco), as palmeiras têm frondes com curvatura e folíolos caídos, tronco afilado e anelado, coqueiro com cocos e palmeira-real com coluna clara e coroa verde; carvalho e cerejeira ajustados.
