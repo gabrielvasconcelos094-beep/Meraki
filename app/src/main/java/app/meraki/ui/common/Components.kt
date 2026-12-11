@@ -274,24 +274,64 @@ fun AddRow(text: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Botão de escolha. [level] diz a que nível da tela ele pertence, para abas e sub-abas não parecerem iguais:
+ * 0 = principal (pílula cheia quando escolhido); 1 = sub-opção (retângulo menor, só contorno e tom suave
+ * quando escolhido); 2 = filtro (sem contorno, texto menor, só um tom suave quando escolhido).
+ * Os níveis 1 e 2 ficam dentro de um [SubLevel], que os recua e liga ao nível de cima.
+ */
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null) {
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null, level: Int = 0) {
     val c = Meraki.colors
+    val tint = androidx.compose.ui.graphics.lerp(c.surface, c.brand, if (level == 1) 0.2f else 0.14f)
+    val strong = if (c.isDark) c.brand else darken(c.brand, 0.3f)
+    val h = when (level) { 0 -> 44.dp; 1 -> 38.dp; else -> 34.dp }
+    val radius = when (level) { 0 -> if (Meraki.isPixel) 10.dp else 22.dp; 1 -> 10.dp; else -> if (Meraki.isPixel) 8.dp else 17.dp }
+    val fill = when { level == 0 -> if (selected) c.brand else c.surface; selected -> tint; else -> Color.Transparent }
+    val border = when {
+        level == 0 -> if (selected) darken(c.brand) else c.line
+        level == 1 -> if (selected) c.brand else c.line
+        else -> Color.Transparent
+    }
+    val shadow = if (level == 0 && selected) darken(c.brand, 0.35f) else if (level == 0) c.shadow else Color.Transparent
+    val textColor = when { level == 0 -> if (selected) c.onBrand else c.ink; selected -> strong; level == 1 -> c.ink2 else -> c.ink3 }
     Row(
         modifier
-            .height(44.dp)
-            .pixelPanel(if (selected) c.brand else c.surface, if (selected) darken(c.brand) else c.line, if (selected) darken(c.brand, 0.35f) else c.shadow, radius = if (Meraki.isPixel) 10.dp else 22.dp, depth = if (Meraki.isPixel) 3.dp else 0.dp)
-            .clip(panelShape(if (Meraki.isPixel) 10.dp else 22.dp))
+            .height(h)
+            .pixelPanel(fill, border, shadow, radius = radius, depth = if (level == 0 && Meraki.isPixel) 3.dp else 0.dp, borderWidth = if (level == 1 && selected) 2.dp else if (level == 0) 2.dp else 1.5.dp)
+            .clip(panelShape(radius))
             .tapFeel(Role.RadioButton, true, onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = if (level == 0) 14.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
             leading()
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = Meraki.type.label, color = if (selected) c.onBrand else c.ink)
+        val style = if (level == 0) Meraki.type.label else Meraki.type.support
+        Text(text, style = if (selected && level > 0) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else style, color = textColor)
     }
+}
+
+/**
+ * Agrupa os botões de um nível abaixo (sub-abas, filtros): recuados, com um fio de cor à esquerda que os liga
+ * ao botão ou aba de cima. [depth] 1 = sub-abas; 2 = filtros dentro de sub-abas (fio mais claro e mais recuado).
+ */
+@Composable
+fun SubLevel(depth: Int = 1, content: @Composable ColumnScope.() -> Unit) {
+    val c = Meraki.colors
+    val bar = c.brand.copy(alpha = if (depth == 1) 0.7f else 0.4f)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp)
+            .drawBehind {
+                drawRoundRect(bar, topLeft = Offset(0f, 2.dp.toPx()), size = Size(3.dp.toPx(), size.height - 4.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx()))
+            }
+            .padding(start = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
 
 @Composable

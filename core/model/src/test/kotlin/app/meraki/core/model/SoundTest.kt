@@ -183,15 +183,30 @@ class SoundTest {
     }
 
     @Test fun mixRules() {
+        val eight = listOf(Sound.Rain, Sound.Birds, Sound.Firewood, Sound.Sea, Sound.Forest, Sound.Cafe, Sound.Harp, Sound.Clock)
         var l = emptyList<SoundLayer>()
-        l = SoundMix.toggle(l, Sound.Rain); l = SoundMix.toggle(l, Sound.Birds); l = SoundMix.toggle(l, Sound.Firewood)
-        assertEquals(3, l.size)
+        for (s in eight) l = SoundMix.toggle(l, s)
+        assertEquals(8, SoundMix.MAX_LAYERS); assertEquals(8, l.size)
         assertEquals(l, SoundMix.toggle(l, Sound.Wind), "mistura cheia não muda")
         assertFalse(SoundMix.canAdd(l, Sound.Wind)); assertTrue(SoundMix.canAdd(l, Sound.Rain))
-        assertEquals(2, SoundMix.toggle(l, Sound.Birds).size)
+        assertEquals(7, SoundMix.toggle(l, Sound.Birds).size)
         assertEquals(40, SoundMix.setVolume(l, Sound.Rain, 40).first { it.key == "rain" }.volume)
         assertEquals(100, SoundMix.setVolume(l, Sound.Rain, 400).first { it.key == "rain" }.volume)
-        assertEquals(3, SoundMix.clean(l + SoundLayer("rain") + SoundLayer("???")).size)
+        assertEquals(8, SoundMix.clean(l + SoundLayer("rain") + SoundLayer("???")).size)
+        assertEquals(8, SoundMix.clean(l + SoundLayer("wind")).size, "além do limite é cortado")
+    }
+
+    @Test fun eightLayersAtFullVolumeStayBoundedAndNotMuchLouderThanOne() {
+        fun run(layers: List<SoundLayer>): FloatArray {
+            val m = SoundMixer(seed = 4, samples = fake); m.set(layers, 100); m.fadeTo(1f, 0f)
+            val out = FloatArray(sr * 6); m.render(out); return out
+        }
+        val eight = listOf("rain", "birds", "firewood", "sea", "forest", "cafe", "harp", "clock").map { SoundLayer(it, 100) }
+        val many = run(eight); val one = run(eight.take(1))
+        assertTrue(many.all { it.isFinite() && abs(it) <= 0.9f + 1e-4f })
+        val ratio = rms(many, sr * 3) / rms(one, sr * 3)
+        assertTrue(ratio < 1.8f, "oito camadas ficaram $ratio vezes mais altas que uma")
+        assertTrue(ratio > 0.6f, "oito camadas ficaram baixas demais ($ratio)")
     }
 
     @Test fun keysOfRemovedSoundsAreIgnoredNotFatal() {

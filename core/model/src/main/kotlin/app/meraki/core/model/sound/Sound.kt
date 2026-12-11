@@ -87,7 +87,7 @@ data class SoundFavorite(val name: String, val layers: List<SoundLayer>)
 
 /** Regras da mistura (puras, para a tela e os testes). */
 object SoundMix {
-    const val MAX_LAYERS = 3
+    const val MAX_LAYERS = 8
     const val MAX_FAVORITES = 12
 
     /** Camadas conhecidas, sem repetição, no máximo [MAX_LAYERS]. */

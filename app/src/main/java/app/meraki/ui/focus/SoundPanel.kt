@@ -28,7 +28,7 @@ class SoundDraft(layers: List<SoundLayer>, master: Int, favorites: List<SoundFav
     var master by mutableIntStateOf(master)
     var favorites by mutableStateOf(favorites)
     var onBreak by mutableStateOf(onBreak)
-    /** Um som por vez (padrão): escolher outro troca o anterior. Ligado, mistura até 3. */
+    /** Um som por vez (padrão): escolher outro troca o anterior. Ligado, mistura até 8. */
     var mixing by mutableStateOf(layers.size > 1)
 }
 
@@ -47,7 +47,7 @@ private fun groupName(g: SoundGroup) = stringResource(
 )
 
 /**
- * Painel "Ambiente sonoro": grupos, sons (até 3 ao mesmo tempo), volume de cada um e geral,
+ * Painel "Ambiente sonoro": grupos, sons (até 8 ao mesmo tempo), volume de cada um e geral,
  * combinações favoritas e prévia. [changed] avisa a tela para gravar e atualizar o som que toca.
  */
 @Composable
@@ -80,7 +80,7 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, au
                 Chip(stringResource(R.string.sound_none), draft.layers.isEmpty(), { draft.layers = emptyList(); full = false; changed(true) })
                 SoundGroup.entries.forEach { g -> Chip(groupName(g), g == group, { group = g }) }
             }
-            WrapChips {
+            SubLevel(1) { WrapChips {
                 Sound.entries.filter { it.group == group }.forEach { s ->
                     val on = SoundMix.has(draft.layers, s)
                     val label = stringResource(Ambience.soundName(s))
@@ -94,9 +94,9 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, au
                             draft.layers = SoundMix.pick(draft.layers, s)
                             changed(true); audition()
                         }
-                    })
+                    }, level = 1)
                 }
-            }
+            } }
             ToggleRow(stringResource(R.string.sound_mix), stringResource(R.string.sound_mix_help), draft.mixing) { on ->
                 draft.mixing = on
                 if (!on && draft.layers.size > 1) { draft.layers = draft.layers.take(1); changed(true) }

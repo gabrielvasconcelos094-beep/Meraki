@@ -116,6 +116,11 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.6 — mistura de até 8 sons e níveis visuais nos botões
+
+- A mistura do ambiente sonoro aceita até 8 sons (antes 3). O mixer abaixa o conjunto quando a soma passa de ~4 camadas em volume médio, para não distorcer.
+- Botões em três níveis: principal (pílula cheia), sub-opção (retângulo menor, contorno e tom suave) e filtro (sem contorno), com os níveis de baixo recuados e ligados ao de cima por um fio de cor (`Chip(level)`, `SubLevel`). Aplicado no Balanço (aba › visão › período/área) e na folha de sons (grupo › som). Outras telas mantêm o nível principal.
+
 ### 0.9.5 — catálogo de sons substituído pelo pacote do usuário (D-044 🟡)
 
 - 60 gravações novas, em 8 grupos, no lugar de todas as anteriores (inclusive os pássaros sintetizados). Laços refeitos sem o fade das pontas; nivelamento e memória (`LoopCache` por orçamento) ajustados; folha de sons com chips que quebram de linha.

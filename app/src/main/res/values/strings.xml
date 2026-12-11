@@ -412,7 +412,7 @@
     <string name="sound_none">Sem som</string>
     <string name="sound_help">Toque num som para ouvir. Ao tocar em outro, o anterior é trocado. Tudo guardado no aparelho, sem internet.</string>
     <string name="sound_mix">Misturar vários sons</string>
-    <string name="sound_mix_help">Até 3 ao mesmo tempo, cada um com seu volume.</string>
+    <string name="sound_mix_help">Até 8 ao mesmo tempo, cada um com seu volume.</string>
     <string name="sound_group_rain">Chuva</string>
     <string name="sound_group_water">Água</string>
     <string name="sound_group_outdoors">Vento e campo</string>
@@ -485,7 +485,7 @@
     <string name="sound_chosen">Escolhido: %1$s</string>
     <string name="sound_none_chosen">Sem som</string>
     <string name="sound_done">Pronto</string>
-    <string name="sound_full">A mistura já tem 3 sons. Retire um para colocar outro.</string>
+    <string name="sound_full">A mistura já tem 8 sons. Retire um para colocar outro.</string>
     <string name="sound_volume_of">Volume de %1$s</string>
     <string name="sound_master">Volume geral</string>
     <string name="sound_listen">Ouvir</string>

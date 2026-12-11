@@ -262,17 +262,26 @@ class SoundMixer(
                 fade += if (fadeTarget > fade) minOf(fadeStep, fadeTarget - fade) else -minOf(fadeStep, fade - fadeTarget)
             }
             var s = 0f
+            var power = 0f
             var j = 0
             while (j < active.size) {
                 val a = active[j]
                 if (a.gain != a.target) a.gain += if (a.target > a.gain) minOf(layerStep, a.target - a.gain) else -minOf(layerStep, a.gain - a.target)
                 if (a.gain <= 0f && a.target <= 0f) { active.removeAt(j); continue }
                 s += a.voice.next() * a.gain
+                power += a.gain * a.gain
                 j++
             }
-            out[i] = tanh(s * master * fade * 1.4f) * 0.9f
+            // Com muitas camadas a soma estoura e o limitador distorce: acima de ~3 camadas em volume médio, tudo abaixa
+            // junto (as camadas são independentes, então a potência soma). O ganho é liso porque vem dos ganhos já suavizados.
+            val norm = if (power > HEADROOM * HEADROOM) HEADROOM / sqrt(power) else 1f
+            out[i] = tanh(s * norm * master * fade * 1.4f) * 0.9f
         }
     }
 
-    companion object { const val DEFAULT_RAMP = 1.5f }
+    companion object {
+        const val DEFAULT_RAMP = 1.5f
+        /** Soma de potência das camadas (ganho²) a partir da qual o conjunto é abaixado: ~4 camadas a 70% de volume. */
+        private const val HEADROOM = 1.0f
+    }
 }

@@ -47,19 +47,24 @@ fun Balanco(data: MerakiData, weekStart: LocalDate, today: LocalDate, summary: @
     var areaId by rememberSaveable { mutableStateOf<String?>(null) }
     var itemKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    ChipRow {
-        listOf(R.string.insight_view_summary, R.string.insight_view_tags, R.string.insight_view_item, R.string.insight_view_time).forEachIndexed { i, r ->
-            Chip(stringResource(r), view == i, { view = i })
-        }
-    }
-    if (view != View.Summary.ordinal) {
-        // Período e área numa linha só, separados por um fio, para não empilhar quatro fileiras de chips.
+    // Três níveis: a aba "Balanço" (WeekScreen), as visões (sub-abas) e, dentro delas, período e área (filtros).
+    SubLevel(1) {
         ChipRow {
-            listOf(4, 12, 26).forEach { w -> Chip(stringResource(R.string.insight_weeks_short, w), weeks == w, { weeks = w }) }
-            if (view != View.Item.ordinal && data.liveAreas.size > 1) {
-                Box(Modifier.align(Alignment.CenterVertically).width(1.dp).height(24.dp).background(Meraki.colors.line))
-                Chip(stringResource(R.string.insight_all_areas), areaId == null, { areaId = null })
-                data.liveAreas.forEach { a -> Chip(a.name, areaId == a.id, { areaId = a.id }) }
+            listOf(R.string.insight_view_summary, R.string.insight_view_tags, R.string.insight_view_item, R.string.insight_view_time).forEachIndexed { i, r ->
+                Chip(stringResource(r), view == i, { view = i }, level = 1)
+            }
+        }
+        if (view != View.Summary.ordinal) {
+            // Período e área numa linha só, separados por um fio, para não empilhar quatro fileiras de chips.
+            SubLevel(2) {
+                ChipRow {
+                    listOf(4, 12, 26).forEach { w -> Chip(stringResource(R.string.insight_weeks_short, w), weeks == w, { weeks = w }, level = 2) }
+                    if (view != View.Item.ordinal && data.liveAreas.size > 1) {
+                        Box(Modifier.align(Alignment.CenterVertically).width(1.dp).height(24.dp).background(Meraki.colors.line))
+                        Chip(stringResource(R.string.insight_all_areas), areaId == null, { areaId = null }, level = 2)
+                        data.liveAreas.forEach { a -> Chip(a.name, areaId == a.id, { areaId = a.id }, level = 2) }
+                    }
+                }
             }
         }
     }
