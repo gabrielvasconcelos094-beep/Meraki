@@ -126,10 +126,49 @@ class LongTermTest {
         )
         val up = Migrations.upgrade(old)
         assertEquals(MerakiData.SCHEMA_VERSION, up.schemaVersion)
-        assertEquals(listOf(DaySpan(LocalDate.of(2026, 11, 20))), up.projects.first { it.id == "j" }.dormantSpans)
+        // sem nenhuma atividade: vale a data de criação do item (nunca inventa faltas)
+        assertEquals(LocalDate.of(2026, 1, 1), up.projects.first { it.id == "j" }.dormantSpans.single().from)
         assertTrue(up.projects.first { it.id == "k" }.dormantSpans.isEmpty())
-        assertEquals(listOf(DaySpan(LocalDate.of(2026, 11, 20))), up.practices[0].pausedSpans)
+        assertEquals(mon, up.practices[0].pausedSpans.single().from)       // início da prática
         assertEquals(up, Migrations.upgrade(up))            // idempotente
+    }
+
+    /** Projeto arquivado em março e renomeado em novembro: o ano parado não vira um ano de faltas. */
+    @Test fun migrationAnchorsDormancyOnLastActivityNotOnLastEdit() {
+        val edited = java.time.Instant.parse("2026-11-20T15:00:00Z")
+        val lastSession = mon.plusDays(10)
+        val old = MerakiData(
+            schemaVersion = 7, areas = listOf(area()),
+            projects = listOf(project("j", ProjectState.Archived).copy(updatedAt = edited)),
+            practices = listOf(daily("p", "j")),
+            entries = sessions("p", mon, lastSession),
+        )
+        val up = Migrations.upgrade(old)
+        assertEquals(DaySpan(lastSession.plusDays(1)), up.projects.single().dormantSpans.single())
+        val t = Progress.practice(up, up.practices[0], LocalDate.of(2026, 11, 16), today)
+        assertNull(t, "depois da última atividade não geram faltas")
+        assertEquals(0, DayClose.pending(up, lastSession.plusDays(1), LocalDate.of(2026, 11, 19)).size)
+    }
+
+    /** A planta não adoece por um projeto arquivado: o que não se pode mais cumprir não gera dívida. */
+    @Test fun archivedProjectDoesNotSickenTheGardenButItsHistoryStays() {
+        val start = LocalDate.of(2026, 9, 7)               // segunda
+        val closedOn = LocalDate.of(2026, 10, 12)
+        fun build(withArchived: Boolean) = MerakiData(
+            areas = listOf(area(planted = start)),
+            projects = listOfNotNull(project("act"), if (withArchived) project("old", ProjectState.Archived, listOf(DaySpan(closedOn))) else null),
+            practices = listOfNotNull(
+                daily("good", "act").copy(startDate = start),
+                if (withArchived) daily("bad", "old").copy(startDate = start) else null,
+            ),
+            entries = sessions("good", start, today.minusDays(1)),     // a prática viva está em dia; a arquivada nunca foi feita
+        )
+        val with = build(true); val without = build(false)
+        val h1 = GardenBuilder.health(with, "a", today); val h2 = GardenBuilder.health(without, "a", today)
+        assertEquals(h2.first, h1.first, "arquivar não deixa a planta doente")
+        // mas o histórico da arquivada continua nas semanas em que ela estava ativa (a 1ª semana é anterior a closedOn)
+        assertEquals(0.0, Progress.practice(with, with.practices[1], start, today)!!.done)
+        assertTrue(Progress.practice(with, with.practices[1], start, today)!!.lost > 0)
     }
 
     /** Três anos inteiros: seis projetos entram e saem, e o jardim e o balanço continuam inteiros. */
