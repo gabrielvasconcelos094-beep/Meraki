@@ -80,7 +80,7 @@ object PlantPainter {
 
     /** Verdes do Jardim ilustrado: mais vivos, puxados para o esmeralda e o limão. */
     private fun tropicalLeaf(b: Leaf, golden: Boolean) =
-        if (golden) Leaf(lerp(b.light, c(0xFFE066), 0.4f), lerp(b.mid, c(0xF2B01E), 0.4f), lerp(b.dark, c(0xB06A12), 0.4f))
+        if (golden) Leaf(c(0xFFF28A), c(0xE9C62E), c(0xA8741A))
         else Leaf(lerp(b.light, c(0xC4F27A), 0.55f), lerp(b.mid, c(0x1FB05C), 0.5f), lerp(b.dark, c(0x07654A), 0.55f))
 
     private class Painter(val d: DrawScope, val look: SpeciesLook, val soil: Boolean, val tropical: Boolean = false) {
@@ -154,6 +154,11 @@ object PlantPainter {
             leaf(60f, GROUND + 0.5f, 17f * k, 5.8f * k, 58f, big)
             leaf(37f, GROUND + 0.5f, 13f * k, 4.6f * k, -88f, big)
             if (health == 0 && stage >= 3) {
+                // hibisco baixo do outro lado, com folhas próprias
+                val hx = 31f; val hy = GROUND - 6.5f * k - 1f
+                d.drawLine(g.dark, Offset(hx, GROUND), Offset(hx, hy), strokeWidth = 0.7f, cap = StrokeCap.Round)
+                leaf(hx, GROUND - 2f, 5f, 1.8f, -45f, g, vein = false)
+                flower(hx, hy, 3.3f + (if (peak) 0.6f else 0f), c(0xFF3F86), c(0xFFD23C), petals = 5, turn = -12f)
                 // helicônia: hastes com brácteas escalonadas, vermelhas com borda dourada
                 val x0 = 66f; val top = GROUND - 17f * k
                 d.drawLine(g.dark, Offset(x0, GROUND), Offset(x0 + 1f, top + 2f), strokeWidth = 0.7f, cap = StrokeCap.Round)
@@ -278,6 +283,7 @@ object PlantPainter {
                 close()
             }
             d.drawPath(p, Brush.horizontalGradient(listOf(pal.light, pal.mid, pal.dark), minOf(x0, x1) - w0 / 2, maxOf(x0, x1) + w0 / 2))
+            if (tropical && w0 > 3.5f) d.drawPath(p, lerp(pal.dark, Color.Black, 0.5f).copy(alpha = 0.5f), style = Stroke(0.4f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             // raízes que se abrem no chão e sulcos da casca
             if (w0 > 3.5f) {
                 val root = Path().apply { moveTo(x0 - w0 / 2, y0); quadraticTo(x0 - w0 * 0.55f, y0 - 1.2f, x0 - w0 * 1.05f, y0 + 0.4f); lineTo(x0 - w0 * 0.2f, y0 + 0.4f); close() }
@@ -623,6 +629,7 @@ object PlantPainter {
                 ),
                 Offset(left, base - h), Size(w, h), androidx.compose.ui.geometry.CornerRadius(w / 2, w / 2),
             )
+            if (tropical) d.drawRoundRect(lerp(pal.dark, Color.Black, 0.5f).copy(alpha = 0.55f), Offset(left, base - h), Size(w, h), androidx.compose.ui.geometry.CornerRadius(w / 2, w / 2), style = Stroke(0.4f))
             val ribs = 4
             for (i in 1 until ribs) {
                 val f = i / ribs.toFloat()
@@ -717,7 +724,7 @@ object PlantPainter {
             val tones = Foliage.tones(g.light, g.mid, g.dark)
             val dens = when (health) { 1 -> 0.75f; 2 -> 0.45f; else -> 1f }
             // folhas grandes em asa, sobrepostas num monte baixo
-            val front = shrub(50f, GROUND - 14f * s, 30f * s, 16f * s, 8.5f * s, tones.toward(Color.White, 0.08f), droopy(Foliage.Shape(7.5f * s + 1.5f, 3.6f * s + 0.8f, outward = 0.85f, droop = 0.1f)), dens)
+            val front = shrub(50f, GROUND - 14f * s, 30f * s, 16f * s, 8.5f * s, tones.toward(Color.White, if (tropical) 0.2f else 0.08f), droopy(Foliage.Shape(7.5f * s + 1.5f, 3.6f * s + 0.8f, outward = 0.85f, droop = 0.1f)), dens)
             // pintinhas prateadas nas folhas da luz
             repeat((14 * s).toInt()) {
                 val p = front[it % front.size]
@@ -725,11 +732,11 @@ object PlantPainter {
             }
             if (blooming) {
                 val pink = if (tropical) Foliage.tones(c(0xFFC0A8), c(0xFF5E78), c(0xB01F4A)) else Foliage.tones(c(0xFFD0D4), c(0xF0848E), c(0xB04556))
-                front.sortedBy { it.y }.take(if (peak) 4 else 2).forEach { p ->
+                front.sortedBy { it.y }.take(if (peak) (if (tropical) 6 else 4) else 2).forEach { p ->
                     val fx = p.x + (r.nextFloat() - 0.5f) * 4f; val fy = p.y - 8f * s
                     d.drawLine(c(0xB4505E), Offset(fx + 1f, p.y), Offset(fx, fy + 2f), strokeWidth = 0.6f, cap = StrokeCap.Round)
                     Foliage.cluster(d, r, fx, fy, 3.6f, pink, Foliage.Shape(1.6f, 1.4f, outward = 0.3f, droop = 0f), 1f, 0.1f, core = false)
-                    repeat(3) { k -> flower(fx - 2f + k * 2f, fy - 0.5f + (k % 2) * 1.5f, 1.1f, c(0xF58E98), c(0xF7D36A), petals = 4, turn = 45f) }
+                    repeat(3) { k -> flower(fx - 2f + k * 2f, fy - 0.5f + (k % 2) * 1.5f, if (tropical) 1.5f else 1.1f, if (tropical) c(0xFF5E78) else c(0xF58E98), c(0xF7D36A), petals = 4, turn = 45f) }
                 }
             }
         }

@@ -105,4 +105,44 @@ class PlantGalleryTest {
 
     @Test fun tropical1() = tropical(SpeciesArt.keys.take(8), "build/preview/tropical1.png")
     @Test fun tropical2() = tropical(SpeciesArt.keys.drop(8), "build/preview/tropical2.png")
+
+    /** Jardim ilustrado: cada espécie em semente, muda, jovem, adulta, auge, doente, muito doente e morta. */
+    private fun tropicalStages(keys: List<String>, file: String) {
+        compose.setContent {
+            Canvas(Modifier.fillMaxSize().background(Color(0xFFFFEFD6))) {
+                val cols = 8; val cw = size.width / cols; val ch = cw * PlantPainter.H / PlantPainter.W
+                keys.forEachIndexed { row, key ->
+                    for (col in 0 until cols) {
+                        val stage = if (col < 5) col else 3
+                        val health = if (col < 5) 0 else col - 4
+                        PlantPainter.draw(this, SpeciesLook(key, stage, health, 7L + row), Offset(col * cw, row * ch), Size(cw, ch), tropical = true)
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage(file)
+    }
+
+    @Test fun tropicalStages1() = tropicalStages(SpeciesArt.keys.take(8), "build/preview/tropical-stages1.png")
+    @Test fun tropicalStages2() = tropicalStages(SpeciesArt.keys.drop(8), "build/preview/tropical-stages2.png")
+
+    /** Jardim ilustrado com seis plantas saudáveis (flores e frutos), de dia e de noite. */
+    private fun tropicalGarden(night: Boolean, file: String) {
+        compose.setContent {
+            Canvas(Modifier.fillMaxSize()) {
+                val units = 150
+                val items = listOf("ipe_amarelo", "mangueira", "girassol", "roseira", "flamboyant", "lirio").mapIndexed { i, k ->
+                    SceneItem.Tree("a$i", SpeciesLook(k, if (i == 2) 4 else 4, 0, 11L + i))
+                }
+                val (h, slots) = GardenScene.layout(units, items)
+                val k = size.width / units
+                val spec = GardenSpec(items, 9, 3, night, illustrated = true)
+                OrganicScenes.garden(this, units, h, k, 0f, spec, slots)
+            }
+        }
+        compose.onRoot().captureRoboImage(file)
+    }
+
+    @Test fun tropicalGardenDay() = tropicalGarden(false, "build/preview/tropical-garden-day.png")
+    @Test fun tropicalGardenNight() = tropicalGarden(true, "build/preview/tropical-garden-night.png")
 }

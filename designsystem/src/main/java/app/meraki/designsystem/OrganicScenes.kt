@@ -348,10 +348,10 @@ object OrganicScenes {
                     // à noite a planta recebe o luar: escurece e esfria como o resto da cena
                     drawIntoCanvas { cv ->
                         cv.saveLayer(androidx.compose.ui.geometry.Rect(tl, Size(pw, ph)), androidx.compose.ui.graphics.Paint().apply { colorFilter = ColorFilter.tint(c(0x7484A6), BlendMode.Modulate) })
-                        PlantPainter.draw(this, item.look, tl, Size(pw, ph), soil = false)
+                        PlantPainter.draw(this, item.look, tl, Size(pw, ph), soil = false, tropical = spec.illustrated)
                         cv.restore()
                     }
-                } else PlantPainter.draw(this, item.look, tl, Size(pw, ph), soil = false)
+                } else PlantPainter.draw(this, item.look, tl, Size(pw, ph), soil = false, tropical = spec.illustrated)
             }
         }
         OrganicLawn.tufts(this, grass, w, h, k, lawnY, pathX, r, night)
