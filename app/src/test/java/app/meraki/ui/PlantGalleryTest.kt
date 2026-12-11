@@ -84,6 +84,20 @@ class PlantGalleryTest {
         "build/preview/trees.png",
     )
 
+    private val newTrees = listOf("coqueiro", "palmeira_real", "salgueiro", "carvalho", "cerejeira", "coqueiro")
+
+    @Test fun newTreesBig() = big(newTrees.mapIndexed { i, k -> SpeciesLook(k, if (i == 5) 3 else 4, 0, 5L + i) }, "build/preview/new-trees.png")
+
+    @Test fun newTreesTropicalBig() {
+        compose.setContent {
+            Canvas(Modifier.fillMaxSize().background(Color(0xFFFFEFD6))) {
+                val cw = size.width / 3; val ch = cw * PlantPainter.H / PlantPainter.W
+                newTrees.forEachIndexed { i, k -> PlantPainter.draw(this, SpeciesLook(k, if (i == 5) 3 else 4, 0, 5L + i), Offset((i % 3) * cw, (i / 3) * ch), Size(cw, ch), tropical = true) }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/preview/new-trees-tropical.png")
+    }
+
     @Test fun smallPlants() = big(
         listOf("roseira", "girassol", "margarida", "lirio", "begonia", "cacto", "alecrim_dourado", "mangueira", "ipe_amarelo").mapIndexed { i, k ->
             SpeciesLook(k, 4, if (i == 7) 2 else if (i == 8) 3 else 0, 3L + i, thirsty = false)

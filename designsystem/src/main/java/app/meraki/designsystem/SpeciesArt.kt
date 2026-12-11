@@ -494,20 +494,47 @@ object SpeciesArt {
 
     // --- salgueiro e palmeiras ---
 
-    /** Cortina do salgueiro: fios de folhas que pendem da borda de baixo da copa. */
+    /** Cortina do salgueiro: fios de folhas que pendem da borda de baixo da copa até perto do chão. */
     private fun willowStrands(l: PixelCanvas, r: Random, ccx: Int, ccy: Float, rw: Float, ground: Int, s: Float, g: Leaf) {
         val half = rw.roundToInt()
-        var x = ccx - half + 1
-        while (x <= ccx + half - 1) {
+        var x = ccx - half
+        while (x <= ccx + half) {
             var y = ccy.roundToInt()
             while (y < ground - 5 && l[x, y + 1] == g.mid) y++
             if (l[x, y] == g.mid) {
-                val len = ((6 + r.nextInt(10)) * s).roundToInt().coerceAtLeast(2)
-                val end = minOf(y + len, ground - 4)
-                for (yy in y + 1..end) l[x + (((yy - y) / 3) % 2), yy] = g.mid
+                val len = ((9 + r.nextInt(16)) * s).roundToInt().coerceAtLeast(2)
+                val end = minOf(y + len, ground - 3)
+                val col = if ((x / 2) % 2 == 0) g.mid else g.light
+                for (yy in y + 1..end) l[x + (((yy - y) / 3) % 2), yy] = if (yy == end) g.dark else col
             }
             x += 2
         }
+    }
+
+    /** Uma fronda de palmeira: espinha escura em arco que pende e folíolos curtos para baixo, dos dois lados. */
+    private fun pixelFrond(c: PixelCanvas, mid: Int, spine: Int, x0: Int, y0: Int, deg: Double, len: Float, bend: Float, dry: Boolean) {
+        val sign = if (cos(Math.toRadians(deg)) >= 0) 1.0 else -1.0
+        var th = Math.toRadians(deg)
+        var px = x0.toDouble(); var py = y0.toDouble()
+        val steps = (len * 1.4f).toInt().coerceAtLeast(4)
+        val dt = len / steps.toDouble()
+        val total = bend * 1.35 * (0.45 + 0.55 * kotlin.math.abs(cos(th)))
+        val xs = IntArray(steps + 1); val ys = IntArray(steps + 1); val an = DoubleArray(steps + 1)
+        for (i in 0..steps) {
+            xs[i] = px.roundToInt(); ys[i] = py.roundToInt(); an[i] = th
+            th += sign * total * (0.4 + 1.2 * i / steps) / steps
+            px += cos(th) * dt; py += sin(th) * dt
+        }
+        for (i in 2..steps) {
+            if (dry && i % 2 == 1) continue
+            val ll = 1 + (1.5 * kotlin.math.sin(PI * i / steps)).roundToInt()
+            for (side in intArrayOf(-1, 1)) {
+                var vx = cos(an[i] + side * 1.2); var vy = kotlin.math.sin(an[i] + side * 1.2) + 0.55
+                val n = kotlin.math.hypot(vx, vy); vx /= n; vy /= n
+                for (k in 1..ll) c[xs[i] + (vx * k).roundToInt(), ys[i] + (vy * k).roundToInt()] = mid
+            }
+        }
+        for (i in 0..steps) c[xs[i], ys[i]] = spine
     }
 
     /** Coqueiro (frutos) e palmeira-real (flores). */
@@ -515,55 +542,37 @@ object SpeciesArt {
         l: PixelCanvas, w: PixelCanvas, d: PixelCanvas, r: Random, cx: Int, ground: Int, s: Float, g: Leaf,
         dead: Boolean, peak: Boolean, blooming: Boolean, coco: Boolean,
     ) {
-        val h = ((if (coco) 30 else 33) * s).roundToInt().coerceAtLeast(8)
-        val lean = if (coco) 4 else 0
-        val thick = if (s >= 0.84f) 3 else 2
+        val h = ((if (coco) 31 else 34) * s).roundToInt().coerceAtLeast(8)
+        val lean = if (coco) 5 else 0
         val top = ground - h
+        val tx = cx + lean
         val pale = !coco && !dead
+        val thick = if (s >= 0.84f) 3 else 2
+        // tronco: inclina na base e sobe reto, com faixas escuras a cada três linhas
         for (k in 0..h) {
             val y = ground - 1 - k
             val t = k / h.toFloat()
-            val x = cx + (lean * t * t).roundToInt()
-            for (q in 0 until thick) {
+            val x = cx + (lean * (1 - (1 - t) * (1 - t))).roundToInt()
+            val wd = if (k < 2 && s >= 0.84f) thick + 1 else thick
+            for (q in 0 until wd) {
                 w[x + q, y] = bark
-                if (pale) d[x + q, y] = if (q == 0) px(0xDDD2B6) else if (q == thick - 1) px(0xA09274) else px(0xC4B795)
+                if (pale) d[x + q, y] = if (q == 0) px(0xE6DCC2) else if (q == wd - 1) px(0xAB9E80) else px(0xCFC3A4)
             }
-            if (k % 3 == 1 && k > 1) d[x + thick - 1, y] = if (pale) px(0x8C7E60) else px(0x5E3B20)
+            if (k % 3 == 2 && k > 2) for (q in 0 until wd) d[x + q, y] = if (pale) px(0x9C8E70) else if (dead) deadDark else px(0x4E321D)
         }
-        val tx = cx + lean
-        val len = ((if (coco) 14f else 15f) * s + 3f)
-        val count = if (s >= 0.84f) 9 else 7
-        val angles = List(count) { i -> -165.0 + 150.0 * i / (count - 1) } + listOf(14.0, 166.0)
-        if (dead) {
-            for ((i, a) in angles.withIndex()) {
-                if (i % 2 == 1) continue
-                val dir = if (a < -90) -1 else 1
-                val n = (len * (0.45f + 0.08f * (i % 3))).toInt()
-                for (k in 1..n) {
-                    w[tx + dir * (1 + k * 2 / 3), top + k - 1 + k / 5] = deadWood
-                    if (k % 2 == 0) w[tx + dir * (1 + k * 2 / 3), top + k + k / 5] = deadWood
-                }
-            }
-            return
+        val len = ((if (coco) 15f else 16f) * s + 5f)
+        val mid = if (dead) deadWood else g.mid
+        val spine = if (dead) deadDark else g.dark
+        val canvas = if (dead) w else l
+        class F(val deg: Double, val len: Float, val bend: Float)
+        val fronds = when {
+            dead -> listOf(F(-120.0, 0.7f, 3f), F(-60.0, 0.7f, 3f), F(-165.0, 0.65f, 3f), F(-15.0, 0.65f, 3f))
+            s >= 0.84f -> listOf(F(-90.0, 0.7f, 0.2f), F(-124.0, 0.95f, 1.1f), F(-56.0, 0.95f, 1.1f), F(-160.0, 1f, 1.8f), F(-20.0, 1f, 1.8f), F(172.0, 0.7f, 1f), F(8.0, 0.7f, 1f))
+            else -> listOf(F(-90.0, 0.7f, 0.2f), F(-130.0, 0.95f, 1.3f), F(-50.0, 0.95f, 1.3f), F(-168.0, 0.9f, 1.8f), F(-12.0, 0.9f, 1.8f))
         }
-        if (!coco) l.rect(tx, top + 1, thick, (3 * s + 2).roundToInt(), g.mid)
-        for (a in angles.sortedByDescending { kotlin.math.abs(sin(Math.toRadians(it))) }) {
-            val rad = Math.toRadians(a)
-            val ca = cos(rad).toFloat(); val sa = sin(rad).toFloat()
-            val droop = len * 0.45f * kotlin.math.abs(ca)
-            val steps = (len * 1.3f).toInt()
-            for (i in 0..steps) {
-                val f = i / steps.toFloat()
-                val x = tx + (ca * len * f).roundToInt()
-                val y = top + (sa * len * f * 0.7f + droop * f * f).roundToInt()
-                l[x, y] = g.mid
-                if (i > 1) {
-                    l[x, y + 1] = g.mid
-                    if (i % 2 == 0) l[x, y + 2] = g.mid
-                    if (f < 0.85f && sa < -0.3f) l[x, y - 1] = g.mid
-                }
-            }
-        }
+        if (!coco && !dead) l.rect(tx, top + 1, thick, (3 * s + 3).roundToInt(), g.mid)
+        for (f in fronds) pixelFrond(canvas, mid, spine, tx + thick / 2, top, f.deg, len * f.len, f.bend, dead)
+        if (dead) return
         if (!blooming) return
         if (coco) {
             val n = if (peak) 4 else 2

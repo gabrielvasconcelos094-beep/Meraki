@@ -405,7 +405,7 @@ object PlantPainter {
             }
             if (look.species == "coqueiro" || look.species == "palmeira_real") {
                 val tones = Foliage.tones(g.light, g.mid, g.dark)
-                listOf(-150f, -118f, -90f, -62f, -30f, 12f, 168f).forEachIndexed { i, a -> frond(50.5f, top + 6f, a, 15f + (i % 2) * 2f, tones, 1f, 3.6f, 0.8f) }
+                listOf(-150f, -118f, -90f, -62f, -30f, 12f, 168f).forEachIndexed { i, a -> frond(50.5f, top + 6f, a, 14f + (i % 2) * 2f, tones, 0f, 3.8f, 0.9f, 1.3f) }
                 return
             }
             if (woody) {
@@ -436,7 +436,7 @@ object PlantPainter {
             "cajueiro" -> Tree(40f, 18f, 24f, Foliage.Shape(4.2f, 2.4f), 8.5f, 15, 4, lean = 7f)
             "carvalho" -> Tree(38f, 26f, 26f, Foliage.Shape(3.8f, 2.4f, droop = 0.2f), 10f, 16, 4, thick = 1.55f)
             "cerejeira" -> Tree(29f, 21f, 27f, Foliage.Shape(3.2f, 1.6f), 7.6f, 14, 5, thick = 0.85f)
-            "salgueiro" -> Tree(30f, 17f, 30f, Foliage.Shape(3.4f, 1.1f, outward = 0.5f, droop = 0.7f), 8.5f, 12, 4, thick = 1.15f, lean = 2f)
+            "salgueiro" -> Tree(27f, 15f, 33f, Foliage.Shape(3.2f, 1.0f, outward = 0.4f, droop = 0.8f), 7.6f, 12, 4, thick = 1.15f, lean = 2f)
             "flamboyant" -> Tree(46f, 17f, 36f, Foliage.Shape(2f, 0.8f, outward = 0.5f, droop = 0.2f), 8.5f, 17, 5, umbrella = true)
             else -> Tree(30f, 24f, 40f, Foliage.Shape(3.4f, 1.6f), 7.8f, 13, 4) // ipês
         }
@@ -492,6 +492,7 @@ object PlantPainter {
             back.sortedBy { it.y }.forEach { p ->
                 Foliage.cluster(d, r, p.x, p.y, rad * 1.05f, main.darker(0.55f), shape, density, bias(p) - 0.35f)
             }
+            if (sp == "salgueiro" && !dead) willowCurtain(cx, cy, rx * 0.95f, ry, leafTones, density, back = true)
             // tronco e galhos
             trunk(50f, GROUND - 1f, forkX, forkY, (6.5f * s + 2.4f) * t.thick, (3.6f * s + 1.1f) * (0.6f + 0.4f * t.thick), wood, bend = if (sp == "cajueiro") -4f * s else 1.2f * s)
             limbEnds.forEachIndexed { i, e ->
@@ -512,7 +513,7 @@ object PlantPainter {
             }
             // cachos da frente
             front.forEach { p -> Foliage.cluster(d, r, p.x, p.y, rad * (0.9f + r.nextFloat() * 0.25f), main, shape, density, bias(p)) }
-            if (sp == "salgueiro") willowCurtain(cx, cy, rx, ry, leafTones, density)
+            if (sp == "salgueiro") willowCurtain(cx, cy, rx, ry, leafTones, density, back = false)
 
             if (flowering) {
                 // algumas folhas verdes entre as flores e florzinhas abertas na luz
@@ -929,141 +930,204 @@ object PlantPainter {
             d.drawOval(Brush.verticalGradient(listOf(c(0x9A7248), c(0x5E4126)), y - 2.5f, y - 0.4f), Offset(x - 1.45f, y - 2.5f), Size(2.9f, 1.9f))
         }
 
-        /** Cortina do salgueiro: ramos finos que pendem da copa, com folhinhas longas dos dois lados. */
-        fun willowCurtain(cx: Float, cy: Float, rx: Float, ry: Float, t: Foliage.Tones, density: Float) {
-            val n = (34 * density * (0.45f + 0.55f * s)).toInt().coerceAtLeast(6)
-            val dark = Path(); val mid = Path(); val light = Path(); val rib = Path()
+        /**
+         * Cortina do salgueiro: fios finos que nascem da borda da copa (laterais e baixo), saem um
+         * pouco para fora e descem quase até o chão, com folhinhas estreitas dos dois lados.
+         * [back] desenha uma camada mais escura e rala, por trás do tronco.
+         */
+        fun willowCurtain(cx: Float, cy: Float, rx: Float, ry: Float, t0: Foliage.Tones, density: Float, back: Boolean) {
+            val t = if (back) t0.darker(0.6f) else t0
+            val n = ((if (back) 24 else 46) * density * (0.4f + 0.6f * s)).toInt().coerceAtLeast(6)
+            val floor = GROUND - 6f
+            val rib = Path()
+            val leaves = List(5) { Path() }
             with(Foliage) {
                 for (i in 0 until n) {
-                    val u = (i + 0.5f + (r.nextFloat() - 0.5f) * 0.6f) / n * 2f - 1f
-                    val x0 = cx + u * rx * 0.95f
-                    val y0 = cy + ry * (0.35f + 0.55f * sqrt((1f - u * u).coerceAtLeast(0f)))
-                    val reach = (GROUND - 8f - y0).coerceAtLeast(4f)
-                    val len = reach * (0.45f + r.nextFloat() * 0.5f) * (if (thirsty) 0.82f else 1f) * (if (health > 0) 0.8f else 1f)
-                    val sway = (r.nextFloat() - 0.5f) * 3.6f
-                    rib.moveTo(x0, y0)
-                    rib.cubicTo(x0 + sway, y0 + len * 0.35f, x0 - sway, y0 + len * 0.7f, x0 + sway * 0.4f, y0 + len)
-                    val m = (len / 2.4f).toInt().coerceAtLeast(3)
+                    val u = (i + 0.5f + (r.nextFloat() - 0.5f) * 0.7f) / n   // 0..1 da direita para a esquerda
+                    val ang = PI.toFloat() * (0.03f + 0.94f * u)
+                    val x0 = cx + cos(ang) * rx * 0.92f
+                    val y0 = cy + sin(ang) * ry * 0.8f + ry * 0.12f
+                    val out = if (cos(ang) >= 0f) 1f else -1f
+                    val reach = (floor - y0).coerceAtLeast(5f)
+                    val len = reach * (0.55f + r.nextFloat() * 0.45f) * (if (thirsty) 0.85f else 1f) * (if (health > 0) 0.8f else 1f)
+                    val sway = out * (1.6f + r.nextFloat() * 2.4f) * (0.5f + 0.5f * kotlin.math.abs(cos(ang)))
+                    val wob = (r.nextFloat() - 0.5f) * 2.4f
+                    val x1 = x0 + sway; val y1 = y0 + len * 0.25f
+                    val x2 = x0 + sway * 0.7f + wob; val y2 = y0 + len * 0.62f
+                    val x3 = x0 + sway * 0.4f - wob * 0.5f; val y3 = y0 + len
+                    rib.moveTo(x0, y0); rib.cubicTo(x1, y1, x2, y2, x3, y3)
+                    val m = (len / 2.0f).toInt().coerceAtLeast(3)
                     for (k in 1..m) {
                         val f = k / (m + 1f)
-                        val p = cubicAt(f, x0, y0, x0 + sway, y0 + len * 0.35f, x0 - sway, y0 + len * 0.7f, x0 + sway * 0.4f, y0 + len)
-                        val sideShade = if (u < -0.25f && f < 0.6f) light else if (f > 0.65f || u > 0.45f) dark else mid
+                        val p = cubicAt(f, x0, y0, x1, y1, x2, y2, x3, y3)
+                        val tone = when {
+                            u > 0.62f && f < 0.7f -> 4
+                            u > 0.5f || f < 0.3f -> 3
+                            f > 0.78f || u < 0.15f -> 1
+                            else -> 2
+                        }
                         listOf(-1f, 1f).forEach { side ->
-                            sideShade.leaf(p.x + side * 0.7f, p.y, (PI / 2).toFloat() + side * 0.55f + (r.nextFloat() - 0.5f) * 0.3f, 3.1f, 0.9f)
+                            leaves[tone].leaf(p.x + side * 0.5f, p.y + 0.6f, (PI / 2).toFloat() + side * (0.5f + r.nextFloat() * 0.25f), 3.3f, 0.8f)
                         }
                     }
                 }
             }
-            d.drawPath(rib, t.c[1], style = Stroke(0.35f, cap = StrokeCap.Round))
-            d.drawPath(dark, t.c[1]); d.drawPath(mid, t.c[2]); d.drawPath(light, t.c[3])
+            d.drawPath(rib, t.c[1].copy(alpha = 0.8f), style = Stroke(0.32f, cap = StrokeCap.Round))
+            for (i in 1..4) d.drawPath(leaves[i], t.c[i])
         }
 
         /**
-         * Fronda de palmeira: ráquis em curva com folíolos dos dois lados, que pendem. [lit] (-1 a 1)
-         * é quanta luz a fronda pega; [leaflet] é o tamanho dos folíolos.
+         * Fronda de palmeira: o ráquis arqueia pela gravidade (cada passo gira um pouco mais, e o
+         * fim pende) e leva folíolos dos dois lados, longos no meio e curtos na ponta, como uma
+         * pena. [deg] é a direção inicial (-90 = para cima), [bend] quanto ela se curva (radianos).
          */
-        fun frond(x: Float, y: Float, deg: Float, len: Float, t: Foliage.Tones, lit: Float, leaflet: Float, wid: Float) {
-            val a = Math.toRadians(deg.toDouble()).toFloat()
-            val ca = cos(a); val sa = sin(a)
-            val side = kotlin.math.abs(ca)
-            val droop = (0.22f + side * 0.45f + (if (thirsty) 0.25f else 0f)) * len
-            val x1 = x + ca * len * 0.5f; val y1 = y + sa * len * 0.5f - len * 0.14f
-            val x2 = x + ca * len * 0.85f; val y2 = y + sa * len * 0.78f + droop * 0.3f
-            val x3 = x + ca * len; val y3 = y + sa * len * 0.55f + droop
-            val rib = Path().apply { moveTo(x, y); cubicTo(x1, y1, x2, y2, x3, y3) }
-            d.drawPath(rib, if (dead) deadWood.dark else t.c[1], style = Stroke(0.55f + 0.04f * len, cap = StrokeCap.Round))
-            val dark = Path(); val mid = Path(); val light = Path()
-            val m = (len / 1.8f).toInt().coerceIn(6, 18)
+        fun frond(x: Float, y: Float, deg: Float, len: Float, t: Foliage.Tones, lit: Float, leaf: Float, wid: Float, bend: Float = 1.6f, dry: Boolean = false) {
+            val th0 = Math.toRadians(deg.toDouble()).toFloat()
+            val sign = if (cos(th0) >= 0f) 1f else -1f
+            val steps = 22
+            val total = bend * 1.3f * (0.45f + 0.55f * kotlin.math.abs(cos(th0))) + (if (thirsty) 0.35f else 0f)
+            val dt = len / steps
+            val xs = FloatArray(steps + 1); val ys = FloatArray(steps + 1); val an = FloatArray(steps + 1)
+            var th = th0; var px = x; var py = y
+            xs[0] = px; ys[0] = py; an[0] = th
+            for (i in 1..steps) {
+                th += sign * total * (0.4f + 1.2f * i / steps) / steps
+                px += cos(th) * dt; py += sin(th) * dt
+                xs[i] = px; ys[i] = py; an[i] = th
+            }
+            val ribCol = if (dry) deadWood.dark else t.c[1]
+            for (i in 0 until steps) {
+                val f = i / steps.toFloat()
+                d.drawLine(ribCol, Offset(xs[i], ys[i]), Offset(xs[i + 1], ys[i + 1]), strokeWidth = (0.35f + 0.9f * (1f - f)) * (0.6f + len / 60f), cap = StrokeCap.Round)
+            }
+            val paths = List(5) { Path() }
             with(Foliage) {
-                for (k in 0 until m) {
-                    val f = 0.1f + 0.88f * k / (m - 1f)
-                    val p = cubicAt(f, x, y, x1, y1, x2, y2, x3, y3)
-                    val q = cubicAt(minOf(f + 0.03f, 1f), x, y, x1, y1, x2, y2, x3, y3)
-                    val th = atan2(q.y - p.y + 0.001f, q.x - p.x)
-                    val ll = leaflet * (0.5f + 0.75f * sin(PI.toFloat() * (0.15f + 0.8f * f)))
-                    listOf(-1f, 1f).forEach { sd ->
-                        val ax = cos(th + sd * 1.05f); val ay = sin(th + sd * 1.05f) + 0.55f
-                        val ang = atan2(ay, ax)
-                        val up = ay < 0.1f
-                        val tone = ((if (lit > 0.25f) 2 else 1) + (if (up) 1 else 0)).coerceAtMost(3)
-                        val target = when (tone) { 1 -> dark; 2 -> mid; else -> light }
-                        target.leaf(p.x + ax * ll * 0.35f, p.y + ay * ll * 0.35f, ang, ll, wid)
+                for (i in 2..steps) {
+                    if (dry && i % 2 == 1) continue
+                    val f = i / steps.toFloat()
+                    val ll = leaf * (0.3f + 0.95f * sin(PI.toFloat() * f.coerceIn(0.08f, 0.96f))) * (1f - 0.15f * f)
+                    for (side in listOf(-1f, 1f)) {
+                        val vx = cos(an[i] + side * 1.15f); val vy = sin(an[i] + side * 1.15f) + 0.5f
+                        val ang = atan2(vy, vx)
+                        val up = vy < 0.1f
+                        val base = if (lit > 0.3f) 3 else if (lit > -0.3f) 2 else 1
+                        val tone = (base + (if (up) 1 else 0)).coerceIn(1, 4)
+                        paths[tone].leaf(xs[i] + cos(ang) * ll * 0.45f, ys[i] + sin(ang) * ll * 0.45f, ang, ll, wid)
                     }
                 }
             }
-            d.drawPath(dark, t.c[1]); d.drawPath(mid, t.c[2]); d.drawPath(light, t.c[3])
+            for (i in 1..4) d.drawPath(paths[i], t.c[i])
         }
 
-        /** Coqueiro (frutos) e palmeira-real (flores): tronco nu, topo de fronda e cachos embaixo. */
+        /** Tronco de palmeira: afunila, alarga na base, anéis em arco e um fio de luz acompanhando a curva. */
+        fun palmTrunk(x0: Float, y0: Float, x1: Float, y1: Float, w0: Float, w1: Float, swell: Float, bend: Float, pal: Leaf, rings: Float) {
+            val cxm = (x0 + x1) / 2 + bend; val cym = (y0 + y1) / 2
+            fun pt(t: Float): Offset { val u = 1 - t; return Offset(u * u * x0 + 2 * u * t * cxm + t * t * x1, u * u * y0 + 2 * u * t * cym + t * t * y1) }
+            fun wd(t: Float): Float { val b = 1 - t; return (w0 + (w1 - w0) * t) * (1f + swell * sin(PI.toFloat() * t)) * (1f + 0.4f * b * b * b * b * b * b) }
+            val n = 24
+            val left = ArrayList<Offset>(); val right = ArrayList<Offset>(); val mid = ArrayList<Offset>()
+            for (i in 0..n) {
+                val t = i / n.toFloat()
+                val p = pt(t); val q = pt(minOf(t + 0.02f, 1f)); val o = pt(maxOf(t - 0.02f, 0f))
+                val dx = q.x - o.x; val dy = q.y - o.y; val l = kotlin.math.hypot(dx, dy).coerceAtLeast(0.001f)
+                val nx = dy / l; val ny = -dx / l
+                val w = wd(t) / 2
+                left += Offset(p.x + nx * w, p.y + ny * w); right += Offset(p.x - nx * w, p.y - ny * w)
+                mid += Offset(p.x + nx * w * 0.35f, p.y + ny * w * 0.35f)
+            }
+            val body = Path().apply {
+                moveTo(left[0].x, left[0].y)
+                left.drop(1).forEach { lineTo(it.x, it.y) }
+                right.reversed().forEach { lineTo(it.x, it.y) }
+                close()
+            }
+            val minX = (left + right).minOf { it.x }; val maxX = (left + right).maxOf { it.x }
+            d.drawPath(body, Brush.horizontalGradient(listOf(pal.light, pal.mid, pal.dark), minX, maxX))
+            if (tropical) d.drawPath(body, lerp(pal.dark, Color.Black, 0.5f).copy(alpha = 0.5f), style = Stroke(0.4f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            // anéis: arcos que passam de um lado ao outro, curvados para baixo
+            var tt = 0.06f
+            while (tt < 0.97f) {
+                val i = (tt * n).toInt().coerceIn(1, n - 1)
+                val a = left[i]; val b = right[i]
+                val mx = (a.x + b.x) / 2; val my = (a.y + b.y) / 2 + 0.9f
+                d.drawPath(Path().apply { moveTo(a.x, a.y); quadraticTo(mx, my, b.x, b.y) }, pal.dark.copy(alpha = 0.45f), style = Stroke(0.42f, cap = StrokeCap.Round))
+                tt += rings
+            }
+            d.drawPath(Path().apply { mid.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }, pal.light.copy(alpha = 0.5f), style = Stroke(0.55f, cap = StrokeCap.Round))
+        }
+
+        /** Coqueiro (frutos) e palmeira-real (flores): tronco nu, coroa de frondas em arco e cachos embaixo. */
         fun palm(coco: Boolean) {
-            val th = (if (coco) 58f else 64f) * s
+            val th = (if (coco) 56f else 64f) * s
             val topX = 50f + (if (coco) 5f else 0f) * s; val topY = GROUND - th
             val wood = if (dead) deadWood else if (coco) bark else paleBark
-            val w0 = (if (coco) 5f else 4.6f) * s + 1.8f; val w1 = w0 * (if (coco) 0.62f else 0.78f)
-            val bend = (if (coco) 8f else 0.8f) * s
-            trunk(50f, GROUND - 1f, topX, topY, w0, w1, wood, bend = bend)
-            // anéis do tronco
-            val mx = (50f + topX) / 2 + bend
-            val rings = (th / 4.2f).toInt()
-            for (i in 1 until rings) {
-                val f = i / rings.toFloat(); val u = 1 - f
-                val px = u * u * 50f + 2 * u * f * mx + f * f * topX
-                val py = u * u * (GROUND - 1f) + 2 * u * f * ((GROUND - 1f + topY) / 2) + f * f * topY
-                val ww = (w0 + (w1 - w0) * f) / 2
-                d.drawLine(wood.dark.copy(alpha = 0.42f), Offset(px - ww, py), Offset(px + ww * 0.9f, py + 0.5f), strokeWidth = 0.4f, cap = StrokeCap.Round)
+            val w0 = (if (coco) 4.6f else 4.4f) * s + 1.8f; val w1 = w0 * (if (coco) 0.66f else 0.8f)
+            palmTrunk(50f, GROUND - 1f, topX, topY, w0, w1, if (coco) 0f else 0.1f, (if (coco) 8f else 0.5f) * s, wood, if (coco) 0.065f else 0.09f)
+            val tones = if (dead) Foliage.tones(deadWood.light, deadWood.mid, deadWood.dark) else Foliage.tones(g.light, g.mid, g.dark)
+            val base = (if (coco) 28f else 30f) * s + 3f
+            fun rad(a: Float) = Math.toRadians(a.toDouble())
+            fun litOf(a: Float) = (-cos(rad(a)) * 0.6 - sin(rad(a)) * 0.5).toFloat()
+            // direção, comprimento relativo, curvatura
+            class F(val deg: Float, val len: Float, val bend: Float)
+            val back = if (dead) emptyList() else if (coco) listOf(F(-98f, 0.8f, 0.3f), F(-124f, 0.95f, 1.1f), F(-58f, 0.95f, 1.1f))
+            else listOf(F(-99f, 0.95f, 0.3f), F(-122f, 1.0f, 0.8f), F(-58f, 1.0f, 0.8f), F(-142f, 1.05f, 1.2f), F(-38f, 1.05f, 1.2f))
+            val front = when {
+                dead -> listOf(F(-120f, 0.7f, 3.0f), F(-60f, 0.7f, 3.0f), F(-165f, 0.65f, 3.0f), F(-15f, 0.65f, 3.0f), F(-90f, 0.55f, 3.0f))
+                coco -> listOf(F(-158f, 1.0f, 1.9f), F(-22f, 1.0f, 1.9f), F(-180f, 0.85f, 1.6f), F(0f, 0.85f, 1.6f), F(150f, 0.6f, 0.9f), F(30f, 0.6f, 0.9f))
+                else -> listOf(F(-166f, 1.0f, 1.7f), F(-14f, 1.0f, 1.7f), F(-180f, 0.8f, 1.2f), F(0f, 0.8f, 1.2f), F(145f, 0.55f, 0.8f), F(35f, 0.55f, 0.8f))
             }
-            val tones = Foliage.tones(g.light, g.mid, g.dark)
-            val len = (if (coco) 29f else 31f) * s + 2f
-            val count = (if (stage >= 4) 11 else if (stage == 3) 9 else 7).let { if (health == 1) it - 1 else if (health == 2) it - 3 else it }
-            val angles = List(count) { i ->
-                val f = i / (count - 1f)
-                -168f + 156f * f + (r.nextFloat() - 0.5f) * 10f
-            }.let { up -> if (coco) up + listOf(18f, 162f) else up + listOf(24f, 156f) }
-            val ordered = angles.sortedByDescending { kotlin.math.abs(sin(Math.toRadians(it.toDouble()))) }
-            val (back, front) = ordered.partition { sin(Math.toRadians(it.toDouble())) < -0.45 }
-            fun draw(list: List<Float>) = list.forEach { a ->
-                val lit = -(cos(Math.toRadians(a.toDouble())).toFloat() * 0.6f) - sin(Math.toRadians(a.toDouble())).toFloat() * 0.5f
-                frond(topX, topY, a, len * (0.88f + r.nextFloat() * 0.24f), tones, lit, (if (coco) 6.4f else 5.6f) * (0.75f + 0.25f * s), if (coco) 0.95f else 0.8f)
+            val keepBack = when { stage >= 4 -> back.size; stage == 3 -> (back.size - 1).coerceAtLeast(2); else -> 2 }
+            val keepFront = when { stage >= 4 -> front.size; stage == 3 -> front.size - 2; else -> 2 }.let { if (health == 1) it - 1 else if (health == 2) it - 2 else it }.coerceAtLeast(2)
+            val leaflet = (if (coco) 7.2f else 6.4f) * (0.6f + 0.4f * s)
+            fun draw(list: List<F>) = list.forEach { f ->
+                val a = f.deg + (r.nextFloat() - 0.5f) * 8f
+                frond(topX, topY, a, base * f.len * (0.94f + r.nextFloat() * 0.12f), tones, litOf(a), leaflet, if (coco) 1.15f else 1.0f, f.bend, dry = dead)
             }
-            if (dead) {
-                val dry = Foliage.tones(deadWood.light, deadWood.mid, deadWood.dark)
-                val hang = listOf(112f, 138f, 160f, 68f, 42f, 20f)
-                hang.forEachIndexed { i, a -> frond(topX, topY - 1f, a, len * (0.62f + 0.06f * (i % 3)), dry, 0f, 3.4f, 0.6f) }
-                return
+            draw(back.take(keepBack))
+            // coração da coroa, folha nova em pé e restos de frondas velhas
+            if (!dead) {
+                leaf(topX, topY + 1.5f, 11f * s + 3f, 1.7f, 3f, Leaf(g.light, g.light, g.mid), vein = false)
+                d.drawOval(g.dark, Offset(topX - 2.6f, topY - 1.4f), Size(5.2f, 4f))
+                if (coco) listOf(-1f, 1f).forEach { sd -> limb(topX + sd * 0.8f, topY + 1f, topX + sd * 4.2f, topY + 6f * s + 2f, 1.5f, 0.7f, bark, bend = sd * 0.8f) }
             }
-            draw(back)
-            if (!coco) {
-                // coroa verde lisa sob as frondas
-                val cw = w1 + 1.6f
+            if (!coco && !dead) {
+                // coroa verde lisa sob as frondas, com um anel claro na base
+                val cw = w1 + 1.8f; val chh = 11f * s + 4f
                 d.drawRoundRect(
                     Brush.horizontalGradient(listOf(g.light, g.mid, g.dark), topX - cw / 2, topX + cw / 2),
-                    Offset(topX - cw / 2, topY), Size(cw, 9f * s + 3f), androidx.compose.ui.geometry.CornerRadius(cw / 2),
+                    Offset(topX - cw / 2, topY + 0.5f), Size(cw, chh), androidx.compose.ui.geometry.CornerRadius(cw / 2.3f),
                 )
+                d.drawLine(g.light.copy(alpha = 0.8f), Offset(topX - cw / 2 + 0.3f, topY + chh + 0.3f), Offset(topX + cw / 2 - 0.3f, topY + chh + 0.3f), strokeWidth = 0.6f, cap = StrokeCap.Round)
             }
             if (blooming) {
                 if (coco) {
                     val n = if (peak) 5 else 2
                     repeat(n) { i ->
-                        val fx = topX + (i - (n - 1) / 2f) * 2.6f; val fy = topY + 3f + (i % 2) * 1.4f
-                        if (tropical) fruit(fx, fy, 2.1f, 2.4f, c(0xFFE27A), c(0xE0801C), stem = false)
-                        else fruit(fx, fy, 2.1f, 2.4f, c(0xD4DC86), c(0x6E8A2C), stem = false)
+                        val fx = topX + (i - (n - 1) / 2f) * 2.7f; val fy = topY + 4.5f + (i % 2) * 1.5f
+                        if (tropical) fruit(fx, fy, 2.2f, 2.5f, c(0xFFE27A), c(0xE0801C), stem = false)
+                        else fruit(fx, fy, 2.2f, 2.5f, c(0xD4DC86), c(0x6E8A2C), stem = false)
                     }
                 } else {
                     val n = if (peak) 5 else 2
                     val cream = if (tropical) c(0xFFE38A) else c(0xF2E8C4)
+                    val sy = topY + 11f * s + 4f
                     repeat(n) { i ->
                         val f = if (n == 1) 0f else i / (n - 1f) - 0.5f
-                        val sx = topX + f * 5f; val sy = topY + 9f * s + 3f
-                        val hang = Path().apply { moveTo(sx, sy); cubicTo(sx + f * 6f, sy + 4f, sx + f * 9f, sy + 9f, sx + f * 11f, sy + 13f * s + 3f) }
-                        d.drawPath(hang, cream.copy(alpha = 0.55f), style = Stroke(2.6f, cap = StrokeCap.Round))
-                        d.drawPath(hang, cream, style = Stroke(1.2f, cap = StrokeCap.Round))
-                        repeat(6) { k -> val q = cubicAt(k / 5f, sx, sy, sx + f * 6f, sy + 4f, sx + f * 9f, sy + 9f, sx + f * 11f, sy + 13f * s + 3f); d.drawCircle(lerp(cream, Color.White, 0.5f), 0.55f, Offset(q.x + (k % 2 - 0.5f) * 1.4f, q.y)) }
+                        val sx = topX + f * 4f
+                        val ex = sx + f * 9f; val ey = sy + 12f * s + 3f
+                        val hang = Path().apply { moveTo(sx, sy); cubicTo(sx + f * 3f, sy + 3f, ex - f * 2f, ey - 4f, ex, ey) }
+                        d.drawPath(hang, lerp(cream, Color(0xFF8A7A50), 0.4f), style = Stroke(0.7f, cap = StrokeCap.Round))
+                        repeat(7) { k ->
+                            val q = cubicAt(k / 6f, sx, sy, sx + f * 3f, sy + 3f, ex - f * 2f, ey - 4f, ex, ey)
+                            val sdx = if (k % 2 == 0) -1f else 1f
+                            d.drawLine(cream, Offset(q.x, q.y), Offset(q.x + sdx * (1.7f - k * 0.1f), q.y + 1.1f), strokeWidth = 0.55f, cap = StrokeCap.Round)
+                            d.drawCircle(lerp(cream, Color.White, 0.6f), 0.4f, Offset(q.x + sdx * (1.7f - k * 0.1f), q.y + 1.1f))
+                        }
                     }
                 }
             }
-            draw(front)
+            draw(front.take(keepFront))
         }
-
 
         // --- flores novas: tulipas, lavanda, hortênsias, papoulas e orquídeas ---
 

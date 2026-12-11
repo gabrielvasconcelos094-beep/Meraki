@@ -72,6 +72,16 @@ class PixelPreviewTest {
         compose.onRoot().captureRoboImage("build/preview/species3.png")
     }
 
+    @Test fun newTreesPixelBig() {
+        val keys = listOf("coqueiro", "palmeira_real", "salgueiro", "carvalho", "cerejeira", "coqueiro")
+        compose.setContent {
+            PixelArt("trees-big", SpeciesArt.W * 3, SpeciesArt.H * 2, Modifier.fillMaxSize().background(Color(0xFFFBF3DC))) {
+                keys.forEachIndexed { i, k -> SpeciesArt.draw(this, (i % 3) * SpeciesArt.W, (i / 3 + 1) * SpeciesArt.H, SpeciesLook(k, if (i == 5) 3 else 4, 0, 5L + i)) }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/preview/new-trees-pixel.png")
+    }
+
     @Test fun plantSheet() {
         val colors = ProjectPalette.all
         compose.setContent {
