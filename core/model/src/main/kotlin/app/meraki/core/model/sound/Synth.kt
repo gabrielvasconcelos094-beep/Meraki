@@ -514,6 +514,7 @@ class SoundMixer(private val sr: Int = Synth.SAMPLE_RATE, private val seed: Long
     private val layerStep = 1f / (sr * 1.5f)
 
     /** Define as camadas e o volume geral (0–100). Sons novos entram do silêncio; os que saem se apagam. */
+    @Synchronized
     fun set(layers: List<SoundLayer>, masterVolume: Int) {
         master = SoundMix.gain(masterVolume).coerceAtLeast(0.02f) * 1.3f
         val wanted = SoundMix.clean(layers)
@@ -528,6 +529,7 @@ class SoundMixer(private val sr: Int = Synth.SAMPLE_RATE, private val seed: Long
     }
 
     /** Leva o fade global a [target] (0 = mudo, 1 = pleno) em [seconds]. */
+    @Synchronized
     fun fadeTo(target: Float, seconds: Float) {
         fadeTarget = target
         fadeStep = if (seconds <= 0f) 1f else abs(target - fade) / (seconds * sr).coerceAtLeast(1f)
@@ -535,8 +537,9 @@ class SoundMixer(private val sr: Int = Synth.SAMPLE_RATE, private val seed: Long
     }
 
     /** Verdadeiro quando o fade chegou a zero (o motor pode parar). */
-    val silent: Boolean get() = fade <= 0.0005f && fadeTarget <= 0f
+    val silent: Boolean @Synchronized get() = fade <= 0.0005f && fadeTarget <= 0f
 
+    @Synchronized
     fun render(out: FloatArray, count: Int = out.size) {
         for (i in 0 until count) {
             if (fade != fadeTarget) {

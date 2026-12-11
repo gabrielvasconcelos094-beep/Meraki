@@ -44,6 +44,7 @@ object Focus {
     internal const val CHANNEL_RUNNING = "focus_running"
     private const val CHANNEL_DONE = "focus_done"
     internal const val NOTIF_ID = 4201
+    private const val NOTIF_DONE_ID = 4202
     private const val POLICY_VERSION = 2
     private val conditionId: Uri = Uri.parse("meraki://focus")
 
@@ -277,7 +278,8 @@ object Focus {
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
             .build()
-        runCatching { NotificationManagerCompat.from(ctx).notify(NOTIF_ID, n) }
+        // id próprio: o do foco em andamento pertence ao serviço de som, que some quando o som acaba
+        runCatching { NotificationManagerCompat.from(ctx).notify(NOTIF_DONE_ID, n) }
     }
 }
 

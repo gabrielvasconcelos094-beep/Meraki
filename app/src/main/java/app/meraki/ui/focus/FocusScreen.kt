@@ -221,7 +221,6 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
                 Focus.start(ctx, minutes, t?.practiceId, t?.projectId, t?.label ?: ctx.getString(R.string.focus_title), data.settings.silenceOnFocus)
                 repo.updateSettings { it.copy(focusMinutes = minutes) }
                 state = Focus.state(ctx); justDone = null
-                Ambience.stop(ctx) // encerra a prévia
                 startSound(state?.endsAt)
             }, Modifier.fillMaxWidth(), icon = PixelIcons.Play)
         } else {

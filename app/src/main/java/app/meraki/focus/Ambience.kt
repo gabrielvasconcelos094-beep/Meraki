@@ -36,19 +36,24 @@ object Ambience {
     private const val FADE_OUT = 1.5f
     private const val PREVIEW_LIMIT_MS = 10 * 60_000L
 
-    private val lock = Object()
-    private var thread: Thread? = null
-    private var mixer: SoundMixer? = null
-    private var plan: SoundPlan? = null
-    @Volatile private var wantStop = false
-    @Volatile private var held = false
+    /** Uma execução do som: tem a sua mistura e as suas bandeiras, para que uma nova nunca se confunda com a que está acabando. */
+    private class Run(val mixer: SoundMixer, @Volatile var plan: SoundPlan) {
+        @Volatile var stopping = false
+        @Volatile var held = false
+        val lock = Object()
+        var thread: Thread? = null
+        fun wake() = synchronized(lock) { lock.notifyAll() }
+    }
+
+    private var current: Run? = null
     private var appCtx: Context? = null
 
-    /** Há som tocando (ou a caminho do silêncio)? */
-    val active: Boolean @Synchronized get() = thread?.isAlive == true && !wantStop
+    /** Há som tocando (ou prestes a tocar)? */
+    val active: Boolean @Synchronized get() = current?.let { !it.stopping && it.thread?.isAlive == true } == true
 
     /** Nomes dos sons em uso, para a notificação. */
-    fun summary(ctx: Context): String = (plan?.layers ?: emptyList()).mapNotNull { Sound.byKey(it.key) }.joinToString(" · ") { ctx.getString(soundName(it)) }
+    @Synchronized
+    fun summary(ctx: Context): String = (current?.plan?.layers ?: emptyList()).mapNotNull { Sound.byKey(it.key) }.joinToString(" · ") { ctx.getString(soundName(it)) }
 
     /** Inicia ou atualiza o ambiente. Chamar com o app aberto (toque do usuário). */
     @Synchronized
@@ -56,51 +61,59 @@ object Ambience {
         val app = ctx.applicationContext
         appCtx = app
         if (newPlan.layers.isEmpty()) { stop(app); return }
-        plan = newPlan.copy(stopAt = newPlan.stopAt ?: (System.currentTimeMillis() + PREVIEW_LIMIT_MS))
-        val running = thread?.isAlive == true && !wantStop
-        if (running) { mixer?.let { it.set(newPlan.layers, newPlan.master); it.fadeTo(1f, 0.4f) }; return }
-        wantStop = false; held = false
-        val m = SoundMixer(seed = System.nanoTime()).also { it.set(newPlan.layers, newPlan.master); it.fadeTo(1f, FADE_IN) }
-        mixer = m
+        val plan = newPlan.copy(stopAt = newPlan.stopAt ?: (System.currentTimeMillis() + PREVIEW_LIMIT_MS))
+        current?.takeIf { !it.stopping && it.thread?.isAlive == true }?.let { run ->
+            run.plan = plan
+            run.mixer.set(plan.layers, plan.master); run.mixer.fadeTo(1f, 0.4f)
+            return
+        }
+        // uma execução que está se apagando termina sozinha; a nova é independente dela
+        current?.let { it.stopping = true; it.mixer.fadeTo(0f, FADE_OUT); it.wake() }
+        val m = SoundMixer(seed = System.nanoTime()).also { it.set(plan.layers, plan.master); it.fadeTo(1f, FADE_IN) }
+        val run = Run(m, plan)
+        current = run
         runCatching { ContextCompat.startForegroundService(app, Intent(app, AmbienceService::class.java)) }
-        thread = Thread({ loop(app, m) }, "meraki-ambience").also { it.isDaemon = true; it.start() }
+        run.thread = Thread({ loop(app, run) }, "meraki-ambience").also { it.isDaemon = true; it.start() }
     }
 
     /** Atualiza camadas e volumes sem reiniciar. */
     @Synchronized
     fun update(layers: List<SoundLayer>, master: Int) {
-        val p = plan ?: return
-        plan = p.copy(layers = layers, master = master)
+        val run = current?.takeIf { !it.stopping } ?: return
+        run.plan = run.plan.copy(layers = layers, master = master)
         if (layers.isEmpty()) { stop(appCtx ?: return); return }
-        mixer?.set(layers, master)
+        run.mixer.set(layers, master)
     }
 
     /** Baixa o som em ~1,5 s e encerra tudo (linha, áudio, serviço). Pode ser chamado a qualquer hora. */
     @Synchronized
     fun stop(ctx: Context) {
-        appCtx = ctx.applicationContext
-        if (thread?.isAlive != true) { runCatching { ctx.applicationContext.stopService(Intent(ctx.applicationContext, AmbienceService::class.java)) }; return }
-        wantStop = true
-        mixer?.fadeTo(0f, FADE_OUT)
-        synchronized(lock) { lock.notifyAll() }
+        val app = ctx.applicationContext
+        appCtx = app
+        val run = current
+        if (run == null || run.thread?.isAlive != true) { runCatching { app.stopService(Intent(app, AmbienceService::class.java)) }; return }
+        run.stopping = true
+        run.mixer.fadeTo(0f, FADE_OUT)
+        run.wake()
     }
 
     /** Tira o som por um tempo (outro app pediu o áudio), sem encerrar. */
-    private fun hold(on: Boolean) {
-        held = on
-        mixer?.fadeTo(if (on) 0f else 1f, if (on) 0.6f else FADE_IN)
-        if (!on) synchronized(lock) { lock.notifyAll() }
+    private fun hold(run: Run, on: Boolean) {
+        run.held = on
+        run.mixer.fadeTo(if (on) 0f else 1f, if (on) 0.6f else FADE_IN)
+        if (!on) run.wake()
     }
 
-    private fun loop(app: Context, m: SoundMixer) {
+    private fun loop(app: Context, run: Run) {
+        val m = run.mixer
         val am = app.getSystemService(AudioManager::class.java)
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attrs)
             .setOnAudioFocusChangeListener { change ->
                 when (change) {
-                    AudioManager.AUDIOFOCUS_LOSS -> synchronized(this) { stop(app) }
-                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> hold(true)
-                    AudioManager.AUDIOFOCUS_GAIN -> hold(false)
+                    AudioManager.AUDIOFOCUS_LOSS -> stopRun(app, run)
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> hold(run, true)
+                    AudioManager.AUDIOFOCUS_GAIN -> hold(run, false)
                 }
             }.build()
         val sr = Synth.SAMPLE_RATE
@@ -112,21 +125,21 @@ object Ambience {
                 .setBufferSizeInBytes(maxOf(minBuf, chunk * 2 * 4)).setTransferMode(AudioTrack.MODE_STREAM)
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING).build()
         }.getOrNull()
-        if (track == null) { finish(app); return }
+        if (track == null) { finish(app, run); return }
         runCatching { am.requestAudioFocus(focus) }
-        val noisy = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { stop(app) } }
+        val noisy = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { stopRun(app, run) } }
         runCatching { ContextCompat.registerReceiver(app, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED) }
         val f = FloatArray(chunk); val s = ShortArray(chunk)
         try {
             track.play()
             while (true) {
-                val limit = plan?.stopAt
-                if (limit != null && System.currentTimeMillis() > limit + 2_000 && !wantStop) { synchronized(this) { stop(app) } }
-                if (wantStop && m.silent) break
-                if (held && m.silent) {
+                val limit = run.plan.stopAt
+                if (limit != null && System.currentTimeMillis() > limit + 2_000 && !run.stopping) stopRun(app, run)
+                if (run.stopping && m.silent) break
+                if (run.held && m.silent) {
                     track.pause()
-                    synchronized(lock) { while (held && !wantStop) lock.wait(1000) }
-                    if (wantStop) break
+                    synchronized(run.lock) { while (run.held && !run.stopping) run.lock.wait(1000) }
+                    if (run.stopping) { if (m.silent) break }
                     track.play()
                 }
                 m.render(f)
@@ -138,13 +151,21 @@ object Ambience {
             runCatching { track.stop() }; runCatching { track.release() }
             runCatching { am.abandonAudioFocusRequest(focus) }
             runCatching { app.unregisterReceiver(noisy) }
-            finish(app)
+            finish(app, run)
         }
     }
 
+    /** Pede o fim de uma execução específica (foco de áudio perdido, fones desligados, tempo esgotado). */
     @Synchronized
-    private fun finish(app: Context) {
-        thread = null; mixer = null; wantStop = false; held = false
+    private fun stopRun(app: Context, run: Run) {
+        if (run === current) stop(app) else { run.stopping = true; run.mixer.fadeTo(0f, FADE_OUT); run.wake() }
+    }
+
+    /** Fim de uma execução: só limpa o estado e o serviço se ela ainda é a atual. */
+    @Synchronized
+    private fun finish(app: Context, run: Run) {
+        if (current !== run) return
+        current = null
         runCatching { app.stopService(Intent(app, AmbienceService::class.java)) }
     }
 
