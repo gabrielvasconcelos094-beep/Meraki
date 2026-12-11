@@ -15,17 +15,16 @@ import kotlin.math.floor
 
 /**
  * Gravações em laço dos ambientes (OGG Vorbis mono, 48 kHz, em `res/raw`, ~150 KB cada). O arquivo é
- * decodificado uma vez pelo decodificador do próprio Android e o PCM fica em memória (~2,5 MB por som,
- * só dos que foram usados). Arquivo ausente ou que não decodifica vira silêncio.
+ * decodificado pelo decodificador do próprio Android; o laço pronto fica em memória (~2,5 MB por som)
+ * no `LoopCache` da [Ambience]. Arquivo ausente ou que não decodifica vira silêncio.
  */
 class AmbienceSamples(context: Context) : SampleProvider {
     private val res = context.applicationContext.resources
-    private val cache = HashMap<Sound, FloatArray?>()
 
-    @Synchronized
-    override fun load(sound: Sound): FloatArray? = cache.getOrPut(sound) {
-        val id = rawId(sound) ?: return@getOrPut null
-        runCatching { res.openRawResource(id).use { OggDecoder.decode(it.readBytes(), Synth.SAMPLE_RATE) } }.getOrNull()
+    /** Decodifica o arquivo (centenas de ms): o chamador guarda o resultado, ver `LoopCache`. */
+    override fun load(sound: Sound): FloatArray? {
+        val id = rawId(sound) ?: return null
+        return runCatching { res.openRawResource(id).use { OggDecoder.decode(it.readBytes(), Synth.SAMPLE_RATE) } }.getOrNull()
     }
 
     companion object {

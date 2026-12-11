@@ -24,10 +24,11 @@ object Synth {
     /** Taxa das gravações fornecidas (48 kHz); toda a cadeia de áudio usa a mesma. */
     const val SAMPLE_RATE = 48_000
 
-    fun create(sound: Sound, seed: Long, sr: Int = SAMPLE_RATE, samples: SampleProvider = SampleProvider.None): Voice {
+    /** Pode bloquear (carregar e decodificar a gravação, se ainda não está no [loops]): nunca chamar na tela. */
+    fun create(sound: Sound, seed: Long, sr: Int = SAMPLE_RATE, loops: LoopCache = LoopCache(SampleProvider.None, sr)): Voice {
         if (sound.sampled) {
-            val data = samples.load(sound)
-            return if (data == null || data.isEmpty()) SilentVoice else SampleVoice(SampleLoop.prepare(data, sr), Rng(seed))
+            val data = loops.get(sound)
+            return if (data == null || data.isEmpty()) SilentVoice else SampleVoice(data, Rng(seed))
         }
         return when (sound) {
             Sound.Birds -> object : Voice() {
@@ -37,6 +38,39 @@ object Synth {
             else -> SilentVoice
         }
     }
+}
+
+/**
+ * Laços já preparados ([SampleLoop.prepare]) em memória, no máximo [capacity] (o menos usado sai).
+ * Carregar uma gravação (decodificar + preparar) leva centenas de milissegundos: [get] faz isso uma
+ * vez por som, mesmo com vários pedidos ao mesmo tempo, e **só deve ser chamado fora da tela e do
+ * áudio**; [peek] nunca bloqueia. Falha ao carregar não é guardada (vale tentar de novo).
+ */
+class LoopCache(private val source: SampleProvider, private val sr: Int = Synth.SAMPLE_RATE, private val capacity: Int = 8) {
+    private val loops = object : LinkedHashMap<Sound, FloatArray?>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Sound, FloatArray?>?) = size > capacity
+    }
+    private val locks = Sound.entries.associateWith { Any() }
+
+    /** O laço pronto, ou nulo se ainda não foi carregado (ou se não existe). */
+    fun peek(sound: Sound): FloatArray? = synchronized(loops) { loops[sound] }
+
+    fun has(sound: Sound): Boolean = synchronized(loops) { loops.containsKey(sound) }
+
+    /** O laço pronto; carrega se preciso. Nulo se a gravação não existe ou falhou. */
+    fun get(sound: Sound): FloatArray? {
+        synchronized(loops) { if (loops.containsKey(sound)) return loops[sound] }
+        synchronized(locks.getValue(sound)) {
+            synchronized(loops) { if (loops.containsKey(sound)) return loops[sound] }
+            val data = runCatching { source.load(sound) }.getOrNull()
+            val loop = if (data == null || data.isEmpty()) null else SampleLoop.prepare(data, sr)
+            if (loop != null) synchronized(loops) { loops[sound] = loop } // falha não fica guardada: da próxima vez tenta de novo
+            return loop
+        }
+    }
+
+    /** Deixa os [sounds] prontos (para quando o usuário escolher um deles). */
+    fun warm(sounds: Collection<Sound>) { sounds.filter { it.sampled }.forEach { get(it) } }
 }
 
 /** Um gerador de som: [next] devolve a próxima amostra. */
@@ -242,7 +276,12 @@ internal class BirdsVoice(private val sr: Int, private val rng: Rng, birds: Int,
  * transição de ~1,5 s no volume. Protegida por trava: a tela muda a mistura enquanto a linha de
  * áudio a toca.
  */
-class SoundMixer(private val sr: Int = Synth.SAMPLE_RATE, private val seed: Long = 1L, private val samples: SampleProvider = SampleProvider.None) {
+class SoundMixer(
+    private val sr: Int = Synth.SAMPLE_RATE,
+    private val seed: Long = 1L,
+    samples: SampleProvider = SampleProvider.None,
+    private val loops: LoopCache = LoopCache(samples, sr),
+) {
     private class Active(val sound: Sound, val voice: Voice, var gain: Float, var target: Float)
 
     private val active = ArrayList<Active>()
@@ -251,22 +290,40 @@ class SoundMixer(private val sr: Int = Synth.SAMPLE_RATE, private val seed: Long
     private var fadeTarget = 0f
     private var fadeStep = 0f
     private var salt = 0L
-    private val layerStep = 1f / (sr * 1.5f)
+    @Volatile private var layerStep = 1f / (sr * DEFAULT_RAMP)
 
-    /** Define as camadas e o volume geral (0–100). Sons novos entram do silêncio; os que saem se apagam. */
-    @Synchronized
-    fun set(layers: List<SoundLayer>, masterVolume: Int) {
-        master = SoundMix.gain(masterVolume).coerceAtLeast(0.02f) * 1.3f
+    /**
+     * Define as camadas e o volume geral (0–100). Sons novos entram do silêncio e os que saem se apagam,
+     * em [ramp] segundos. As gravações são carregadas **antes** de pegar a trava, para que o áudio
+     * (que usa a mesma trava em [render]) nunca espere uma decodificação; quem chama na tela deve
+     * ter aquecido o [loops] antes (ver [prepare]).
+     */
+    fun set(layers: List<SoundLayer>, masterVolume: Int, ramp: Float = DEFAULT_RAMP) {
         val wanted = SoundMix.clean(layers)
-        for (a in active) a.target = 0f
+        val have = synchronized(this) { active.map { it.sound }.toSet() }
+        val fresh = HashMap<Sound, Voice>()
         for (l in wanted) {
             val sound = Sound.byKey(l.key) ?: continue
-            val g = SoundMix.gain(l.volume)
-            val existing = active.firstOrNull { it.sound == sound }
-            if (existing != null) existing.target = g
-            else active += Active(sound, Synth.create(sound, seed * 31 + sound.ordinal + (salt++) * 977, sr, samples), 0f, g)
+            if (sound !in have) fresh[sound] = Synth.create(sound, seed * 31 + sound.ordinal + (nextSalt()) * 977, sr, loops)
+        }
+        synchronized(this) {
+            master = SoundMix.gain(masterVolume).coerceAtLeast(0.02f) * 1.3f
+            layerStep = 1f / (sr * ramp.coerceAtLeast(0.02f))
+            for (a in active) a.target = 0f
+            for (l in wanted) {
+                val sound = Sound.byKey(l.key) ?: continue
+                val g = SoundMix.gain(l.volume)
+                val existing = active.firstOrNull { it.sound == sound }
+                if (existing != null) existing.target = g
+                else active += Active(sound, fresh[sound] ?: Synth.create(sound, seed * 31 + sound.ordinal + nextSalt() * 977, sr, loops), 0f, g)
+            }
         }
     }
+
+    /** Carrega, sem tocar, os sons das [layers]. Pode demorar: chamar fora da tela. */
+    fun prepare(layers: List<SoundLayer>) { loops.warm(SoundMix.clean(layers).mapNotNull { Sound.byKey(it.key) }) }
+
+    @Synchronized private fun nextSalt() = salt++
 
     /** Leva o fade global a [target] (0 = mudo, 1 = pleno) em [seconds]. */
     @Synchronized
@@ -297,4 +354,6 @@ class SoundMixer(private val sr: Int = Synth.SAMPLE_RATE, private val seed: Long
             out[i] = tanh(s * master * fade * 1.4f) * 0.9f
         }
     }
+
+    companion object { const val DEFAULT_RAMP = 1.5f }
 }

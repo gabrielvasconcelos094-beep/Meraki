@@ -116,6 +116,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.3 — botões do som mais rápidos e chuva nova (D-044 🟡)
+
+- Tocar num som não trava mais a tela nem espera: o carregamento sai da tela e do áudio, os sons do grupo à vista são preparados antes, a troca leva 0,3 s e o estado "tocando" vem do próprio motor de som.
+- A prévia não liga o serviço em primeiro plano (só a sessão de foco liga).
+- Chuva e chuva no telhado trocadas por gravações CC0 do OpenGameArt (`docs/sons.md`).
+
 ### 0.9.2 — sons em OGG, chuva corrigida, escolha de som e fonte pixel (D-044 🟡)
 
 - Os 12 loops passam de WAV (≈15 MB) para OGG (≈1,7 MB), decodificados no aparelho. Nivelamento refeito: mede só o que é audível, limita o pico e suaviza as gotas mais fortes (a chuva estourava).

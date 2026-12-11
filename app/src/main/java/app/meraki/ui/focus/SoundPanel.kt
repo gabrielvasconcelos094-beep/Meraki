@@ -50,6 +50,9 @@ fun SoundPanel(draft: SoundDraft, previewing: Boolean, onPreview: () -> Unit, au
     val c = Meraki.colors
     var group by remember { mutableStateOf(draft.layers.firstOrNull()?.let { Sound.byKey(it.key)?.group } ?: SoundGroup.Nature) }
     var full by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // deixa prontos, em segundo plano, os sons do grupo à vista: escolher um já toca sem espera
+    LaunchedEffect(group) { Ambience.warm(ctx, Sound.entries.filter { it.group == group }) }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
 

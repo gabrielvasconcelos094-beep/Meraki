@@ -13,10 +13,14 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.IBinder
+import java.util.concurrent.Executors
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import app.meraki.MainActivity
 import app.meraki.R
+import app.meraki.core.model.sound.LoopCache
 import app.meraki.core.model.sound.Sound
 import app.meraki.core.model.sound.SoundLayer
 import app.meraki.core.model.sound.SoundMixer
@@ -27,19 +31,24 @@ data class SoundPlan(val layers: List<SoundLayer>, val master: Int, val stopAt: 
 
 /**
  * Ambiente sonoro do foco (D-044, D-045). O som é sintetizado ([SoundMixer]) numa linha de execução
- * própria e entregue por um `AudioTrack` em modo de economia de energia. Um serviço em primeiro
+ * própria e entregue por um `AudioTrack` de buffer curto (resposta rápida ao toque). Um serviço em primeiro
  * plano do tipo mídia mantém o processo vivo com a tela apagada. Tudo que encerra o foco
  * (pausar, parar, concluir, alarme com o app fechado) chama [stop].
  */
 object Ambience {
     private const val FADE_IN = 2.0f
     private const val FADE_OUT = 1.5f
+    /** Troca de som e prévia: rápidas, para o toque responder na hora. */
+    private const val QUICK_FADE = 0.3f
+    private const val QUICK_RAMP = 0.3f
     private const val PREVIEW_LIMIT_MS = 10 * 60_000L
 
     /** Uma execução do som: tem a sua mistura e as suas bandeiras, para que uma nova nunca se confunda com a que está acabando. */
     private class Run(val mixer: SoundMixer, @Volatile var plan: SoundPlan) {
         @Volatile var stopping = false
         @Volatile var held = false
+        @Volatile var ramp = SoundMixer.DEFAULT_RAMP
+        @Volatile var service = false
         val lock = Object()
         var thread: Thread? = null
         fun wake() = synchronized(lock) { lock.notifyAll() }
@@ -47,33 +56,80 @@ object Ambience {
 
     private var current: Run? = null
     private var appCtx: Context? = null
+    private var loops: LoopCache? = null
+
+    /** Carrega e decodifica as gravações, uma de cada vez e fora da tela: tocar num botão nunca espera por isso. */
+    private val loader = Executors.newSingleThreadExecutor { r -> Thread(r, "meraki-ambience-load").also { it.isDaemon = true } }
+
+    private val activeState = MutableStateFlow(false)
+    /** Há som tocando (ou prestes a tocar)? Observável, para a tela não guardar uma cópia que fica velha. */
+    val activeFlow: StateFlow<Boolean> get() = activeState
 
     /** Há som tocando (ou prestes a tocar)? */
-    val active: Boolean @Synchronized get() = current?.let { !it.stopping && it.thread?.isAlive == true } == true
+    val active: Boolean @Synchronized get() = isActive()
+
+    private fun isActive() = current?.let { !it.stopping && it.thread?.isAlive == true } == true
+    private fun publish() { activeState.value = isActive() }
+
+    @Synchronized
+    private fun cache(app: Context): LoopCache = loops ?: LoopCache(AmbienceSamples(app), Synth.SAMPLE_RATE).also { loops = it }
+
+    /** Deixa prontos, em segundo plano, os sons que o usuário pode escolher a seguir. */
+    fun warm(ctx: Context, sounds: Collection<Sound>) {
+        val c = cache(ctx.applicationContext)
+        loader.execute { runCatching { c.warm(sounds) } }
+    }
+
+    /** Aplica o plano mais recente ao [Run] (carrega o que falta, depois troca as camadas sem esperar). */
+    private fun enqueueApply(run: Run, ramp: Float) {
+        run.ramp = ramp
+        loader.execute {
+            if (run.stopping) return@execute
+            var p: SoundPlan
+            do { p = run.plan; runCatching { run.mixer.prepare(p.layers) } } while (p !== run.plan && !run.stopping)
+            if (!run.stopping) runCatching { run.mixer.set(run.plan.layers, run.plan.master, run.ramp) }
+        }
+    }
+
+    private fun ensureService(app: Context, run: Run) {
+        if (run.service) return
+        run.service = true
+        runCatching { ContextCompat.startForegroundService(app, Intent(app, AmbienceService::class.java)) }
+    }
 
     /** Nomes dos sons em uso, para a notificação. */
     @Synchronized
     fun summary(ctx: Context): String = (current?.plan?.layers ?: emptyList()).mapNotNull { Sound.byKey(it.key) }.joinToString(" · ") { ctx.getString(soundName(it)) }
 
-    /** Inicia ou atualiza o ambiente. Chamar com o app aberto (toque do usuário). */
+    /**
+     * Inicia ou atualiza o ambiente. Chamar com o app aberto (toque do usuário). Volta na hora: o
+     * carregamento das gravações e a troca das camadas acontecem em segundo plano. Sem [SoundPlan.stopAt]
+     * é uma prévia (sem serviço em primeiro plano, entrada rápida); com ele, é uma sessão de foco.
+     */
     @Synchronized
     fun start(ctx: Context, newPlan: SoundPlan) {
         val app = ctx.applicationContext
         appCtx = app
         if (newPlan.layers.isEmpty()) { stop(app); return }
+        val preview = newPlan.stopAt == null
         val plan = newPlan.copy(stopAt = newPlan.stopAt ?: (System.currentTimeMillis() + PREVIEW_LIMIT_MS))
         current?.takeIf { !it.stopping && it.thread?.isAlive == true }?.let { run ->
             run.plan = plan
-            run.mixer.set(plan.layers, plan.master); run.mixer.fadeTo(1f, 0.4f)
+            if (!preview) ensureService(app, run)
+            run.mixer.fadeTo(1f, QUICK_FADE)
+            enqueueApply(run, QUICK_RAMP)
+            publish()
             return
         }
         // uma execução que está se apagando termina sozinha; a nova é independente dela
         current?.let { it.stopping = true; it.mixer.fadeTo(0f, FADE_OUT); it.wake() }
-        val m = SoundMixer(seed = System.nanoTime(), samples = AmbienceSamples(app)).also { it.set(plan.layers, plan.master); it.fadeTo(1f, FADE_IN) }
+        val m = SoundMixer(seed = System.nanoTime(), loops = cache(app)).also { it.fadeTo(1f, if (preview) QUICK_FADE else FADE_IN) }
         val run = Run(m, plan)
         current = run
-        runCatching { ContextCompat.startForegroundService(app, Intent(app, AmbienceService::class.java)) }
+        if (!preview) ensureService(app, run)
         run.thread = Thread({ loop(app, run) }, "meraki-ambience").also { it.isDaemon = true; it.start() }
+        enqueueApply(run, if (preview) QUICK_RAMP else SoundMixer.DEFAULT_RAMP)
+        publish()
     }
 
     /** Atualiza camadas e volumes sem reiniciar. */
@@ -82,7 +138,7 @@ object Ambience {
         val run = current?.takeIf { !it.stopping } ?: return
         run.plan = run.plan.copy(layers = layers, master = master)
         if (layers.isEmpty()) { stop(appCtx ?: return); return }
-        run.mixer.set(layers, master)
+        enqueueApply(run, QUICK_RAMP)
     }
 
     /** Baixa o som em ~1,5 s e encerra tudo (linha, áudio, serviço). Pode ser chamado a qualquer hora. */
@@ -95,6 +151,7 @@ object Ambience {
         run.stopping = true
         run.mixer.fadeTo(0f, FADE_OUT)
         run.wake()
+        publish()
     }
 
     /** Tira o som por um tempo (outro app pediu o áudio), sem encerrar. */
@@ -117,13 +174,12 @@ object Ambience {
                 }
             }.build()
         val sr = Synth.SAMPLE_RATE
-        val chunk = sr / 8
+        val chunk = sr / 20 // 50 ms: a troca de som e o volume chegam ao ouvido rápido
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val track = runCatching {
             AudioTrack.Builder().setAudioAttributes(attrs)
                 .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(maxOf(minBuf, chunk * 2 * 4)).setTransferMode(AudioTrack.MODE_STREAM)
-                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING).build()
+                .setBufferSizeInBytes(maxOf(minBuf, chunk * 2 * 3)).setTransferMode(AudioTrack.MODE_STREAM).build()
         }.getOrNull()
         if (track == null) { finish(app, run); return }
         runCatching { am.requestAudioFocus(focus) }
@@ -166,6 +222,7 @@ object Ambience {
     private fun finish(app: Context, run: Run) {
         if (current !== run) return
         current = null
+        publish()
         runCatching { app.stopService(Intent(app, AmbienceService::class.java)) }
     }
 

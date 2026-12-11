@@ -30,7 +30,7 @@ App Android de organização pessoal para projetos de longa duração: um cadern
 - Cada push roda `.github/workflows/android.yml`, que publica o APK como pré-lançamento (`v<versão>-b<nº de commits>`).
 - Exceção documentada à regra de credenciais: `app/debug.keystore` é uma chave de teste pública por design (D-012).
 
-## Arquitetura (v0.9.2)
+## Arquitetura (v0.9.3)
 
 - `:core:model`: entidades (inclui `Skip`, `Tag`, `Goal`), constância, indicadores da semana (`Progress`: feito ÷ devido até hoje, por ocorrências, D-028/D-029), metas por período (`Goal`), migração de esquema (`Migrations`), semana com primeiro dia configurável e reposição dentro da semana (`Week`, `MakeUp`), registro em três estados (`Mark`, `Records`), encerramento automático (`DayClose`), obstáculos (`Obstacles`), jardim por área com saúde por semanas (`GardenBuilder`, D-034), quadro de horários (`Timetable`, `Abbr`), cronograma fixo (`Schedule`), análises do Balanço (`Insights`, `Stats`) e histórico de horários (`Schedules`, `ScheduleRecord`, D-038). Kotlin puro, testado.
 - `:designsystem`: dois estilos (`UiStyle`: orgânico padrão, pixel, jardim ilustrado). Orgânico: `OrganicLightColors`/`OrganicDarkColors`, `OrganicTypography` (Fraunces + Figtree), ícones de traço (`LineIcons`), plantas vetoriais (`PlantPainter`, `SpeciesPlant`, folhagem em `Foliage`), cenas (`OrganicScenes`), motivos da logo (`Motifs`). Pixel: `PixelCanvas`, `SpeciesArt`, `Sprites`, cenas. `ProjectPalette.style` acompanha o tema (lido também pelo PDF e pelo widget).

@@ -108,6 +108,48 @@ class SoundTest {
         assertEquals(listOf("rain"), SoundMix.pick(mix, Sound.Rain).map { it.key })
     }
 
+    @Test fun loopCacheLoadsEachSoundOnceEvenFromManyThreadsAndMixers() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val slow = SampleProvider { s -> calls.incrementAndGet(); Thread.sleep(80); fake.load(s) }
+        val cache = LoopCache(slow, sr)
+        val threads = (1..6).map { Thread { cache.get(Sound.Rain); SoundMixer(loops = cache).set(listOf(SoundLayer("rain", 70)), 80) } }
+        threads.forEach { it.start() }; threads.forEach { it.join() }
+        assertEquals(1, calls.get(), "a gravação é carregada uma vez só")
+        assertNotNull(cache.peek(Sound.Rain)); assertNull(cache.peek(Sound.Forest), "peek não carrega")
+        assertEquals(1, calls.get())
+    }
+
+    @Test fun loopCacheForgetsTheLeastRecentlyUsedAndDoesNotKeepFailures() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val cache = LoopCache({ s -> calls.incrementAndGet(); if (s == Sound.Cave) null else fake.load(s) }, sr, capacity = 2)
+        cache.get(Sound.Rain); cache.get(Sound.Forest); cache.get(Sound.Rain); cache.get(Sound.Wind)
+        assertNotNull(cache.peek(Sound.Rain), "o mais usado ficou"); assertNull(cache.peek(Sound.Forest), "o menos usado saiu")
+        val before = calls.get(); cache.get(Sound.Cave); cache.get(Sound.Cave)
+        assertEquals(before + 2, calls.get(), "falha não é guardada: tenta de novo")
+    }
+
+    @Test fun addingASlowSoundNeverBlocksTheAudioThread() {
+        val slow = SampleProvider { s -> Thread.sleep(600); fake.load(s) }
+        val m = SoundMixer(samples = slow)
+        m.set(listOf(SoundLayer("birds", 70)), 80); m.fadeTo(1f, 0f)           // pássaros: sem arquivo, entra na hora
+        val loading = Thread { m.set(listOf(SoundLayer("birds", 70), SoundLayer("rain", 70)), 80) }
+        loading.start(); Thread.sleep(100) // a carga lenta está em andamento
+        val t0 = System.nanoTime()
+        m.render(FloatArray(2400))
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue(ms < 200, "render esperou $ms ms por uma carga que leva 600 ms")
+        loading.join()
+    }
+
+    @Test fun rampIsShorterWhenAsked() {
+        fun risingSamples(ramp: Float): Int {
+            val m = SoundMixer(samples = fake); m.set(listOf(SoundLayer("rain", 100)), 100, ramp); m.fadeTo(1f, 0f)
+            val out = FloatArray(sr * 2); m.render(out)
+            return out.indexOfFirst { abs(it) > 0.05f }.let { if (it < 0) out.size else it }
+        }
+        assertTrue(risingSamples(0.3f) < risingSamples(1.5f), "rampa curta aparece antes")
+    }
+
     @Test fun loopSeamHasNoClick() {
         // seno que não fecha o ciclo: sem tratamento, o pulo do fim para o começo seria grande
         val raw = FloatArray(sr + 1000) { sin(2.0 * PI * 220.0 * it / sr).toFloat() * 0.3f }

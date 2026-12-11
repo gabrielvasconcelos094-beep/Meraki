@@ -107,18 +107,16 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
 
     // ambiente sonoro (D-044): o rascunho vive na tela; grava ao soltar o controle
     val sound = remember { SoundDraft(data.settings.soundMix, data.settings.soundMaster, data.settings.soundFavorites, data.settings.soundOnBreak) }
-    var playing by remember { mutableStateOf(Ambience.active) }
+    // vem do próprio Ambience (some sozinho quando a prévia acaba, o foco de áudio se perde etc.)
+    val playing by Ambience.activeFlow.collectAsState()
     fun soundChanged(commit: Boolean) {
         if (commit) repo.updateSettings { it.copy(soundMix = SoundMix.clean(sound.layers), soundMaster = sound.master, soundFavorites = sound.favorites, soundOnBreak = sound.onBreak) }
         if (Ambience.active) Ambience.update(sound.layers, sound.master)
-        playing = Ambience.active
     }
     fun startSound(until: Long?) {
         if (sound.layers.isNotEmpty()) Ambience.start(ctx, SoundPlan(sound.layers, sound.master, until))
-        playing = Ambience.active
         Focus.refreshNotification(ctx)
     }
-    LifecycleResumeEffect(Unit) { playing = Ambience.active; onPauseOrDispose { } }
     // a prévia não sobrevive à tela; o som de uma sessão em curso, sim
     DisposableEffect(Unit) { onDispose { if (Focus.state(ctx) == null) Ambience.stop(ctx) } }
 
@@ -193,7 +191,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
 
             SectionLabel(stringResource(R.string.sound_section), icon = PixelIcons.Note)
             SoundPanel(sound, playing, onPreview = {
-                if (Ambience.active) { Ambience.stop(ctx); playing = false } else { startSound(null) }
+                if (Ambience.active) Ambience.stop(ctx) else startSound(null)
             }, audition = {
                 // escolher um som já o toca (prévia), sem precisar apertar "Ouvir"
                 if (state == null && sound.layers.isNotEmpty() && !Ambience.active) startSound(null)
@@ -237,7 +235,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
                         if (playing) VolumeBar(sound.master, stringResource(R.string.sound_master), onChange = { sound.master = it; soundChanged(false) }, onCommit = { soundChanged(true) })
                         PillButton(
                             stringResource(if (playing) R.string.sound_turn_off else R.string.sound_turn_on),
-                            { if (playing) { Ambience.stop(ctx); playing = false } else startSound(running.endsAt) },
+                            { if (playing) Ambience.stop(ctx) else startSound(running.endsAt) },
                             primary = false, icon = if (playing) PixelIcons.Stop else PixelIcons.Play,
                         )
                     }
