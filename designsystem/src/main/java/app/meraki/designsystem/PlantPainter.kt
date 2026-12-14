@@ -1068,41 +1068,82 @@ object PlantPainter {
             fun curtain(ax: Float, ay: Float, hw: Float, yb0: Float, back: Boolean) {
                 val yb = if (thirsty) ay + (yb0 - ay) * 0.88f else yb0
                 val len = yb - ay
-                val tilt = (wr.nextFloat() - 0.5f) * hw * 0.8f          // a cortina escorre um pouco para um lado
-                val taper = 0.78f + wr.nextFloat() * 0.15f              // e afina para baixo
+                val tilt = (wr.nextFloat() - 0.5f) * hw * 0.9f          // a cortina escorre um pouco para um lado
+                val taper = 0.7f + wr.nextFloat() * 0.2f                // e afina para baixo
+                val apex = (wr.nextFloat() - 0.5f) * hw * 0.5f          // o topo não é simétrico
+                val ph = wr.nextFloat() * 6f
+                // lateral ondulada: pontos em quedas sucessivas, ligados por curvas
+                fun sideX(f: Float, sign: Float) = ax + sign * hw * (1f - (1f - taper) * f) * (1f + 0.07f * sin(f * 9f + ph + sign)) + tilt * f
                 val body = Path().apply {
-                    moveTo(ax - hw, ay + hw * 0.45f)
-                    cubicTo(ax - hw * 1.05f, ay - hw * 0.9f, ax + hw * 1.05f, ay - hw * 0.9f, ax + hw, ay + hw * 0.45f)
-                    cubicTo(ax + hw * 1.12f + tilt * 0.4f, ay + len * 0.3f, ax + hw * 0.95f + tilt * 0.8f, ay + len * 0.7f, ax + hw * taper + tilt, yb)
-                    val steps = 8
-                    for (k in 1..steps) {
-                        val f = k / steps.toFloat()
-                        lineTo(ax + hw * taper * (1f - 2f * f) + tilt, yb - (if (k % 2 == 0) 1f else 0f) * (2f + wr.nextFloat() * 6f) * (0.5f + s * 0.5f))
+                    moveTo(ax - hw, ay + hw * 0.5f)
+                    cubicTo(ax - hw * 1.05f + apex * 0.3f, ay - hw * 0.95f, ax + hw * 1.05f + apex, ay - hw * 0.95f, ax + hw, ay + hw * 0.5f)
+                    val rows = 6
+                    var prevX = ax + hw; var prevY = ay + hw * 0.5f
+                    for (k in 1..rows) {
+                        val f = k / rows.toFloat(); val y = ay + hw * 0.5f + (yb - ay - hw * 0.5f) * f; val x = sideX(f, 1f)
+                        quadraticTo(prevX + (x - prevX) * 0.2f + hw * 0.06f * sin(k + ph), (prevY + y) / 2f, x, y); prevX = x; prevY = y
                     }
-                    cubicTo(ax - hw * 0.95f + tilt * 0.8f, ay + len * 0.7f, ax - hw * 1.12f + tilt * 0.4f, ay + len * 0.3f, ax - hw, ay + hw * 0.45f)
+                    // barra em pontas finas e compridas, de profundidade irregular
+                    val tips = (hw / 1.6f).toInt().coerceIn(3, 7)
+                    for (k in 1..tips) {
+                        val f = k / (tips + 1f)
+                        val xv = sideX(1f, 1f) + (sideX(1f, -1f) - sideX(1f, 1f)) * (f - 0.5f / (tips + 1f))
+                        val xt = sideX(1f, 1f) + (sideX(1f, -1f) - sideX(1f, 1f)) * f
+                        lineTo(xv, yb - (1.5f + wr.nextFloat() * 3f) * (0.5f + s * 0.5f))
+                        lineTo(xt, yb + wr.nextFloat() * 7f * (0.4f + s * 0.6f))
+                    }
+                    lineTo(sideX(1f, -1f), yb - 1f)
+                    prevX = sideX(1f, -1f); prevY = yb
+                    for (k in rows - 1 downTo 0) {
+                        val f = k / rows.toFloat(); val y = ay + hw * 0.5f + (yb - ay - hw * 0.5f) * f; val x = sideX(f, -1f)
+                        quadraticTo(prevX + (x - prevX) * 0.8f - hw * 0.06f * sin(k + ph), (prevY + y) / 2f, x, y); prevX = x; prevY = y
+                    }
                     close()
                 }
-                val top = if (back) lerp(light, deep, 0.45f) else light
-                val low = if (back) deep else lerp(mid, dark, 0.35f)
-                d.drawPath(body, Brush.verticalGradient(listOf(top, if (back) lerp(top, low, 0.5f) else mid, low), ay - hw * 0.8f, yb), alpha = 0.92f)
+                val top = if (back) lerp(light, deep, 0.5f) else light
+                val low = if (back) deep else lerp(mid, dark, 0.45f)
+                // a cortina da frente projeta uma sombra suave na de trás
+                if (!back) d.withTransform({ translate(hw * 0.4f, 1.2f) }) { drawPath(body, Color.Black.copy(alpha = 0.16f)) }
+                d.drawPath(body, Brush.verticalGradient(listOf(top, if (back) lerp(top, low, 0.5f) else mid, low), ay - hw * 0.8f, yb), alpha = 0.95f)
+                // luz da esquerda: lado esquerdo mais claro, o direito, em sombra
+                d.drawPath(body, Brush.horizontalGradient(listOf(Color.White.copy(alpha = if (back) 0.06f else 0.2f), Color.Transparent, Color(0xFF0B2A1C).copy(alpha = if (back) 0.3f else 0.28f)), ax - hw, ax + hw))
                 if (tropical) d.drawPath(body, lerp(dark, Color.Black, 0.5f).copy(alpha = 0.3f), style = Stroke(0.35f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                // fios: descem da curva do topo e passam da barra, em comprimentos diferentes
-                val m = (hw * 2f * 2.6f * dens).toInt().coerceAtLeast(6)
+                // fios ondulados, que descem da curva do topo e passam da barra, e folhinhas finas nos fios
+                val m = (hw * 2f * 2.8f * dens).toInt().coerceAtLeast(6)
                 val strands = listOf(Path(), Path(), Path())
+                val leaves = listOf(Path(), Path(), Path())
                 for (j in 0 until m) {
                     val fx = -1f + 2f * (j + wr.nextFloat()) / m
                     val x0 = ax + fx * hw * 0.95f
-                    val y0 = ay + hw * 0.45f - hw * 0.72f * (1f - fx * fx)
-                    val over = if (wr.nextFloat() < 0.45f) wr.nextFloat() * 9f * s else -wr.nextFloat() * len * 0.15f
+                    val y0 = ay + hw * 0.5f - hw * 0.78f * (1f - fx * fx)
+                    val over = if (wr.nextFloat() < 0.5f) wr.nextFloat() * 10f * s else -wr.nextFloat() * len * 0.15f
                     val yEnd = yb + over
-                    val sway = tilt + (wr.nextFloat() - 0.5f) * 2.2f + fx * 0.8f
+                    val sway = tilt * (0.5f + fx * 0.3f) + (wr.nextFloat() - 0.5f) * 2.4f + fx * 0.8f
+                    val wave = (wr.nextFloat() - 0.5f) * 1.6f
                     val tone = when { fx < -0.3f && wr.nextFloat() < 0.8f -> 2; fx > 0.3f && wr.nextFloat() < 0.7f -> 0; else -> 1 }
-                    strands[tone].apply { moveTo(x0, y0); cubicTo(x0 + sway * 0.3f, y0 + (yEnd - y0) * 0.35f, x0 + sway * 1.1f, y0 + (yEnd - y0) * 0.7f, x0 + sway * 0.8f, yEnd) }
+                    val x1 = x0 + sway * 0.3f + wave; val y1 = y0 + (yEnd - y0) * 0.35f
+                    val x2 = x0 + sway * 1.1f - wave; val y2 = y0 + (yEnd - y0) * 0.7f
+                    val x3 = x0 + sway * 0.8f; val y3 = yEnd
+                    strands[tone].apply { moveTo(x0, y0); cubicTo(x1, y1, x2, y2, x3, y3) }
+                    if (wr.nextFloat() < 0.55f) with(Foliage) {
+                        repeat(3) { k ->
+                            val f = 0.55f + 0.14f * k + wr.nextFloat() * 0.06f
+                            val pt = cubicAt(f, x0, y0, x1, y1, x2, y2, x3, y3)
+                            val side = if ((j + k) % 2 == 0) 1f else -1f
+                            leaves[tone].leaf(pt.x, pt.y, (PI / 2).toFloat() + side * (0.5f + wr.nextFloat() * 0.4f), (2.2f + wr.nextFloat() * 1.2f) * (0.7f + 0.3f * s), 0.5f)
+                        }
+                    }
                 }
-                val a = if (back) 0.55f else 0.8f
-                d.drawPath(strands[0], lerp(dark, deep, 0.4f).copy(alpha = a), style = Stroke(0.34f, cap = StrokeCap.Round))
-                d.drawPath(strands[1], lerp(mid, dark, 0.2f).copy(alpha = a), style = Stroke(0.3f, cap = StrokeCap.Round))
-                d.drawPath(strands[2], lerp(light, Color.White, 0.3f).copy(alpha = a), style = Stroke(0.34f, cap = StrokeCap.Round))
+                val a = if (back) 0.55f else 0.85f
+                val cDark = lerp(dark, deep, 0.4f); val cMid = lerp(mid, dark, 0.2f); val cLight = lerp(light, Color.White, 0.3f)
+                d.drawPath(strands[0], cDark.copy(alpha = a), style = Stroke(0.34f, cap = StrokeCap.Round))
+                d.drawPath(strands[1], cMid.copy(alpha = a), style = Stroke(0.3f, cap = StrokeCap.Round))
+                d.drawPath(strands[2], cLight.copy(alpha = a), style = Stroke(0.34f, cap = StrokeCap.Round))
+                d.drawPath(leaves[0], cDark.copy(alpha = if (back) 0.6f else 0.9f))
+                d.drawPath(leaves[1], mid.copy(alpha = if (back) 0.6f else 0.9f))
+                d.drawPath(leaves[2], cLight.copy(alpha = if (back) 0.6f else 0.9f))
+                // brilho no arco do topo
+                if (!back) d.drawPath(Path().apply { moveTo(ax - hw * 0.85f, ay + hw * 0.1f); cubicTo(ax - hw * 0.8f, ay - hw * 0.7f, ax + hw * 0.3f + apex, ay - hw * 0.8f, ax + hw * 0.6f, ay - hw * 0.35f) }, Color.White.copy(alpha = 0.4f), style = Stroke(0.5f, cap = StrokeCap.Round))
             }
 
             val nBack = (4 + 3 * s).toInt().coerceAtLeast(4)
@@ -1115,10 +1156,12 @@ object PlantPainter {
             }
             // tronco inclinado e galhos finos que aparecem entre as cortinas
             val wood = bark
+            // a copa guarda uma sombra por dentro, onde o tronco se abre
+            d.drawOval(Brush.radialGradient(listOf(deep.copy(alpha = 0.6f), Color.Transparent), Offset(forkX, forkY - 3f * s), rx * 0.7f), Offset(forkX - rx * 0.7f, forkY - 24f * s), Size(rx * 1.4f, 42f * s))
             trunk(50f, GROUND - 1f, forkX, forkY, 5.2f * s + 2f, 3f * s + 1f, wood, bend = 2.2f * s)
-            listOf(-0.62f, 0.3f).forEach { u ->
-                val tx = cx0 + u * rx; val ty = anchorY(u) + 16f * s
-                limb(forkX, forkY + 1.5f, tx, ty, 2.2f * s + 0.6f, 0.8f, wood, bend = (tx - forkX) * 0.25f)
+            listOf(-0.45f, 0.4f).forEach { u ->
+                val tx = cx0 + u * rx; val ty = anchorY(u) + 12f * s
+                limb(forkX, forkY + 1.5f, tx, ty, 2.2f * s + 0.5f, 0.7f, wood, bend = (tx - forkX) * 0.2f)
             }
             // camada da frente: mais clara, mais estreita e desencontrada; no meio, mais curta (o tronco aparece)
             val nFront = (nBack - 1).coerceAtLeast(3)
@@ -1128,7 +1171,7 @@ object PlantPainter {
                 val hw = rx / nFront * 0.78f * (0.85f + wr.nextFloat() * 0.35f)
                 val center = kotlin.math.abs(u - 0.05f) < 0.2f
                 val wave = 0.5f + 0.5f * sin(i * 2.3f + 1f + look.seed % 5)
-                val yb = if (center) forkY + 4f * s + wr.nextFloat() * 6f * s else GROUND - 2f - wave * 12f * s - (if (u < -0.3f) 4f * s else 0f)
+                val yb = if (center) forkY - 6f * s + wr.nextFloat() * 6f * s else GROUND - 2f - wave * 12f * s - (if (u < -0.3f) 4f * s else 0f)
                 curtain(cx0 + u * rx, anchorY(u) + 3f * s, hw, yb, back = false)
             }
         }
