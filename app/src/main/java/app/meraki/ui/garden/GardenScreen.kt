@@ -153,7 +153,7 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
                 name,
                 style = pixelLabel(0.66f),
                 color = Color(0xFF3A2E26),
-                maxLines = 1,
+                maxLines = 2, // nomes longos quebram em duas linhas em vez de virar "Trabalho e carr…"
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -161,7 +161,7 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
                     .width(unit * (slot.w - 8))
                     .then(
                         if (pixel) Modifier.pixelPanel(Color(0xFFFFF4D6), Color(0xFF8A6A48), Color.Transparent, radius = 4.dp, depth = 0.dp, borderWidth = 1.5.dp)
-                        else Modifier.clip(RoundedCornerShape(50)).background(Color(0xE6FFFCF6)),
+                        else Modifier.clip((if (name.length > 13) RoundedCornerShape(14.dp) else RoundedCornerShape(50))).background(Color(0xE6FFFCF6)),
                     )
                     .padding(horizontal = 3.dp, vertical = 1.dp),
             )

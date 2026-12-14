@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import java.util.Random
@@ -120,7 +121,7 @@ object PlantPainter {
 
         fun paint() {
             ground()
-            if (tropical) tropicalFoliage()
+            if (tropical) litter(front = false)
             when {
                 stage == 0 -> seedling()
                 stage == 1 -> sapling()
@@ -141,7 +142,8 @@ object PlantPainter {
                     else -> tree()
                 }
             }
-            if (health in 1..2) fallenLeaves()
+            if (health in 1..2 && !tropical) fallenLeaves()
+            if (tropical) litter(front = true)
         }
 
         // --- chão ---
@@ -164,53 +166,89 @@ object PlantPainter {
         }
 
         /** Folhas largas de bananeira e uma helicônia nos pés da planta: a marca do Jardim ilustrado. */
-        val treeSpecies = setOf("goiabeira", "mangueira", "jaqueira", "laranjeira", "cajueiro", "flamboyant", "ipe_amarelo", "ipe_rosa", "salgueiro", "carvalho", "cerejeira", "alecrim_dourado")
-        val palmSpecies = setOf("coqueiro", "palmeira_real")
+        // --- cobertura do chão do Jardim ilustrado ---
 
-        fun tropicalFoliage() {
-            if (dead || stage < 2) return
-            val k = 0.55f + 0.45f * s
-            val big = Leaf(lerp(g.light, c(0xDDFF8A), 0.25f), g.mid, g.dark)
-            if (look.species in treeSpecies) {
-                // árvore: sub-bosque miúdo e variado (folhas pequenas de tamanhos e tons diferentes, baixas e abertas),
-                // proporcional ao tronco — as folhas de bananeira ficam para as plantas baixas e as palmeiras
-                val low = Leaf(lerp(g.mid, c(0xDDFF8A), 0.12f), g.dark, g.dark)
-                val tk = 0.9f + 0.3f * s
-                leaf(44f, GROUND + 0.4f, 8.5f * tk, 2.6f * tk, -66f, big, vein = false)
-                leaf(57f, GROUND + 0.4f, 8f * tk, 2.5f * tk, 63f, low, vein = false)
-                leaf(40f, GROUND + 0.4f, 6f * tk, 2.1f * tk, -84f, low, vein = false)
-                leaf(61f, GROUND + 0.4f, 6.5f * tk, 2.2f * tk, 80f, big, vein = false)
-                leaf(47f, GROUND + 0.4f, 5f * tk, 1.8f * tk, -38f, big, vein = false)
-                leaf(54f, GROUND + 0.4f, 4.6f * tk, 1.7f * tk, 34f, low, vein = false)
-            } else if (look.species in palmSpecies) {
-                val pk = k * 0.8f
-                leaf(41f, GROUND + 0.5f, 19f * pk, 6.2f * pk, -62f, big)
-                leaf(60f, GROUND + 0.5f, 17f * pk, 5.8f * pk, 58f, big)
-                leaf(37f, GROUND + 0.5f, 13f * pk, 4.6f * pk, -88f, big)
-            } else {
-                leaf(41f, GROUND + 0.5f, 19f * k, 6.2f * k, -62f, big)
-                leaf(60f, GROUND + 0.5f, 17f * k, 5.8f * k, 58f, big)
-                leaf(37f, GROUND + 0.5f, 13f * k, 4.6f * k, -88f, big)
+        /** Uma folha caída, no chão: deitada (achatada no plano do chão), sem contorno, com sombra de contato. */
+        class Fallen(val x: Float, val y: Float, val len: Float, val wid: Float, val angle: Float, val tone: Color, val lit: Color, val petal: Boolean)
+
+        /** Folhas, pétalas e florzinhas do pé da planta; sorteadas à parte para não mexer nas copas. */
+        val groundCover: List<Fallen> by lazy {
+            val gr = Random(look.seed * 31 + 7)
+            val src = if (dead) deadWood else g
+            val lawn = c(0x6FA84C)
+            val out = ArrayList<Fallen>()
+            if (stage < 1) return@lazy out
+            val reach = 11f + 10f * s           // meia-largura da faixa, em torno do canteiro (passa um pouco da borda de terra)
+            val n = (12 + 14 * s).toInt() + health * 3
+            for (i in 0 until n) {
+                val a = gr.nextFloat() * 2f * PI.toFloat()
+                val rad = (0.35f + 0.65f * sqrt(gr.nextFloat())) * reach
+                val x = 50f + cos(a) * rad * (if (i % 3 == 0) 1.15f else 1f)
+                val y = GROUND - 0.4f + sin(a) * rad * 0.26f
+                // alguns de tamanho miúdo, poucos maiores; a escala acompanha o canteiro, não a planta
+                val big = gr.nextFloat()
+                val len = (if (big < 0.2f) 6.2f else if (big < 0.6f) 4.6f else 3.3f) * (0.8f + 0.25f * s) * (0.85f + gr.nextFloat() * 0.3f)
+                val roll = gr.nextFloat()
+                // da própria planta, puxado para o gramado; alguns amarelados e uns poucos secos
+                var base = lerp(lerp(src.mid, lawn, 0.4f), c(0x8C8660), 0.12f)
+                base = when {
+                    roll < 0.14f + 0.12f * health -> lerp(base, c(0xC8A64A), 0.55f)
+                    roll < 0.22f + 0.12f * health -> lerp(base, c(0x8A6A3E), 0.6f)
+                    roll > 0.8f -> lerp(base, src.dark, 0.35f)
+                    else -> base
+                }
+                if (health in 1..2) base = lerp(base, sick, 0.25f * health)
+                out += Fallen(x, y, len, len * (0.34f + gr.nextFloat() * 0.12f), gr.nextFloat() * 360f, base, lerp(base, Color.White, 0.2f), false)
             }
-            if (health == 0 && stage >= 3) {
-                // hibisco baixo do outro lado, com folhas próprias
-                val hx = 31f; val hy = GROUND - 6.5f * k - 1f
-                d.drawLine(g.dark, Offset(hx, GROUND), Offset(hx, hy), strokeWidth = 0.7f, cap = StrokeCap.Round)
-                leaf(hx, GROUND - 2f, 5f, 1.8f, -45f, g, vein = false)
-                flower(hx, hy, 3.3f + (if (peak) 0.6f else 0f), c(0xFF3F86), c(0xFFD23C), petals = 5, turn = -12f)
-                // helicônia: hastes com brácteas escalonadas, vermelhas com borda dourada
-                val x0 = 66f; val top = GROUND - 17f * k
-                d.drawLine(g.dark, Offset(x0, GROUND), Offset(x0 + 1f, top + 2f), strokeWidth = 0.7f, cap = StrokeCap.Round)
-                repeat(4) { i ->
-                    val by = top + i * 3.2f; val side = if (i % 2 == 0) -1f else 1f
-                    val bract = Path().apply {
-                        moveTo(x0 + 1f, by + 2.4f)
-                        quadraticTo(x0 + side * 4.6f, by + 1.2f, x0 + side * 5.4f, by - 1.2f)
-                        quadraticTo(x0 + side * 1.4f, by - 0.4f, x0 + 1f, by + 2.4f)
+            // pétalas caídas das árvores floridas
+            val bloomTone = when (look.species) {
+                "ipe_amarelo" -> c(0xFFC93A); "ipe_rosa" -> c(0xF272AE); "cerejeira" -> c(0xFFB3CF); "flamboyant" -> c(0xF0381C)
+                else -> null
+            }
+            if (bloomTone != null && blooming && !dead) repeat(if (peak) 9 else 5) {
+                val x = 50f + (gr.nextFloat() - 0.5f) * 2f * (reach + 3f); val y = GROUND - 0.8f + (gr.nextFloat() - 0.4f) * 2.4f
+                out += Fallen(x, y, 1.5f + gr.nextFloat() * 0.6f, 0.9f, gr.nextFloat() * 360f, bloomTone, lerp(bloomTone, Color.White, 0.35f), true)
+            }
+            out
+        }
+
+        fun fallenLeaf(f: Fallen) {
+            d.withTransform({ translate(f.x, f.y); scale(1f, 0.4f, Offset.Zero); rotate(f.angle, Offset.Zero) }) {
+                val len = f.len; val w = f.wid
+                val body = Path().apply {
+                    moveTo(0f, 0f)
+                    cubicTo(-w * 1.1f, -len * 0.25f, -w * 0.8f, -len * 0.8f, 0f, -len)
+                    cubicTo(w * 0.85f, -len * 0.75f, w * 1.1f, -len * 0.25f, 0f, 0f)
+                    close()
+                }
+                // sombra de contato (deslocada para baixo e para a direita, luz da esquerda)
+                translate(0.35f, 0.9f) { drawPath(body, Color.Black.copy(alpha = 0.16f)) }
+                drawPath(body, f.tone)
+                if (!f.petal) {
+                    val half = Path().apply {
+                        moveTo(0f, 0f)
+                        cubicTo(-w * 1.1f, -len * 0.25f, -w * 0.8f, -len * 0.8f, 0f, -len)
                         close()
                     }
-                    d.drawPath(bract, Brush.linearGradient(listOf(c(0xFF6A3D), c(0xD3202F)), Offset(x0, by - 1f), Offset(x0 + side * 5f, by + 2f)))
-                    d.drawPath(bract, c(0xFFC93C), style = Stroke(0.35f))
+                    drawPath(half, f.lit.copy(alpha = 0.7f))
+                    drawLine(lerp(f.tone, Color.Black, 0.35f).copy(alpha = 0.3f), Offset(0f, -0.2f), Offset(0f, -len * 0.9f), strokeWidth = 0.18f)
+                }
+            }
+        }
+
+        /** [front] = as que ficam depois da planta (cobrem o pé do tronco); as outras vão por trás. */
+        fun litter(front: Boolean) {
+            val shadowW = 10f + 9f * s
+            if (!front && stage >= 1) d.drawOval(Color.Black.copy(alpha = 0.07f), Offset(50f - shadowW, GROUND - 2.6f), Size(shadowW * 2f, 5.2f))
+            groundCover.filter { (it.y >= GROUND - 0.6f) == front }.sortedBy { it.y }.forEach { fallenLeaf(it) }
+            // florzinhas miúdas e raras no meio do mato (por semente), em vez do hibisco e da helicônia
+            if (front && health == 0 && stage >= 3 && !dead) {
+                val gr = Random(look.seed * 17 + 3)
+                if (gr.nextInt(3) != 0) repeat(2 + gr.nextInt(3)) {
+                    val x = 50f + (gr.nextFloat() - 0.5f) * 2f * (9f + 8f * s); val y = GROUND + 0.2f + gr.nextFloat() * 1.2f
+                    val col = listOf(c(0xFFFFFF), c(0xFFE066), c(0xFF8FB8), c(0xB9A6F2))[gr.nextInt(4)]
+                    d.drawLine(g.dark.copy(alpha = 0.6f), Offset(x, y), Offset(x, y - 1.6f), strokeWidth = 0.2f)
+                    flower(x, y - 1.8f, 0.75f, col, c(0xF6C945), petals = 5, turn = gr.nextFloat() * 70f)
                 }
             }
         }
