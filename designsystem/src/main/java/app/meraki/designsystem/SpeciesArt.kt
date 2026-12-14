@@ -5,6 +5,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Aparência da planta de uma área.
@@ -193,7 +194,7 @@ object SpeciesArt {
         val th = (trunkH * s).roundToInt().coerceAtLeast(5)
         val tw = if (sp == "carvalho") (if (s >= 0.8f) 6 else 3) else if (s >= 0.8f) 3 else 2
         val top = ground - th
-        val lean = if (sp == "cajueiro") 3 else 0
+        val lean = if (sp == "cajueiro") 3 else if (sp == "salgueiro") 2 else 0
         // tronco e galhos
         for (k in 0 until tw) w.line(cx - tw / 2 + k, ground - 1, cx - tw / 2 + k + lean, top, trunkColor)
         w[cx - 2, ground - 1] = trunkColor; w[cx + 2, ground - 1] = trunkColor
@@ -218,7 +219,8 @@ object SpeciesArt {
 
         // copa: um aglomerado de bolas
         val rw = crownW * s; val rh = crownH * s
-        if (sp == "cerejeira") {
+        if (sp == "salgueiro") willowCurtains(l, r, ccx, top, ground, s, g)
+        else if (sp == "cerejeira") {
             // três andares achatados, o de baixo o mais largo, com vão entre eles por onde se vê o galho
             val tiers = floatArrayOf(1f, 0.74f, 0.46f)
             for (t in 0..2) {
@@ -243,7 +245,6 @@ object SpeciesArt {
             for (y in (ccy + rh * 0.55f).roundToInt() until H) for (x in 0 until W) if (l[x, y] == g.mid) l[x, y] = 0
         }
 
-        if (sp == "salgueiro") willowStrands(l, r, ccx, ccy, rw, ground, s, g)
 
         // flores e frutos
         val flowerColor = when (sp) {
@@ -512,30 +513,41 @@ object SpeciesArt {
     // --- salgueiro e palmeiras ---
 
     /**
-     * Cortina do salgueiro: fios de folhas que nascem na superfície da copa, em toda a largura, e caem em arco até
-     * perto do chão, cada um num comprimento; no miolo o tronco fica à vista.
+     * Copa do salgueiro: cortinas verticais de topo arredondado (de trás para a frente, as da frente mais
+     * baixas no meio, onde o tronco aparece), com fios claros e escuros e franjas soltas na barra.
      */
-    private fun willowStrands(l: PixelCanvas, r: Random, ccx: Int, ccy: Float, rw: Float, ground: Int, s: Float, g: Leaf) {
-        val half = rw.roundToInt()
-        var x = ccx - half
-        while (x <= ccx + half) {
-            var y = 0
-            while (y < ground && l[x, y] == 0) y++
-            val gapCol = kotlin.math.sin(x * 1.9 + 0.8) > 0.8 && r.nextInt(4) != 0   // vãos: o salgueiro é leve
-            if (y < ground - 5 && !gapCol) {
-                val out = if (x < ccx) -1 else 1
-                val edge = kotlin.math.abs(x - ccx).toFloat() / half.coerceAtLeast(1)
-                val tuft = (kotlin.math.sin(x * 0.55) * 0.5 + 0.5).toFloat()   // mechas longas e curtas
-                val end = (ground - 2 - (tuft * 7 * s).roundToInt() - r.nextInt(3)).coerceAtLeast(y + 3)
-                val col = if ((x / 2) % 2 == 0) g.mid else g.light
-                for (yy in y + 1..end) {
-                    val skip = edge < 0.18f && yy > ccy + 6 * s
-                    if (skip) break
-                    val dx = if (yy - y > 3) out * ((yy - y) / 6).coerceAtMost((edge * 3).toInt()) else 0
-                    l[x + dx + (((yy - y) / 3) % 2), yy] = if (yy == end) g.light else if (yy > end - 3 && (x / 2) % 2 == 0) g.light else col
-                }
+    private fun willowCurtains(l: PixelCanvas, r: Random, ccx: Int, top: Int, ground: Int, s: Float, g: Leaf) {
+        val n = if (s >= 0.8f) 5 else if (s >= 0.55f) 4 else 3
+        val spacing = (7 * s).roundToInt().coerceAtLeast(5)
+        val half = spacing * (n - 1) / 2
+        val topY = ground - (37 * s).roundToInt()
+        fun column(ax: Int, ytop: Int, cw: Int, yb: Int) {
+            for (x in ax - cw..ax + cw) {
+                val dx = (x - ax).toFloat() / cw
+                val yt = ytop + (cw * 1.1f * (1f - sqrt(1f - dx * dx))).roundToInt()
+                // a barra de cada fio é diferente: a cortina termina em franja
+                val end = yb - (if ((x * 5 + ax) % 3 == 0) 2 + r.nextInt(4) else r.nextInt(2))
+                for (y in yt..end) l[x, y] = g.mid
+                // o fio do meio (escuro) com falhas, e um brilho claro por fora
+                if (x == ax) for (y in yt + 3..end - 1) if (y % 5 != 0) l[x, y] = g.dark
             }
-            x += 2
+            for (y in ytop + 3..yb - 4) { l[ax - cw, y] = g.light }
+            for (y in ytop + 4..yb - 5) { l[ax + cw, y] = g.dark }
+        }
+        // trás
+        for (i in 0 until n) {
+            val u = if (n == 1) 0f else -1f + 2f * i / (n - 1)
+            val ax = ccx + (u * half).roundToInt()
+            val hem = ground - 2 - ((0.5f + 0.5f * sin(i * 1.9f)) * 6 * s).roundToInt() - (if (kotlin.math.abs(u) > 0.7f) (5 * s).roundToInt() else 0)
+            column(ax, topY + (u * u * 4 * s).roundToInt(), 3, hem)
+        }
+        // frente: desencontrada; no meio mais curta, para o tronco aparecer
+        for (i in 0 until n - 1) {
+            val u = -0.8f + 1.6f * i / (n - 2).coerceAtLeast(1)
+            val ax = ccx + (u * half * 1.05f).roundToInt()
+            val center = kotlin.math.abs(u) < 0.25f
+            val hem = if (center) top + 5 else ground - 3 - ((0.5f + 0.5f * sin(i * 2.4f + 1f)) * 8 * s).roundToInt() - (if (kotlin.math.abs(u) > 0.7f) (3 * s).roundToInt() else 0)
+            column(ax, topY + 3 + (u * u * 4 * s).roundToInt(), 2, hem)
         }
     }
 

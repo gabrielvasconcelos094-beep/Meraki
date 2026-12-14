@@ -508,6 +508,7 @@ object PlantPainter {
          */
         fun tree() {
             val sp = look.species
+            if (sp == "salgueiro" && !dead) { willowTree(); return }
             val t = treeSpec(sp)
             val wood = when { dead -> deadWood; sp == "cerejeira" -> cherryBark; sp == "goiabeira" || sp == "ipe_amarelo" || sp == "ipe_rosa" -> paleBark; else -> bark }
             val th = t.trunkH * s
@@ -1045,6 +1046,92 @@ object PlantPainter {
             }
         }
 
+
+        /**
+         * Salgueiro-chorão: tronco inclinado que se abre em poucos galhos finos, e uma copa feita de
+         * cortinas verticais de topo arredondado (mechas de fios caindo até perto do chão, com a barra
+         * irregular). Camada de trás mais escura; as da frente, mais claras, e a do meio mais curta
+         * para o tronco aparecer. Usa o próprio sorteio, para não mexer nas demais árvores.
+         */
+        fun willowTree() {
+            val wr = Random(look.seed * 13 + 5)
+            val lean = 6f * s
+            val forkY = GROUND - 27f * s; val forkX = 50f + lean
+            val rx = 36f * s; val topY = GROUND - 66f * s; val drop = 17f * s
+            val dens = when (health) { 1 -> 0.8f; 2 -> 0.55f; else -> 1f }
+            val yellow = c(0xEAF29A)
+            val light = lerp(g.light, yellow, 0.4f); val mid = lerp(g.mid, yellow, 0.1f); val dark = g.dark
+            val deep = lerp(g.dark, c(0x0F3322), 0.4f)
+            val cx0 = 50f + lean * 1.1f
+            fun anchorY(u: Float) = topY + drop * (1f - sqrt(maxOf(0f, 1f - u * u)))
+
+            fun curtain(ax: Float, ay: Float, hw: Float, yb0: Float, back: Boolean) {
+                val yb = if (thirsty) ay + (yb0 - ay) * 0.88f else yb0
+                val len = yb - ay
+                val tilt = (wr.nextFloat() - 0.5f) * hw * 0.8f          // a cortina escorre um pouco para um lado
+                val taper = 0.78f + wr.nextFloat() * 0.15f              // e afina para baixo
+                val body = Path().apply {
+                    moveTo(ax - hw, ay + hw * 0.45f)
+                    cubicTo(ax - hw * 1.05f, ay - hw * 0.9f, ax + hw * 1.05f, ay - hw * 0.9f, ax + hw, ay + hw * 0.45f)
+                    cubicTo(ax + hw * 1.12f + tilt * 0.4f, ay + len * 0.3f, ax + hw * 0.95f + tilt * 0.8f, ay + len * 0.7f, ax + hw * taper + tilt, yb)
+                    val steps = 8
+                    for (k in 1..steps) {
+                        val f = k / steps.toFloat()
+                        lineTo(ax + hw * taper * (1f - 2f * f) + tilt, yb - (if (k % 2 == 0) 1f else 0f) * (2f + wr.nextFloat() * 6f) * (0.5f + s * 0.5f))
+                    }
+                    cubicTo(ax - hw * 0.95f + tilt * 0.8f, ay + len * 0.7f, ax - hw * 1.12f + tilt * 0.4f, ay + len * 0.3f, ax - hw, ay + hw * 0.45f)
+                    close()
+                }
+                val top = if (back) lerp(light, deep, 0.45f) else light
+                val low = if (back) deep else lerp(mid, dark, 0.35f)
+                d.drawPath(body, Brush.verticalGradient(listOf(top, if (back) lerp(top, low, 0.5f) else mid, low), ay - hw * 0.8f, yb), alpha = 0.92f)
+                if (tropical) d.drawPath(body, lerp(dark, Color.Black, 0.5f).copy(alpha = 0.3f), style = Stroke(0.35f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                // fios: descem da curva do topo e passam da barra, em comprimentos diferentes
+                val m = (hw * 2f * 2.6f * dens).toInt().coerceAtLeast(6)
+                val strands = listOf(Path(), Path(), Path())
+                for (j in 0 until m) {
+                    val fx = -1f + 2f * (j + wr.nextFloat()) / m
+                    val x0 = ax + fx * hw * 0.95f
+                    val y0 = ay + hw * 0.45f - hw * 0.72f * (1f - fx * fx)
+                    val over = if (wr.nextFloat() < 0.45f) wr.nextFloat() * 9f * s else -wr.nextFloat() * len * 0.15f
+                    val yEnd = yb + over
+                    val sway = tilt + (wr.nextFloat() - 0.5f) * 2.2f + fx * 0.8f
+                    val tone = when { fx < -0.3f && wr.nextFloat() < 0.8f -> 2; fx > 0.3f && wr.nextFloat() < 0.7f -> 0; else -> 1 }
+                    strands[tone].apply { moveTo(x0, y0); cubicTo(x0 + sway * 0.3f, y0 + (yEnd - y0) * 0.35f, x0 + sway * 1.1f, y0 + (yEnd - y0) * 0.7f, x0 + sway * 0.8f, yEnd) }
+                }
+                val a = if (back) 0.55f else 0.8f
+                d.drawPath(strands[0], lerp(dark, deep, 0.4f).copy(alpha = a), style = Stroke(0.34f, cap = StrokeCap.Round))
+                d.drawPath(strands[1], lerp(mid, dark, 0.2f).copy(alpha = a), style = Stroke(0.3f, cap = StrokeCap.Round))
+                d.drawPath(strands[2], lerp(light, Color.White, 0.3f).copy(alpha = a), style = Stroke(0.34f, cap = StrokeCap.Round))
+            }
+
+            val nBack = (4 + 3 * s).toInt().coerceAtLeast(4)
+            // camada de trás: a barra sobe e desce (a esquerda fica mais curta, a direita chega ao chão)
+            for (i in 0 until nBack) {
+                val u = (if (nBack == 1) 0f else -1f + 2f * i / (nBack - 1)) + (wr.nextFloat() - 0.5f) * 0.1f
+                val hw = rx / nBack * 1.0f * (0.85f + wr.nextFloat() * 0.35f)
+                val wave = 0.5f + 0.5f * sin(i * 1.9f + look.seed % 7)
+                curtain(cx0 + u * rx, anchorY(u) - 2f * s, hw, GROUND - 3f - wave * 14f * s - (if (u < -0.3f) 5f * s else 0f), back = true)
+            }
+            // tronco inclinado e galhos finos que aparecem entre as cortinas
+            val wood = bark
+            trunk(50f, GROUND - 1f, forkX, forkY, 5.2f * s + 2f, 3f * s + 1f, wood, bend = 2.2f * s)
+            listOf(-0.62f, 0.3f).forEach { u ->
+                val tx = cx0 + u * rx; val ty = anchorY(u) + 16f * s
+                limb(forkX, forkY + 1.5f, tx, ty, 2.2f * s + 0.6f, 0.8f, wood, bend = (tx - forkX) * 0.25f)
+            }
+            // camada da frente: mais clara, mais estreita e desencontrada; no meio, mais curta (o tronco aparece)
+            val nFront = (nBack - 1).coerceAtLeast(3)
+            for (i in 0 until nFront) {
+                if (health > 0 && wr.nextFloat() < 0.15f * health) continue
+                val u = (if (nFront == 1) 0f else -0.9f + 1.8f * i / (nFront - 1)) + (wr.nextFloat() - 0.5f) * 0.1f
+                val hw = rx / nFront * 0.78f * (0.85f + wr.nextFloat() * 0.35f)
+                val center = kotlin.math.abs(u - 0.05f) < 0.2f
+                val wave = 0.5f + 0.5f * sin(i * 2.3f + 1f + look.seed % 5)
+                val yb = if (center) forkY + 4f * s + wr.nextFloat() * 6f * s else GROUND - 2f - wave * 12f * s - (if (u < -0.3f) 4f * s else 0f)
+                curtain(cx0 + u * rx, anchorY(u) + 3f * s, hw, yb, back = false)
+            }
+        }
 
         // --- salgueiro, carvalho e palmeiras ---
 
