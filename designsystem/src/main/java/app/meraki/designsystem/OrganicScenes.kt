@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -515,31 +516,58 @@ object OrganicScenes {
         }
     }
 
+    /** Fantasma de braço estendido segurando a estaca da plaquinha (30×28 unidades); o rosto fica livre. */
     fun ghost(scope: DrawScope, k: Float) = with(scope) {
-        val p = Path().apply {
-            moveTo(3f * k, 26f * k)
-            lineTo(3f * k, 12f * k)
-            cubicTo(3f * k, 3f * k, 25f * k, 3f * k, 25f * k, 12f * k)
-            lineTo(25f * k, 26f * k)
-            quadraticTo(22.5f * k, 23f * k, 20f * k, 26f * k); quadraticTo(17.5f * k, 29f * k, 15f * k, 26f * k)
-            quadraticTo(12.5f * k, 23f * k, 10f * k, 26f * k); quadraticTo(7.5f * k, 29f * k, 5f * k, 26f * k)
+        // brilho suave em volta
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.40f), Color.Transparent), Offset(12f * k, 14f * k), 15f * k), 15f * k, Offset(12f * k, 14f * k))
+        val body = Path().apply {
+            moveTo(22f * k, 24f * k)
+            lineTo(22f * k, 12f * k)
+            cubicTo(22f * k, 1.5f * k, 2f * k, 1.5f * k, 2f * k, 12f * k)
+            lineTo(2f * k, 24f * k)
+            // barra do manto em ondas
+            quadraticTo(4.5f * k, 28f * k, 7f * k, 24.6f * k)
+            quadraticTo(9.5f * k, 21.4f * k, 12f * k, 24.6f * k)
+            quadraticTo(14.5f * k, 28f * k, 17f * k, 24.6f * k)
+            quadraticTo(19.5f * k, 21.4f * k, 22f * k, 24f * k)
             close()
         }
-        drawPath(p, Brush.verticalGradient(listOf(Color.White, c(0xE6E8EE)), 4f * k, 28f * k))
-        drawPath(p, c(0xB9BCC8), style = Stroke(0.6f * k))
-        drawOval(c(0x3A3A48), Offset(9f * k, 11f * k), Size(2.6f * k, 3.4f * k))
-        drawOval(c(0x3A3A48), Offset(16f * k, 11f * k), Size(2.6f * k, 3.4f * k))
-        drawOval(c(0x3A3A48), Offset(12.2f * k, 17f * k), Size(3.4f * k, 2.4f * k))
-        drawCircle(c(0xF2B6C6).copy(alpha = 0.6f), 1.3f * k, Offset(7.6f * k, 16f * k))
-        drawCircle(c(0xF2B6C6).copy(alpha = 0.6f), 1.3f * k, Offset(20.4f * k, 16f * k))
+        val edge = c(0xB4BACB)
+        // o braço sai da lateral e termina na mão que aperta a estaca
+        drawLine(edge, Offset(20.5f * k, 16.8f * k), Offset(26.6f * k, 16.8f * k), strokeWidth = 4.2f * k, cap = StrokeCap.Round)
+        drawLine(Color.White, Offset(20.5f * k, 16.8f * k), Offset(26.6f * k, 16.8f * k), strokeWidth = 3.2f * k, cap = StrokeCap.Round)
+        drawCircle(edge, 2.4f * k, Offset(27.0f * k, 16.8f * k))
+        drawCircle(Color.White, 1.9f * k, Offset(27.0f * k, 16.8f * k))
+        drawPath(body, Brush.linearGradient(listOf(Color.White, c(0xE4E9F2), c(0xCBD4E4)), Offset(4f * k, 2f * k), Offset(22f * k, 27f * k)))
+        drawPath(body, edge, style = Stroke(0.55f * k, join = StrokeJoin.Round))
+        // brilho no alto da cabeça
+        drawOval(Color.White.copy(alpha = 0.8f), Offset(6f * k, 4.2f * k), Size(5f * k, 2.4f * k))
+        // olhos grandes, olhando para a placa, e sobrancelhas de reprovação
+        val ink = c(0x2F3345)
+        drawOval(ink, Offset(7.2f * k, 8.6f * k), Size(3.2f * k, 4.2f * k))
+        drawOval(ink, Offset(13.6f * k, 8.6f * k), Size(3.2f * k, 4.2f * k))
+        drawCircle(Color.White, 0.75f * k, Offset(9.5f * k, 9.6f * k))
+        drawCircle(Color.White, 0.75f * k, Offset(15.9f * k, 9.6f * k))
+        drawLine(ink, Offset(6.8f * k, 7.4f * k), Offset(10.6f * k, 8.0f * k), strokeWidth = 0.7f * k, cap = StrokeCap.Round)
+        drawLine(ink, Offset(17.2f * k, 7.4f * k), Offset(13.4f * k, 8.0f * k), strokeWidth = 0.7f * k, cap = StrokeCap.Round)
+        // boquinha de "tsc tsc" e bochechas
+        val mouth = Path().apply { moveTo(10f * k, 16.6f * k); quadraticTo(12f * k, 15.2f * k, 14f * k, 16.6f * k) }
+        drawPath(mouth, ink, style = Stroke(0.7f * k, cap = StrokeCap.Round))
+        drawCircle(c(0xF2A9BE).copy(alpha = 0.55f), 1.5f * k, Offset(5.6f * k, 14.4f * k))
+        drawCircle(c(0xF2A9BE).copy(alpha = 0.55f), 1.5f * k, Offset(18.4f * k, 14.4f * k))
     }
 
-    /** Plaquinha de madeira clara, com cantos macios (o texto vai por cima). */
+    /** Plaquinha de madeira clara com estaca (a mão do fantasma fica em x ≈ 5); o texto vai por cima. */
     fun sign(scope: DrawScope, k: Float, widthUnits: Int) = with(scope) {
         val w = widthUnits * k
-        drawLine(c(0x9A7650), Offset(w / 2, 10f * k), Offset(w / 2, 18f * k), strokeWidth = 1.4f * k)
-        drawRoundRect(Brush.verticalGradient(listOf(c(0xF3E3C6), c(0xE2C9A0)), 0f, 11f * k), Offset(0f, 0f), Size(w, 11f * k), CornerRadius(3f * k))
-        drawRoundRect(c(0xB89466), Offset(0f, 0f), Size(w, 11f * k), CornerRadius(3f * k), style = Stroke(0.6f * k))
+        drawLine(Brush.horizontalGradient(listOf(c(0xA98056), c(0x7C5B38)), 4f * k, 6.2f * k), Offset(5f * k, 10f * k), Offset(5f * k, 20f * k), strokeWidth = 2.2f * k)
+        drawRoundRect(Color.Black.copy(alpha = 0.10f), Offset(0.4f * k, 1f * k), Size(w, 11.4f * k), CornerRadius(3f * k))
+        drawRoundRect(Brush.verticalGradient(listOf(c(0xF6E8CC), c(0xE5CDA3)), 0f, 11.5f * k), Offset(0f, 0f), Size(w, 11.5f * k), CornerRadius(3f * k))
+        drawRoundRect(c(0xB48C5C), Offset(0f, 0f), Size(w, 11.5f * k), CornerRadius(3f * k), style = Stroke(0.7f * k))
+        // veios da madeira e pregos
+        drawLine(c(0xC9A877).copy(alpha = 0.5f), Offset(3f * k, 2.2f * k), Offset(w - 3f * k, 2.2f * k), strokeWidth = 0.3f * k)
+        drawLine(c(0xC9A877).copy(alpha = 0.5f), Offset(3f * k, 9.3f * k), Offset(w - 3f * k, 9.3f * k), strokeWidth = 0.3f * k)
+        listOf(2.2f * k, w - 2.2f * k).forEach { x -> listOf(2.4f * k, 9.1f * k).forEach { y -> drawCircle(c(0x8C7A62), 0.45f * k, Offset(x, y)) } }
     }
 
     fun petal(scope: DrawScope, k: Float) = with(scope) {

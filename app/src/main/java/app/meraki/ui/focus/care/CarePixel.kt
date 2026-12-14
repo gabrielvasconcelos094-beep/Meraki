@@ -197,7 +197,7 @@ internal object CarePixel {
         val bob = if (frame % 4 < 2) 0 else 2
         val bx = CX - 24 - crown.half.coerceAtMost(8) / 2 - ((1f - enter) * 20).toInt()
         val by = GROUND - 25 + bob - ((1f - enter) * 8).toInt()
-        val t = rotate(trowelSprite(), 28f)
+        val t = trowelSprite()
         draw(t, outline = ink, dx = bx, dy = by)
         // torrões
         for (i in 0 until 5) {
@@ -208,11 +208,22 @@ internal object CarePixel {
         if (enter > 0.5f) for (i in -9..9 step 3) this[CX + i, GROUND - 2 + (i and 1)] = px(0x8A6440)
     }
 
-    private fun trowelSprite(): PixelCanvas = PixelCanvas(7, 18).apply {
-        val w = px(0xC9702F); val wl = px(0xE59A55); val m = px(0xCFCFC4); val md = px(0x8E8E82)
-        rect(2, 0, 3, 7, w); rect(2, 0, 1, 7, wl); rect(2, 7, 3, 1, md)
-        rect(1, 8, 5, 3, m); rect(1, 8, 1, 3, px(0xFFFFFF)); rect(5, 8, 1, 3, md)
-        rect(1, 11, 5, 2, m); rect(2, 13, 3, 2, m); rect(3, 15, 1, 2, md)
+    /** Pazinha já inclinada (ponta para baixo e à esquerda): lâmina em gota, virola e cabo laranja. 24×24. */
+    private fun trowelSprite(): PixelCanvas = PixelCanvas(24, 24).apply {
+        val wood = px(0xC9702F); val woodHi = px(0xE59A55); val steel = px(0xCFCFC4); val steelHi = px(0xFFFFFF); val steelLo = px(0x8E8E82)
+        val tx = 4f; val ty = 21f; val ux = 0.565f; val uy = -0.825f; val nx = 0.825f; val ny = 0.565f
+        fun plot(t: Float, w: Float, c: Int) { this[(tx + ux * t + nx * w).roundToInt(), (ty + uy * t + ny * w).roundToInt()] = c }
+        var t = 0f
+        while (t <= 10.5f) {
+            val hw = if (t < 8f) 0.7f + 2.6f * kotlin.math.sqrt(t / 8f) else 3.3f - (t - 8f) * 0.9f
+            var w = -hw
+            while (w <= hw) { plot(t, w, if (w < -hw * 0.35f) steelHi else if (w > hw * 0.45f) steelLo else steel); w += 0.5f }
+            t += 0.5f
+        }
+        t = 10.5f
+        while (t <= 12.5f) { var w = -1f; while (w <= 1f) { plot(t, w, steelLo); w += 0.5f }; t += 0.5f }
+        t = 12.5f
+        while (t <= 20f) { var w = -1.6f; while (w <= 1.6f) { plot(t, w, if (w < -0.5f) woodHi else wood); w += 0.5f }; t += 0.5f }
     }
 
     // folhas --------------------------------------------------------------------------------------
@@ -220,7 +231,7 @@ internal object CarePixel {
         val open = frame % 4 < 2
         val px0 = (CX - crown.half - 16).coerceAtLeast(6) - ((1f - enter) * 14).toInt()
         val py0 = (crown.top + crown.height / 3).coerceIn(22, GROUND - 28)
-        draw(rotate(shearsSprite(open), 50f), outline = ink, dx = px0, dy = py0)
+        draw(shearsSprite(open), outline = ink, dx = px0, dy = py0)
         // folhinha seca
         val u = (frame % 14) / 14f
         val lx = px0 + 12 + (sin(u * 6f) * 3f).toInt(); val ly = py0 + 6 + (u * (GROUND - py0 - 10)).toInt()
@@ -237,14 +248,28 @@ internal object CarePixel {
         }
     }
 
-    private fun shearsSprite(open: Boolean): PixelCanvas = PixelCanvas(15, 22).apply {
-        val m = px(0xCFCFC4); val md = px(0x8E8E82); val h = px(0xE0405A)
-        val lx = if (open) 3 else 6; val rx = if (open) 11 else 8
-        line(7, 12, lx, 0, m); line(8, 12, lx + 1, 0, md)
-        line(8, 12, rx, 0, m); line(7, 12, rx - 1, 0, md)
-        this[7, 12] = md; this[8, 12] = md
-        line(7, 13, 4, 18, md); line(8, 13, 11, 18, md)
-        rect(2, 18, 4, 3, h); rect(3, 19, 2, 1, 0); rect(10, 18, 4, 3, h); rect(11, 19, 2, 1, 0)
+    /** Tesoura de poda já inclinada (pontas para cima e à direita, em direção à copa): lâminas cruzadas e argolas vermelhas. 32×32. */
+    private fun shearsSprite(open: Boolean): PixelCanvas = PixelCanvas(32, 32).apply {
+        val steel = px(0xCFCFC4); val steelLo = px(0x8E8E82); val red = px(0xE0405A); val redHi = px(0xF58A9A)
+        val cs = cos(Math.toRadians(50.0)).toFloat(); val sn = sin(Math.toRadians(50.0)).toFloat()
+        val pxc = 16f; val pyc = 17f
+        fun rx(x: Float, y: Float) = pxc + x * cs - y * sn
+        fun ry(x: Float, y: Float) = pyc + x * sn + y * cs
+        fun seg(x0: Float, y0: Float, x1: Float, y1: Float, c: Int, w: Int) {
+            val ax = rx(x0, y0); val ay = ry(x0, y0); val bx = rx(x1, y1); val by = ry(x1, y1)
+            for (o in 0 until w) line(ax.roundToInt() + o, ay.roundToInt(), bx.roundToInt() + o, by.roundToInt(), c)
+        }
+        val a = if (open) 4.2f else 0.9f
+        // lâminas (o fio de dentro mais escuro) e cabos que se cruzam no parafuso
+        seg(-0.3f, 0f, -a, -13f, steel, 2); seg(0.7f, 0f, -a + 1f, -13f, steelLo, 1)
+        seg(0.3f, 0f, a, -13f, steel, 2); seg(1.3f, 0f, a + 1f, -13f, steelLo, 1)
+        seg(0f, 1f, 3.6f, 8f, steelLo, 2); seg(0f, 1f, -3.6f, 8f, steelLo, 2)
+        for ((hx, hy) in listOf(4.6f to 11.6f, -4.6f to 11.6f)) {
+            ellipse(rx(hx, hy), ry(hx, hy), 3.2f, 3.2f, red)
+            ellipse(rx(hx, hy), ry(hx, hy), 1.3f, 1.3f, 0)
+            this[(rx(hx, hy) - 2).roundToInt(), (ry(hx, hy) - 2).roundToInt()] = redHi
+        }
+        this[pxc.roundToInt(), pyc.roundToInt()] = steelLo; this[pxc.roundToInt() + 1, pyc.roundToInt()] = steelLo
     }
 
     // brisa ---------------------------------------------------------------------------------------

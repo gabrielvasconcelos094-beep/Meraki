@@ -186,7 +186,7 @@ object SpeciesArt {
             "laranjeira" -> Triple(15f, 13f, 15f)
             "carvalho" -> Triple(24f, 13f, 15f)
             "cerejeira" -> Triple(22f, 12f, 17f)
-            "salgueiro" -> Triple(15f, 9f, 21f)
+            "salgueiro" -> Triple(14f, 8f, 23f)
             "goiabeira" -> Triple(17f, 12f, 17f)
             else -> Triple(12f, 17f, 24f) // ipês: copa alta e estreita, bem diferente da cerejeira larga
         }
@@ -521,16 +521,18 @@ object SpeciesArt {
         while (x <= ccx + half) {
             var y = 0
             while (y < ground && l[x, y] == 0) y++
-            if (y < ground - 5) {
+            val gapCol = kotlin.math.sin(x * 1.9 + 0.8) > 0.8 && r.nextInt(4) != 0   // vãos: o salgueiro é leve
+            if (y < ground - 5 && !gapCol) {
                 val out = if (x < ccx) -1 else 1
                 val edge = kotlin.math.abs(x - ccx).toFloat() / half.coerceAtLeast(1)
-                val end = (ground - 3 - r.nextInt((6 * s).roundToInt().coerceAtLeast(2))).coerceAtLeast(y + 3)
+                val tuft = (kotlin.math.sin(x * 0.55) * 0.5 + 0.5).toFloat()   // mechas longas e curtas
+                val end = (ground - 2 - (tuft * 7 * s).roundToInt() - r.nextInt(3)).coerceAtLeast(y + 3)
                 val col = if ((x / 2) % 2 == 0) g.mid else g.light
                 for (yy in y + 1..end) {
                     val skip = edge < 0.18f && yy > ccy + 6 * s
                     if (skip) break
                     val dx = if (yy - y > 3) out * ((yy - y) / 6).coerceAtMost((edge * 3).toInt()) else 0
-                    l[x + dx + (((yy - y) / 3) % 2), yy] = if (yy == end) g.dark else col
+                    l[x + dx + (((yy - y) / 3) % 2), yy] = if (yy == end) g.light else if (yy > end - 3 && (x / 2) % 2 == 0) g.light else col
                 }
             }
             x += 2

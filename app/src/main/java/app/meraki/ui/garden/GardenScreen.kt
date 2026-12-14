@@ -210,26 +210,28 @@ private fun Hummingbird(width: Dp, height: Dp, unit: Dp) {
 
 /** Fantasma com a plaquinha "Shame on you", flutuando. */
 @Composable
-private fun Ghost(width: Dp, height: Dp, unit: Dp) {
+internal fun Ghost(width: Dp, height: Dp, unit: Dp) {
     val ghost = rememberSprite("ghost") { Sprites.ghost() }
-    val sign = rememberSprite("sign") { Sprites.sign(44) }
+    val sign = rememberSprite("sign") { Sprites.sign(36) }
     val t = rememberInfiniteTransition(label = "ghost")
     val bob by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
     val drift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
-    Box(Modifier.offset(x = (width - unit * 50) * drift, y = height * 0.12f + unit * (4 * bob))) {
-        if (Meraki.isPixel) SpriteImage(ghost, unit, Modifier.graphicsLayer { alpha = 0.92f })
-        else VectorSprite(30, 28, unit, Modifier.graphicsLayer { alpha = 0.94f }) { k -> OrganicScenes.ghost(this, k) }
-        Box(Modifier.offset(x = unit * 14, y = unit * 12)) {
-            if (Meraki.isPixel) SpriteImage(sign, unit) else VectorSprite(44, 18, unit) { k -> OrganicScenes.sign(this, k, 44) }
-            Text(
-                "SHAME ON YOU",
-                style = PixelLabel.copy(fontSize = (unit.value * 3.4f).sp, lineHeight = (unit.value * 3.6f).sp, fontWeight = FontWeight.Bold),
-                color = Color(0xFFB0302A),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.width(unit * 44).padding(top = unit * 3),
-            )
+    Box(Modifier.offset(x = (width - unit * 60) * drift, y = height * 0.12f + unit * (4 * bob))) {
+        // a placa fica atrás: o fantasma a segura pela estaca e o rosto dele aparece inteiro
+        Box(Modifier.offset(x = unit * 22, y = unit * 1)) {
+            if (Meraki.isPixel) SpriteImage(sign, unit) else VectorSprite(36, 20, unit) { k -> OrganicScenes.sign(this, k, 36) }
+            Box(Modifier.size(unit * 36, unit * 12), contentAlignment = Alignment.Center) {
+                Text(
+                    "SHAME ON YOU",
+                    style = PixelLabel.copy(fontSize = (unit.value * 3.3f).sp, lineHeight = (unit.value * 3.6f).sp, fontWeight = FontWeight.Bold),
+                    color = Color(0xFFB0302A),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
         }
+        if (Meraki.isPixel) SpriteImage(ghost, unit, Modifier.graphicsLayer { alpha = 0.95f })
+        else VectorSprite(30, 28, unit, Modifier.graphicsLayer { alpha = 0.96f }) { k -> OrganicScenes.ghost(this, k) }
     }
 }
 

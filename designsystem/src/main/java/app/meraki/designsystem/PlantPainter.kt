@@ -1023,12 +1023,16 @@ object PlantPainter {
                     val ca = cos(ang)
                     // na frente, o miolo fica ralo: o tronco aparece entre as cortinas dos dois lados
                     if (!back && kotlin.math.abs(ca) < 0.2f && r.nextFloat() < 0.6f) continue
+                    // vãos entre cortinas: a luz passa e o galho aparece (o salgueiro é leve, não um bloco)
+                    val gap = sin(u * 31f + 1.7f)
+                    if (gap > 0.78f && r.nextFloat() < 0.8f) continue
                     // as pontas nascem na própria superfície da copa (de cima, em toda a largura), não debaixo dela
                     val x0 = cx + ca * rx * 0.98f
                     val y0 = cy - sin(ang) * ry * 0.85f + ry * 0.2f
                     val out = if (ca >= 0f) 1f else -1f
                     val reach = (floor - y0).coerceAtLeast(6f)
-                    val len = reach * (0.62f + r.nextFloat() * 0.38f) * (if (thirsty) 0.85f else 1f) * (if (health > 0) 0.8f else 1f)
+                    val group = 0.5f + 0.5f * sin(u * 17f + 0.6f)   // mechas: grupos de fios longos e curtos
+                    val len = reach * (0.5f + 0.32f * group + r.nextFloat() * 0.2f) * (if (thirsty) 0.85f else 1f) * (if (health > 0) 0.8f else 1f)
                     // sobe um pouco para fora e cai em arco: quanto mais perto da borda, mais aberto
                     val spread = kotlin.math.abs(ca)
                     val sway = out * (1.2f + 4.2f * spread * spread + r.nextFloat() * 1.6f)
@@ -1037,7 +1041,7 @@ object PlantPainter {
                     val x2 = x0 + sway * 0.8f + wob; val y2 = y0 + len * 0.5f
                     val x3 = x0 + sway * 0.35f - wob * 0.5f; val y3 = y0 + len
                     rib.moveTo(x0, y0); rib.cubicTo(x1, y1, x2, y2, x3, y3)
-                    val m = (len / 2.1f).toInt().coerceAtLeast(3)
+                    val m = (len / 1.7f).toInt().coerceAtLeast(3)
                     for (k in 1..m) {
                         val f = k / (m + 1f)
                         val p = cubicAt(f, x0, y0, x1, y1, x2, y2, x3, y3)
@@ -1048,7 +1052,7 @@ object PlantPainter {
                             else -> 2
                         }
                         listOf(-1f, 1f).forEach { side ->
-                            leaves[tone].leaf(p.x + side * 0.5f, p.y + 0.6f, (PI / 2).toFloat() + side * (0.5f + r.nextFloat() * 0.25f), 3.1f, 0.75f)
+                            leaves[tone].leaf(p.x + side * 0.45f, p.y + 0.6f, (PI / 2).toFloat() + side * (0.55f + r.nextFloat() * 0.3f), 3.5f - 0.8f * f, 0.55f)
                         }
                     }
                 }
