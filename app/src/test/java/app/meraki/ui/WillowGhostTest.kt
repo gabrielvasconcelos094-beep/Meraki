@@ -57,4 +57,12 @@ class WillowGhostTest {
     @Test fun ghostNight() = ghost(UiStyle.Organic, true, "build/preview/ghost-organic-night.png")
     @Test fun ghostPixel() = ghost(UiStyle.Pixel, false, "build/preview/ghost-pixel.png")
     @Test fun ghostIllustrated() = ghost(UiStyle.Illustrated, false, "build/preview/ghost-illustrated.png")
+
+    @Test fun groundLeavesTropical() {
+        val keys = listOf("goiabeira", "salgueiro", "mangueira", "carvalho", "ipe_amarelo", "cerejeira", "coqueiro", "alecrim_dourado", "girassol")
+        compose.setContent { Canvas(Modifier.fillMaxSize().background(Color(0xFF7DB85A))) {
+            val cw = size.width / 3; val ch = cw * PlantPainter.H / PlantPainter.W
+            keys.forEachIndexed { i, k -> PlantPainter.draw(this, SpeciesLook(k, if (i % 2 == 0) 3 else 2, 0, 5L + i), Offset((i % 3) * cw, (i / 3) * ch), Size(cw, ch), tropical = true) } } }
+        compose.onRoot().captureRoboImage("build/preview/ground-leaves.png")
+    }
 }

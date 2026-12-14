@@ -164,13 +164,34 @@ object PlantPainter {
         }
 
         /** Folhas largas de bananeira e uma helicônia nos pés da planta: a marca do Jardim ilustrado. */
+        val treeSpecies = setOf("goiabeira", "mangueira", "jaqueira", "laranjeira", "cajueiro", "flamboyant", "ipe_amarelo", "ipe_rosa", "salgueiro", "carvalho", "cerejeira", "alecrim_dourado")
+        val palmSpecies = setOf("coqueiro", "palmeira_real")
+
         fun tropicalFoliage() {
             if (dead || stage < 2) return
             val k = 0.55f + 0.45f * s
             val big = Leaf(lerp(g.light, c(0xDDFF8A), 0.25f), g.mid, g.dark)
-            leaf(41f, GROUND + 0.5f, 19f * k, 6.2f * k, -62f, big)
-            leaf(60f, GROUND + 0.5f, 17f * k, 5.8f * k, 58f, big)
-            leaf(37f, GROUND + 0.5f, 13f * k, 4.6f * k, -88f, big)
+            if (look.species in treeSpecies) {
+                // árvore: sub-bosque miúdo e variado (folhas pequenas de tamanhos e tons diferentes, baixas e abertas),
+                // proporcional ao tronco — as folhas de bananeira ficam para as plantas baixas e as palmeiras
+                val low = Leaf(lerp(g.mid, c(0xDDFF8A), 0.12f), g.dark, g.dark)
+                val tk = 0.9f + 0.3f * s
+                leaf(44f, GROUND + 0.4f, 8.5f * tk, 2.6f * tk, -66f, big, vein = false)
+                leaf(57f, GROUND + 0.4f, 8f * tk, 2.5f * tk, 63f, low, vein = false)
+                leaf(40f, GROUND + 0.4f, 6f * tk, 2.1f * tk, -84f, low, vein = false)
+                leaf(61f, GROUND + 0.4f, 6.5f * tk, 2.2f * tk, 80f, big, vein = false)
+                leaf(47f, GROUND + 0.4f, 5f * tk, 1.8f * tk, -38f, big, vein = false)
+                leaf(54f, GROUND + 0.4f, 4.6f * tk, 1.7f * tk, 34f, low, vein = false)
+            } else if (look.species in palmSpecies) {
+                val pk = k * 0.8f
+                leaf(41f, GROUND + 0.5f, 19f * pk, 6.2f * pk, -62f, big)
+                leaf(60f, GROUND + 0.5f, 17f * pk, 5.8f * pk, 58f, big)
+                leaf(37f, GROUND + 0.5f, 13f * pk, 4.6f * pk, -88f, big)
+            } else {
+                leaf(41f, GROUND + 0.5f, 19f * k, 6.2f * k, -62f, big)
+                leaf(60f, GROUND + 0.5f, 17f * k, 5.8f * k, 58f, big)
+                leaf(37f, GROUND + 0.5f, 13f * k, 4.6f * k, -88f, big)
+            }
             if (health == 0 && stage >= 3) {
                 // hibisco baixo do outro lado, com folhas próprias
                 val hx = 31f; val hy = GROUND - 6.5f * k - 1f
