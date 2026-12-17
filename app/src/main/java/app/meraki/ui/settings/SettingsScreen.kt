@@ -22,7 +22,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.meraki.BuildConfig
@@ -322,7 +321,7 @@ private fun TagManager(data: MerakiData, repo: MerakiRepository) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(t.name, style = Meraki.type.body, color = Meraki.colors.ink)
-                        Text(pluralStringResource(R.plurals.settings_tags_count, uses, uses), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                        Text(plural(R.plurals.settings_tags_count, uses, uses), style = Meraki.type.caption, color = Meraki.colors.ink3)
                     }
                     IconTile(PixelIcons.Edit, stringResource(R.string.action_edit) + " " + t.name, { editing = t.id; name = t.name }, size = 36.dp, tint = Meraki.colors.ink2)
                     Spacer(Modifier.width(8.dp))

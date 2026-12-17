@@ -276,7 +276,7 @@ private fun PlantCard(p: AreaPlant, onClick: () -> Unit) {
 fun HealthTag(p: AreaPlant) {
     val (text, color) = when (p.health) {
         Health.Healthy -> stringResource(R.string.health_ok) to Meraki.colors.brand
-        Health.Thirsty -> stringResource(R.string.health_thirsty, p.failing, p.items) to Color(0xFF9A8A3A)
+        Health.Thirsty -> plural(R.plurals.health_thirsty, p.failing, p.failing, p.items) to Color(0xFF9A8A3A)
         Health.Sick -> stringResource(R.string.health_sick, p.failing, p.items) to Color(0xFFC9962A)
         Health.VerySick -> stringResource(R.string.health_very_sick, p.failing, p.items) to Color(0xFFC0683A)
         Health.Dead -> stringResource(R.string.health_dead) to Color(0xFF8C3A34)

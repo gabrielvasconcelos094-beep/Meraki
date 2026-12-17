@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.meraki.R
@@ -69,7 +68,7 @@ fun ProjectsScreen(
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.inbox_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
                 Text(
-                    if (inboxCount == 0) stringResource(R.string.inbox_empty_short) else pluralStringResource(R.plurals.inbox_count, inboxCount, inboxCount),
+                    if (inboxCount == 0) stringResource(R.string.inbox_empty_short) else plural(R.plurals.inbox_count, inboxCount, inboxCount),
                     style = Meraki.type.support, color = Meraki.colors.ink2,
                 )
             }

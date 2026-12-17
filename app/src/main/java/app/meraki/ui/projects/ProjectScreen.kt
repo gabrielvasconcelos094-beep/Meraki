@@ -6,7 +6,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.meraki.R
@@ -77,7 +76,7 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
                 }
                 if (tasks.isNotEmpty()) {
                     ProgressBar(done.size.toFloat() / tasks.size, color)
-                    Text(pluralStringResource(R.plurals.project_tasks_done_long, tasks.size, done.size, tasks.size), style = Meraki.type.caption, color = Meraki.colors.ink2)
+                    Text(plural(R.plurals.project_tasks_done_long, tasks.size, done.size, tasks.size), style = Meraki.type.caption, color = Meraki.colors.ink2)
                 }
                 // Andamento da semana (D-035), à parte do total de atividades: a mesma conta da aba Semana.
                 val week = remember(data, today, project.id) { app.meraki.core.model.Progress.week(data, today, today).byProject[project.id] }

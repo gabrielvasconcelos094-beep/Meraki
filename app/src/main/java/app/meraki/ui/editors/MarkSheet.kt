@@ -9,7 +9,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +74,7 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
             if (practice != null && practice.rhythm.kind == RhythmKind.TimesPerWeek && !frozen) {
                 val count = data.liveEntries.count { it.practiceId == practice.id && it.countsOn == day }
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(pluralStringResource(R.plurals.habit_sessions_count, count, count), style = Meraki.type.bodyStrong, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
+                    Text(plural(R.plurals.habit_sessions_count, count, count), style = Meraki.type.bodyStrong, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
                     if (count > 1) Chip(stringResource(R.string.habit_sessions_remove), false, { repo.removeSession(practice.id, day) })
                     Chip(stringResource(R.string.habit_sessions_add), false, { repo.addSession(practice.id, day) })
                 }

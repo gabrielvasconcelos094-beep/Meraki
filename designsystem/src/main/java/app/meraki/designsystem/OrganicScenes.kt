@@ -456,7 +456,7 @@ object OrganicScenes {
     }
 
     /** Faixa do Hoje: céu conforme a hora, colinas e as plantas das áreas lado a lado. */
-    fun banner(scope: DrawScope, hour: Int, night: Boolean, plants: List<SpeciesLook>) = with(scope) {
+    fun banner(scope: DrawScope, hour: Int, night: Boolean, plants: List<SpeciesLook>, tropical: Boolean = ProjectPalette.style == UiStyle.Illustrated) = with(scope) {
         val h = size.height; val w = size.width
         val k = h / TodayBanner.H
         val isNight = night || hour < 5 || hour >= 20
@@ -471,7 +471,7 @@ object OrganicScenes {
         val totalW = (shown.size - 1) * step + pw
         var x0 = (w - totalW) / 2
         shown.forEach { look ->
-            PlantPainter.draw(this, look, Offset(x0, h - ph - 2 * k), Size(pw, ph))
+            PlantPainter.draw(this, look, Offset(x0, h - ph - 2 * k), Size(pw, ph), tropical = tropical)
             x0 += step
         }
     }

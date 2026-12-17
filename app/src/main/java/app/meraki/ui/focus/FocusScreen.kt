@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -186,7 +185,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
             else Text(stringResource(R.string.care_no_plant), style = Meraki.type.support, color = Meraki.colors.ink2, textAlign = TextAlign.Center)
             Text(actLabel, style = Meraki.type.caption, color = Meraki.colors.ink3)
             val minutesLeft = ((left + 59_999) / 60_000).toInt()
-            val timerDescription = pluralStringResource(R.plurals.care_minutes_left, minutesLeft, minutesLeft)
+            val timerDescription = plural(R.plurals.care_minutes_left, minutesLeft, minutesLeft)
             Text(
                 "%02d:%02d".format(left / 60_000, (left / 1000) % 60),
                 style = Meraki.type.display.copy(fontSize = 64.sp, lineHeight = 68.sp),
@@ -200,7 +199,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
 
         justDone?.let { (label, m) ->
             SurfaceCard(padding = PaddingValues(16.dp)) {
-                Text(pluralStringResource(R.plurals.focus_done_body, m, m, label), style = Meraki.type.reading, color = Meraki.colors.ink)
+                Text(plural(R.plurals.focus_done_body, m, m, label), style = Meraki.type.reading, color = Meraki.colors.ink)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton(stringResource(R.string.focus_break, data.settings.breakMinutes), {

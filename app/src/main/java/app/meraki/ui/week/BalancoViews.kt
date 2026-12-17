@@ -18,7 +18,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,11 +114,11 @@ private fun TagsView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${i + 1}", style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.width(22.dp))
                     Text(s.tag.name, style = Meraki.type.bodyStrong, color = Meraki.colors.ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(pluralStringResource(R.plurals.insight_n_misses, s.count, s.count), style = Meraki.type.label, color = Meraki.colors.ink)
+                    Text(plural(R.plurals.insight_n_misses, s.count, s.count), style = Meraki.type.label, color = Meraki.colors.ink)
                 }
                 Bar(s.count.toFloat() / top, Meraki.colors.accent)
                 Text(
-                    pluralStringResource(R.plurals.insight_n_items, s.items, s.items) + " · " + stringResource(R.string.insight_share, (s.share * 100).toInt()) + " · " + makeUpText(s.madeUp),
+                    plural(R.plurals.insight_n_items, s.items, s.items) + " · " + stringResource(R.string.insight_share, (s.share * 100).toInt()) + " · " + makeUpText(s.madeUp),
                     style = Meraki.type.support, color = if (s.madeUp.low) Meraki.colors.ink3 else Meraki.colors.ink2,
                 )
                 if (expanded) TagDetail(data, s.tag, misses, weekStart, weeks)
@@ -198,11 +197,11 @@ private fun ItemView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart
     if (itemMisses.isEmpty()) EmptyNote(stringResource(R.string.insight_item_no_misses))
     else SurfaceCard(padding = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(pluralStringResource(R.plurals.insight_n_misses, itemMisses.size, itemMisses.size) + " · " + stringResource(R.string.insight_without_tag, report.untagged + report.automatic), style = Meraki.type.support, color = Meraki.colors.ink2)
+            Text(plural(R.plurals.insight_n_misses, itemMisses.size, itemMisses.size) + " · " + stringResource(R.string.insight_without_tag, report.untagged + report.automatic), style = Meraki.type.support, color = Meraki.colors.ink2)
             report.tags.take(5).forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(s.tag.name, style = Meraki.type.body, color = Meraki.colors.ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(pluralStringResource(R.plurals.insight_tag_in_item, itemMisses.size, s.count, itemMisses.size), style = Meraki.type.support, color = Meraki.colors.ink2)
+                    Text(plural(R.plurals.insight_tag_in_item, itemMisses.size, s.count, itemMisses.size), style = Meraki.type.support, color = Meraki.colors.ink2)
                 }
                 Bar(s.count.toFloat() / itemMisses.size, Meraki.colors.accent)
             }
@@ -278,8 +277,8 @@ private fun TimeView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart
                     }
                 }
             }
-            if (split.unknown > 0) Text(pluralStringResource(R.plurals.insight_unknown_time, split.unknown, split.unknown), style = Meraki.type.caption, color = Meraki.colors.ink3)
-            if (skipped > 0) Text(pluralStringResource(R.plurals.insight_times_excluded, skipped, skipped), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            if (split.unknown > 0) Text(plural(R.plurals.insight_unknown_time, split.unknown, split.unknown), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            if (skipped > 0) Text(plural(R.plurals.insight_times_excluded, skipped, skipped), style = Meraki.type.caption, color = Meraki.colors.ink3)
             Text(stringResource(R.string.insight_confound), style = Meraki.type.caption, color = Meraki.colors.ink3)
         }
     }
@@ -340,7 +339,7 @@ private fun RateBox(label: String, r: Rate, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(Meraki.colors.sunken).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = Meraki.type.caption, color = Meraki.colors.ink2)
         Text(r.percent?.let { "$it%" } ?: "–", style = Meraki.type.title, color = if (r.low) Meraki.colors.ink3 else Meraki.colors.ink)
-        Text(pluralStringResource(R.plurals.insight_n_occurrences, r.n, r.n), style = Meraki.type.caption, color = Meraki.colors.ink3)
+        Text(plural(R.plurals.insight_n_occurrences, r.n, r.n), style = Meraki.type.caption, color = Meraki.colors.ink3)
         r.interval?.let { (lo, hi) -> if (!r.low) Text(stringResource(R.string.insight_interval, (lo * 100).toInt(), (hi * 100).toInt()), style = Meraki.type.caption, color = Meraki.colors.ink3) }
     }
 }

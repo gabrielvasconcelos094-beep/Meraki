@@ -1641,6 +1641,8 @@ fun SpeciesPlant(look: SpeciesLook, modifier: androidx.compose.ui.Modifier) {
     if (Meraki.isPixel) {
         PixelArt(look, SpeciesArt.W, SpeciesArt.H, modifier, alignBottom = true) { SpeciesArt.draw(this, 0, SpeciesArt.H, look) }
     } else {
-        androidx.compose.foundation.Canvas(modifier) { PlantPainter.draw(this, look) }
+        // o estilo vem da composição (e não do campo global): trocar de aparência redesenha a planta na hora
+        val tropical = Meraki.isIllustrated
+        androidx.compose.foundation.Canvas(modifier) { PlantPainter.draw(this, look, tropical = tropical) }
     }
 }

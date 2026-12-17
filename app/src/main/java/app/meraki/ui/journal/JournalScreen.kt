@@ -5,7 +5,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.meraki.R
@@ -26,7 +25,7 @@ fun JournalScreen(data: MerakiData, today: LocalDate, onOpenEntry: (String) -> U
     ScreenColumn {
         ScreenTitle(stringResource(R.string.journal_title))
         val summary = buildList {
-            add(pluralStringResource(R.plurals.journal_week_entries, week.size, week.size))
+            add(plural(R.plurals.journal_week_entries, week.size, week.size))
             if (minutes > 0) add(formatMinutes(minutes))
         }.joinToString(" · ")
         Text(summary, style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))

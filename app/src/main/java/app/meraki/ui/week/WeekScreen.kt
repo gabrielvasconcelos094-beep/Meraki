@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -197,12 +196,12 @@ private fun WeekScore(week: WeekProgress, today: LocalDate) {
             Text(scoreLine(plan, week.weekStart.plusDays(6)), style = Meraki.type.support, color = Meraki.colors.ink2)
             Divider()
             week.practices?.let { s ->
-                IndicatorLine(stringResource(R.string.week_practices_label), pluralStringResource(R.plurals.week_practices_value, s.due.n, s.done.n, s.due.n, s.target.n), s)
+                IndicatorLine(stringResource(R.string.week_practices_label), plural(R.plurals.week_practices_value, s.due.n, s.done.n, s.due.n, s.target.n), s)
             }
             week.tasks?.let { s ->
                 IndicatorLine(stringResource(R.string.week_tasks_label), stringResource(R.string.week_tasks_value, s.done.n, s.due.n, s.target.n), s)
             }
-            if (week.extraTasks > 0) Text(pluralStringResource(R.plurals.week_extra_tasks, week.extraTasks, week.extraTasks), style = Meraki.type.caption, color = Meraki.colors.ink2)
+            if (week.extraTasks > 0) Text(plural(R.plurals.week_extra_tasks, week.extraTasks, week.extraTasks), style = Meraki.type.caption, color = Meraki.colors.ink2)
         }
         Text(stringResource(R.string.week_how), style = Meraki.type.caption, color = Meraki.colors.ink3)
     }
@@ -213,8 +212,8 @@ val Double.n: Int get() = (this + 1e-9).toInt()
 
 @Composable
 private fun scoreLine(s: Share, end: LocalDate): String =
-    if (s.ahead < 0.5) pluralStringResource(R.plurals.week_score_line, s.due.n, s.done.n, s.due.n)
-    else pluralStringResource(R.plurals.week_score_line_ahead, s.due.n, s.done.n, s.due.n, s.ahead.n, end.weekdayShort())
+    if (s.ahead < 0.5) plural(R.plurals.week_score_line, s.due.n, s.done.n, s.due.n)
+    else plural(R.plurals.week_score_line_ahead, s.due.n, s.done.n, s.due.n, s.ahead.n, end.weekdayShort())
 
 @Composable
 private fun IndicatorLine(label: String, value: String, s: Share) {
@@ -257,7 +256,7 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
             else stringResource(
                 R.string.habit_stats, tally.done.n, tally.target.n,
                 when {
-                    tally.lost > 0 -> pluralStringResource(R.plurals.habit_lost, tally.lost.n, tally.lost.n)
+                    tally.lost > 0 -> plural(R.plurals.habit_lost, tally.lost.n, tally.lost.n)
                     tally.pending > 0 -> stringResource(R.string.habit_pending, tally.pending.n)
                     tally.ahead > 0 -> stringResource(R.string.habit_open, tally.ahead.n)
                     else -> stringResource(R.string.habit_complete)

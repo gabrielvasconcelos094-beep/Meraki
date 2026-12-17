@@ -619,7 +619,10 @@
     </plurals>
     <string name="habit_open">%1$d por vir</string>
     <string name="habit_complete">semana cumprida</string>
-    <string name="health_thirsty">Com sede · %1$d de %2$d ficaram para trás</string>
+    <plurals name="health_thirsty">
+        <item quantity="one">Com sede · %1$d de %2$d ficou para trás</item>
+        <item quantity="other">Com sede · %1$d de %2$d ficaram para trás</item>
+    </plurals>
     <string name="garden_sentence_thirsty">Alguma planta está com sede: algo da semana ficou para trás.</string>
     <string name="garden_how_thirsty">Com sede é o primeiro aviso, só nesta semana: um dia marcado passou ou há uma falta esperando reposição. Repondo, a sede passa. O que ainda vem na semana nunca conta, e práticas \"N× por semana\" só ficam para trás quando a semana acaba.</string>
     <!-- 0.5: metas por período -->

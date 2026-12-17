@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,7 +107,7 @@ private object Color { val Overdue = androidx.compose.ui.graphics.Color(0xFFC056
 @Composable
 fun rhythmText(practice: Practice): String = when (practice.rhythm.kind) {
     RhythmKind.Daily -> stringResource(R.string.rhythm_daily_short)
-    RhythmKind.TimesPerWeek -> pluralStringResource(R.plurals.rhythm_times_short, practice.rhythm.timesPerWeek, practice.rhythm.timesPerWeek)
+    RhythmKind.TimesPerWeek -> plural(R.plurals.rhythm_times_short, practice.rhythm.timesPerWeek, practice.rhythm.timesPerWeek)
     RhythmKind.Weekdays -> practice.rhythm.days.sorted().joinToString(", ") { LocalDate.of(2026, 1, 5).plusDays((it - 1).toLong()).weekdayShort() }
 }
 
@@ -284,8 +283,8 @@ fun ProjectCard(project: Project, data: MerakiData, today: LocalDate, onClick: (
             Text(project.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = if (Meraki.colors.isDark) color.tint else color.deep, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val summary = buildList {
                 if (project.state != ProjectState.Active) add(project.state.label())
-                if (tasks.isNotEmpty()) add(pluralStringResource(R.plurals.project_tasks_progress, tasks.size, done, tasks.size)) else add(stringResource(R.string.project_no_tasks))
-                if (practices > 0) add(pluralStringResource(R.plurals.project_practices, practices, practices))
+                if (tasks.isNotEmpty()) add(plural(R.plurals.project_tasks_progress, tasks.size, done, tasks.size)) else add(stringResource(R.string.project_no_tasks))
+                if (practices > 0) add(plural(R.plurals.project_practices, practices, practices))
             }
             // a meta atual mais próxima do prazo (o andamento dela, se há número) e, à parte, as atividades
             project.goals.filter { it.isCurrent(today) }.minByOrNull { it.end ?: LocalDate.MAX }?.let { g ->

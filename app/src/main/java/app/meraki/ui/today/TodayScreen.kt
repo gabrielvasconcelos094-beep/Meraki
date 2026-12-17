@@ -167,7 +167,8 @@ private fun TodayBannerCard(data: MerakiData, today: LocalDate, hour: Int) {
                 .pixelPanel(Meraki.colors.sunken, Meraki.colors.line, Meraki.colors.shadow, radius = 24.dp, depth = 5.dp, borderWidth = 1.dp)
                 .clip(RoundedCornerShape(29.dp)),
         ) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(2.35f)) { OrganicScenes.banner(this, hour, night, looks) }
+            val tropical = Meraki.isIllustrated
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(2.35f)) { OrganicScenes.banner(this, hour, night, looks, tropical) }
         }
         return
     }
