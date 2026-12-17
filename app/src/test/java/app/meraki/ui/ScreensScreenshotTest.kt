@@ -80,6 +80,13 @@ class ScreensScreenshotTest {
     @Test fun gardenIllustratedDark() = capture(Destination.Garden, dark = true, style = UiStyle.Illustrated)
     @Test fun projectsIllustrated() = capture(Destination.Projects, dark = false, style = UiStyle.Illustrated)
     @Test fun gardenPixel() = capture(Destination.Garden, dark = false, style = UiStyle.Pixel)
+    /** Nomes de área longos: o rótulo da planta quebra em duas linhas sem cobrir as vizinhas. */
+    @Test fun gardenLongNames() = capture(
+        Destination.Garden, dark = false, name = "garden-nomes-longos",
+        data = SampleData.data.copy(areas = SampleData.data.areas.mapIndexed { i, a ->
+            a.copy(name = listOf("Estudos de literatura brasileira", "Saúde e movimento", "Música")[i % 3])
+        }),
+    )
     @Test fun settingsLight() = capture(Destination.Today, dark = false, name = "ajustes") {
         compose.onNodeWithContentDescription("Ajustes").performClick()
     }

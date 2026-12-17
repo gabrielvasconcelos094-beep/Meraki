@@ -1,5 +1,6 @@
 package app.meraki.ui
 
+import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,6 +66,7 @@ const val ROUTE_FOCUS = "focus"
 /** Pedido externo para abrir uma tela (notificação, widget); o `nonce` torna cada pedido único. */
 data class OpenRequest(val route: String, val nonce: Long)
 
+@SuppressLint("StateFlowValueCalledInComposition") // de propósito: ver o comentário sobre `data` abaixo
 @Composable
 fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: Destination = Destination.Today, open: OpenRequest? = null) {
     val observed by repo.data.collectAsStateWithLifecycle()
@@ -105,6 +107,8 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     }
     var weekStart by remember(today, data.settings.weekStartsOn) { mutableStateOf(data.weekStart(today)) }
     val ctx = LocalContext.current
+    val pdfFailed = stringResource(R.string.pdf_failed)
+    val pdfFileName = stringResource(R.string.pdf_file_name)
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
             val result = runCatching { WeekPdf.write(ctx, uri, repo.data.value, repo.today()) }
@@ -118,7 +122,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                     )
                 }
             } else {
-                Toast.makeText(ctx, ctx.getString(R.string.pdf_failed) + " " + (result.exceptionOrNull()?.message ?: ""), Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, pdfFailed + " " + (result.exceptionOrNull()?.message ?: ""), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -126,7 +130,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     // Ao concluir algo, abre a caixinha do diário (se a pessoa quiser).
     val describe: (String?) -> Unit = { id -> if (id != null && repo.data.value.settings.askOnDone) sheet = Sheet.Describe(id) }
-    val exportPdf: () -> Unit = { pdfLauncher.launch(ctx.getString(R.string.pdf_file_name)) }
+    val exportPdf: () -> Unit = { pdfLauncher.launch(pdfFileName) }
 
     BackHandler(enabled = route != ROUTE_TABS) { route = ROUTE_TABS }
     BackHandler(enabled = route == ROUTE_TABS && tab != Destination.Today) { tab = Destination.Today }

@@ -123,6 +123,13 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 - **Jardim ilustrado, chão (0.9.11):** as folhas de bananeira, o hibisco e a helicônia do pé de toda planta foram trocados por cobertura de chão natural: folhas caídas deitadas (achatadas), sem contorno, com sombra de contato, em tons puxados para o gramado, algumas por cima da base do tronco; pétalas caídas nos ipês, na cerejeira e no flamboyant; florzinhas miúdas por semente. Vale para todas as espécies. Nomes longos nas etiquetas do jardim quebram em duas linhas.
 - **Salgueiro (refeito a partir de referências):** copa em cortinas verticais de topo arredondado, com fios e franja na barra, camada de trás mais escura, tronco inclinado e galhos finos à vista; a cortina do meio é mais curta para o tronco aparecer. Nos três estilos.
 - **Árvores (D-051):** salgueiro com cortina contínua que nasce da superfície da copa; carvalho largo, de lóbulos, tronco grosso com raízes; cerejeira achatada em três andares com ramos à vista e casca avermelhada; ipê de copa alta e estreita com flores em trompeta. Demais espécies inalteradas (conferido por comparação das imagens).
+- **Rodada final de revisão:**
+  - plurais de verdade nos textos com número: "0 de 1 atividade", "1 minuto restante", "1 de 1 devido", "1 perdida", "+1 atividade sem data…". O resumo do backup passou a "Áreas: n · projetos: n…", sem depender de plural;
+  - atividade feita ou perdida **sem horário** guarda essa foto: se ganhar um horário depois, o passado continua sem horário (D-050). Uma falta antiga, sem foto, ganha a foto quando é marcada de novo;
+  - lint sem erros: textos lidos fora do tema de configuração, pedido de notificação só no Android 13+, e animações do fantasma e da vergonha que não recompõem a cada quadro;
+  - fantasma pixel com barra em quatro ondas arredondadas;
+  - captura nova `garden-nomes-longos-claro`: nome de área longo quebra em duas linhas sem cobrir os vizinhos;
+  - código morto removido (`Insights.Band`/`byBand`, substituídos pelos intervalos exatos).
 
 ### 0.9.10 — árvores redesenhadas e histórico que não se apaga (D-048 🟡)
 

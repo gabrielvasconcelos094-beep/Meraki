@@ -53,8 +53,8 @@ object Sprites {
         val k = px(0x2B3340); val white = px(0xFFFFFF); val shade = px(0xDCE5EE); val deep = px(0xB4C6D8)
         val cx = 11
         fun halfWidth(y: Int) = when (y) { 1 -> 4; 2 -> 6; 3 -> 8; 4 -> 9; else -> 10 }
-        // a barra do manto: três ondas, a do meio mais baixa
-        fun bottom(x: Int) = when ((x - (cx - 10)) % 5) { 0, 4 -> 22; 1, 3 -> 24; else -> 25 }
+        // a barra do manto: quatro ondas arredondadas, separadas por um recorte estreito
+        fun bottom(x: Int) = when ((x - (cx - 10)) % 5) { 0, 3 -> 24; 1, 2 -> 25; else -> 22 }
         fun body(x: Int, y: Int) = y in 1..25 && x in cx - halfWidth(y)..cx + halfWidth(y) - 1 && y <= bottom(x)
         for (y in 0 until 28) for (x in 0 until 30) if (body(x, y)) this[x, y] = white
         // sombra no lado de baixo e à direita

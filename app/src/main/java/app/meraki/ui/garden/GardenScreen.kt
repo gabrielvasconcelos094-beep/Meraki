@@ -216,7 +216,8 @@ internal fun Ghost(width: Dp, height: Dp, unit: Dp) {
     val t = rememberInfiniteTransition(label = "ghost")
     val bob by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
     val drift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
-    Box(Modifier.offset(x = (width - unit * 60) * drift, y = height * 0.12f + unit * (4 * bob))) {
+    // lambda: a posição muda a cada quadro sem recompor
+    Box(Modifier.offset { IntOffset(((width - unit * 60) * drift).roundToPx(), (height * 0.12f + unit * (4 * bob)).roundToPx()) }) {
         // a placa fica atrás: o fantasma a segura pela estaca e o rosto dele aparece inteiro
         Box(Modifier.offset(x = unit * 22, y = unit * 1)) {
             if (Meraki.isPixel) SpriteImage(sign, unit) else VectorSprite(36, 20, unit) { k -> OrganicScenes.sign(this, k, 36) }
@@ -398,7 +399,7 @@ fun ShameOverlay(plant: AreaPlant, onReplant: () -> Unit, onDismiss: () -> Unit)
                         "SHAME!",
                         style = Meraki.type.display.copy(fontSize = 44.sp, lineHeight = 48.sp),
                         color = Color(0xFFE5483C),
-                        modifier = Modifier.offset(x = (shake * 4).dp),
+                        modifier = Modifier.offset { IntOffset((shake * 4).dp.roundToPx(), 0) },
                     )
                 }
             }

@@ -127,5 +127,8 @@ class TimeTrackingTest {
         // sem foto (dados antigos), vale o horário atual
         val legacy = Insights.occurrences(data.copy(entries = listOf(frozen.copy(plannedStart = null, plannedMinutes = null))), start, today, today).single { it.itemId == "t" }
         assertEquals(TimeInterval(10 * 60, 90), legacy.interval)
+        // feita sem horário e só depois ganhou um: o passado continua sem horário
+        val noTime = Insights.occurrences(data.copy(entries = listOf(frozen.copy(plannedStart = null, plannedMinutes = 60))), start, today, today).single { it.itemId == "t" }
+        assertEquals(null, noTime.interval)
     }
 }

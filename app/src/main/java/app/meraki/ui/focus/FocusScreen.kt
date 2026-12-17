@@ -1,5 +1,6 @@
 package app.meraki.ui.focus
 
+import android.os.Build
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,6 +70,8 @@ private data class Target(val practiceId: String?, val projectId: String?, val l
 @Composable
 fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBack: () -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current
+    val breakLabel = stringResource(R.string.focus_break_label)
+    val focusTitle = stringResource(R.string.focus_title)
     var state by remember { mutableStateOf(Focus.state(ctx)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var justDone by remember { mutableStateOf<Pair<String, Int>?>(null) }
@@ -181,7 +185,8 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
             if (plant != null) Text(plant.name + " · " + speciesName(plant.species), style = Meraki.type.support, color = Meraki.colors.ink2)
             else Text(stringResource(R.string.care_no_plant), style = Meraki.type.support, color = Meraki.colors.ink2, textAlign = TextAlign.Center)
             Text(actLabel, style = Meraki.type.caption, color = Meraki.colors.ink3)
-            val timerDescription = stringResource(R.string.care_minutes_left, ((left + 59_999) / 60_000).toInt())
+            val minutesLeft = ((left + 59_999) / 60_000).toInt()
+            val timerDescription = pluralStringResource(R.plurals.care_minutes_left, minutesLeft, minutesLeft)
             Text(
                 "%02d:%02d".format(left / 60_000, (left / 1000) % 60),
                 style = Meraki.type.display.copy(fontSize = 64.sp, lineHeight = 68.sp),
@@ -195,11 +200,11 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
 
         justDone?.let { (label, m) ->
             SurfaceCard(padding = PaddingValues(16.dp)) {
-                Text(stringResource(R.string.focus_done_body, m, label), style = Meraki.type.reading, color = Meraki.colors.ink)
+                Text(pluralStringResource(R.plurals.focus_done_body, m, m, label), style = Meraki.type.reading, color = Meraki.colors.ink)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton(stringResource(R.string.focus_break, data.settings.breakMinutes), {
-                        Focus.start(ctx, data.settings.breakMinutes, null, null, ctx.getString(R.string.focus_break_label), false, isBreak = true)
+                        Focus.start(ctx, data.settings.breakMinutes, null, null, breakLabel, false, isBreak = true)
                         state = Focus.state(ctx); justDone = null
                         if (sound.onBreak) startSound(state?.endsAt)
                     }, primary = false)
@@ -245,11 +250,14 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
                 }
             }
             PillButton(stringResource(R.string.focus_start), {
-                if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                // o pedido de notificação só existe a partir do Android 13
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
                     notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
                 val t = target
-                Focus.start(ctx, minutes, t?.practiceId, t?.projectId, t?.label ?: ctx.getString(R.string.focus_title), data.settings.silenceOnFocus)
+                Focus.start(ctx, minutes, t?.practiceId, t?.projectId, t?.label ?: focusTitle, data.settings.silenceOnFocus)
                 repo.updateSettings { it.copy(focusMinutes = minutes) }
                 state = Focus.state(ctx); justDone = null
                 startSound(state?.endsAt)

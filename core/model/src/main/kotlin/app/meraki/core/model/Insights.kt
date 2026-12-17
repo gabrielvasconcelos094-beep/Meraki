@@ -254,14 +254,6 @@ object Insights {
 
     // ---- horários ----
 
-    /** Faixas do dia para comparar horários planejados. */
-    enum class Band(val from: Int, val to: Int) {
-        Dawn(0, 6 * 60), Morning(6 * 60, 9 * 60), LateMorning(9 * 60, 12 * 60), Midday(12 * 60, 15 * 60),
-        Afternoon(15 * 60, 18 * 60), Evening(18 * 60, 21 * 60), Night(21 * 60, 24 * 60);
-
-        companion object { fun of(minute: Int): Band = entries.first { minute < it.to } }
-    }
-
     /** Resultado de um intervalo exato (ex.: 15h–16h) ao longo de todo o período analisado. */
     data class IntervalStat(val interval: TimeInterval, val rate: Rate, val first: LocalDate, val last: LocalDate, val items: Int)
 
@@ -283,9 +275,6 @@ object Insights {
         val others = reliable - top
         return Best(top, others.isNotEmpty() && others.all { Stats.clearlyDifferent(top.rate, it.rate) && (top.rate.value ?: 0.0) > (it.rate.value ?: 0.0) })
     }
-
-    fun byBand(occ: List<Occurrence>): List<Pair<Band, Rate>> =
-        occ.filter { it.fixed }.groupBy { Band.of(it.start!!) }.map { (b, l) -> b to rate(l) }.sortedBy { it.first.from }
 
     /** Um trecho da vida de uma prática com os mesmos horários (entre duas mudanças registradas). */
     data class Period(val from: LocalDate, val to: LocalDate?, val slots: List<Slot>, val rate: Rate, val onTime: Rate, val intervals: List<IntervalStat> = emptyList())

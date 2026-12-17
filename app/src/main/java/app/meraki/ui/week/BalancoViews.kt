@@ -202,7 +202,7 @@ private fun ItemView(data: MerakiData, from: LocalDate, to: LocalDate, weekStart
             report.tags.take(5).forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(s.tag.name, style = Meraki.type.body, color = Meraki.colors.ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.insight_tag_in_item, s.count, itemMisses.size), style = Meraki.type.support, color = Meraki.colors.ink2)
+                    Text(pluralStringResource(R.plurals.insight_tag_in_item, itemMisses.size, s.count, itemMisses.size), style = Meraki.type.support, color = Meraki.colors.ink2)
                 }
                 Bar(s.count.toFloat() / itemMisses.size, Meraki.colors.accent)
             }
@@ -340,7 +340,7 @@ private fun RateBox(label: String, r: Rate, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(Meraki.colors.sunken).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = Meraki.type.caption, color = Meraki.colors.ink2)
         Text(r.percent?.let { "$it%" } ?: "–", style = Meraki.type.title, color = if (r.low) Meraki.colors.ink3 else Meraki.colors.ink)
-        Text(stringResource(R.string.insight_n_occurrences, r.n), style = Meraki.type.caption, color = Meraki.colors.ink3)
+        Text(pluralStringResource(R.plurals.insight_n_occurrences, r.n, r.n), style = Meraki.type.caption, color = Meraki.colors.ink3)
         r.interval?.let { (lo, hi) -> if (!r.low) Text(stringResource(R.string.insight_interval, (lo * 100).toInt(), (hi * 100).toInt()), style = Meraki.type.caption, color = Meraki.colors.ink3) }
     }
 }
