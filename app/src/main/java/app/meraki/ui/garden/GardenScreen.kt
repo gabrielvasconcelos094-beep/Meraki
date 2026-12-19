@@ -277,8 +277,8 @@ fun HealthTag(p: AreaPlant) {
     val (text, color) = when (p.health) {
         Health.Healthy -> stringResource(R.string.health_ok) to Meraki.colors.brand
         Health.Thirsty -> plural(R.plurals.health_thirsty, p.failing, p.failing, p.items) to Color(0xFF9A8A3A)
-        Health.Sick -> stringResource(R.string.health_sick, p.failing, p.items) to Color(0xFFC9962A)
-        Health.VerySick -> stringResource(R.string.health_very_sick, p.failing, p.items) to Color(0xFFC0683A)
+        Health.Sick -> (if (p.idle) stringResource(R.string.health_sick_idle) else stringResource(R.string.health_sick, p.failing, p.items)) to Color(0xFFC9962A)
+        Health.VerySick -> (if (p.idle) stringResource(R.string.health_very_sick_idle) else stringResource(R.string.health_very_sick, p.failing, p.items)) to Color(0xFFC0683A)
         Health.Dead -> stringResource(R.string.health_dead) to Color(0xFF8C3A34)
     }
     Text(text, style = Meraki.type.caption, color = color)

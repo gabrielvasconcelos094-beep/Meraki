@@ -326,6 +326,8 @@
     <string name="health_ok">Saudável</string>
     <string name="health_sick">Doente · %1$d de %2$d em falta</string>
     <string name="health_very_sick">Muito doente · %1$d de %2$d em falta</string>
+    <string name="health_sick_idle">Doente · nada em andamento na área</string>
+    <string name="health_very_sick_idle">Muito doente · nada em andamento na área</string>
     <string name="health_dead">Morta</string>
     <string name="stage_young">Muda</string>
     <string name="stage_adult">Adulta</string>

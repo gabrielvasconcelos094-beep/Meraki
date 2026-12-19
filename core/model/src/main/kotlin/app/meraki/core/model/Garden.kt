@@ -68,6 +68,8 @@ data class AreaPlant(
     val failing: Int,
     val items: Int,
     val plantedOn: LocalDate,
+    /** A planta adoece porque nada na área está em andamento (tudo pausado, concluído ou arquivado), não por algo em falta. */
+    val idle: Boolean = false,
 )
 
 data class Garden(
@@ -99,6 +101,13 @@ object GardenBuilder {
      * tem, nesta semana, uma falta esperando reposição ou algo que já ficou para trás.
      */
     fun health(data: MerakiData, areaId: String, today: LocalDate): Triple<Health, Int, Int> {
+        val byItems = itemHealth(data, areaId, today)
+        val idle = idleHealth(idleDebt(data, areaId, today))
+        // Área parada: vale o pior dos dois (uma área parada há duas semanas não fica "saudável" só porque a prática nova está em dia).
+        return if (idle.ordinal > byItems.first.ordinal) Triple(idle, 1, 1) else byItems
+    }
+
+    private fun itemHealth(data: MerakiData, areaId: String, today: LocalDate): Triple<Health, Int, Int> {
         val practices = data.livePractices.filter { data.isActive(it) && data.areaIdOf(it) == areaId }
         val projects = data.liveProjects.filter { it.areaId == areaId && it.state == ProjectState.Active }
         if (practices.isEmpty() && projects.isEmpty()) return Triple(Health.Healthy, 0, 0)
@@ -169,6 +178,55 @@ object GardenBuilder {
         return debt
     }
 
+    /** Saúde de uma área parada, pela dívida de semanas paradas (a escala de uma coisa só: 1, 2 e 3 semanas). */
+    fun idleHealth(debt: Int): Health = when {
+        debt >= MAX_DEBT -> Health.Dead
+        debt == 2 -> Health.VerySick
+        debt == 1 -> Health.Sick
+        else -> Health.Healthy
+    }
+
+    /**
+     * A área esteve parada nesta semana inteira? Verdadeiro quando ela já tinha algo seu (projeto ou prática),
+     * nenhum dia teve algo em andamento (tudo pausado, concluído ou arquivado) e não houve registro nela.
+     * Nulo quando ainda não tinha nada: uma área recém-criada, sem projetos, não adoece.
+     * É o que faz a planta piorar se a pessoa pausa tudo e não começa outra coisa (D-052).
+     */
+    fun idleWeek(data: MerakiData, areaId: String, weekStart: LocalDate): Boolean? {
+        val end = weekStart.plusDays(6)
+        val projects = data.liveProjects.filter { it.areaId == areaId && !startedOn(it).isAfter(end) }
+        val practices = data.livePractices.filter { data.areaIdOf(it) == areaId && !it.startDate.isAfter(end) }
+        if (projects.isEmpty() && practices.isEmpty()) return null
+        val running = (0L..6L).map { weekStart.plusDays(it) }.any { d ->
+            practices.any { !it.startDate.isAfter(d) && data.isActive(it, d) } ||
+                projects.any { !startedOn(it).isAfter(d) && !it.dormantOn(d) }
+        }
+        if (running) return false
+        return data.liveEntries.none { e -> !e.day.isBefore(weekStart) && !e.day.isAfter(end) && areaOfEntry(data, e) == areaId }
+    }
+
+    private fun startedOn(p: Project): LocalDate = p.createdAt.atZone(java.time.ZoneOffset.UTC).toLocalDate()
+
+    private fun areaOfEntry(data: MerakiData, e: Entry): String? =
+        e.practiceId?.let { data.practice(it)?.let { p -> data.areaIdOf(p) } } ?: data.project(e.projectId)?.areaId
+
+    /** Dívida de semanas paradas ao fim da última semana encerrada: cada semana parada soma 1, cada semana com algo em andamento desconta 1. */
+    fun idleDebt(data: MerakiData, areaId: String, today: LocalDate): Int {
+        val planted = data.area(areaId)?.let { plantedOn(it) } ?: return 0
+        val current = data.weekStart(today)
+        var week = maxOf(data.weekStart(planted).let { if (it == planted) it else it.plusWeeks(1) }, current.minusWeeks(52))
+        var debt = 0
+        while (week.isBefore(current)) {
+            when (idleWeek(data, areaId, week)) {
+                true -> debt = (debt + 1).coerceAtMost(MAX_DEBT)
+                false -> debt = (debt - 1).coerceAtLeast(0)
+                null -> {}
+            }
+            week = week.plusWeeks(1)
+        }
+        return debt
+    }
+
     /** Uma área numa semana: feito, perdido e em aberto dos compromissos dela. */
     fun areaWeek(data: MerakiData, areaId: String, weekStart: LocalDate, today: LocalDate): Share? =
         Share.of(Progress.items(data, weekStart, today).filter { it.areaId == areaId })
@@ -182,7 +240,9 @@ object GardenBuilder {
         var week = maxOf(data.weekStart(since), current.minusWeeks(52))
         var value: Double? = null
         while (week.isBefore(current)) {
-            areaWeek(data, areaId, week, week.plusDays(7))?.weekRatio?.let { r -> value = value?.let { it + alpha * (r - it) } ?: r }
+            // semana parada (nada em andamento na área) conta como zero: o cuidado acumulado também desce
+            val ratio = areaWeek(data, areaId, week, week.plusDays(7))?.weekRatio ?: if (idleWeek(data, areaId, week) == true) 0.0 else null
+            ratio?.let { r -> value = value?.let { it + alpha * (r - it) } ?: r }
             week = week.plusWeeks(1)
         }
         val now = areaWeek(data, areaId, current, today)?.weekRatio
@@ -211,11 +271,8 @@ object GardenBuilder {
             val since = plantedOn(area)
             val (health, failing, items) = health(data, area.id, today)
             val care = care(data, area.id, since, today)
-            val any = data.liveEntries.any { e ->
-                !e.day.isBefore(since) && (
-                    e.practiceId?.let { data.practice(it)?.let { p -> data.areaIdOf(p) } } ?: data.project(e.projectId)?.areaId
-                    ) == area.id
-            }
+            val any = data.liveEntries.any { e -> !e.day.isBefore(since) && areaOfEntry(data, e) == area.id }
+            val idleHealth = idleHealth(idleDebt(data, area.id, today))
             AreaPlant(
                 areaId = area.id,
                 name = area.name,
@@ -227,6 +284,7 @@ object GardenBuilder {
                 failing = failing,
                 items = items,
                 plantedOn = since,
+                idle = idleHealth != Health.Healthy && idleHealth == health,
             )
         }
         val week = Progress.week(data, today, today)

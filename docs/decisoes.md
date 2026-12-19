@@ -420,3 +420,11 @@ Pedido do usuário: projetos arquivados precisam continuar disponíveis para as 
 ## D-051 · Identidade visual das árvores 🟡 (proposta)
 
 Salgueiro (cortina pendente), carvalho (copa larga de lóbulos, raízes), cerejeira (andares achatados, casca avermelhada, pétalas) e ipê (copa alta e estreita, flores em trompeta) com silhuetas distintas nos três estilos.
+
+## D-052 · Trocar de projeto mantém a planta; área parada adoece 🟡 (proposta)
+
+- **Já era assim (conferido por teste, `AreaSwapTest`):** pausar, concluir ou arquivar um projeto tira dele (e das práticas dele) a cobrança, e a dívida dele sai da conta da planta. Começar outro projeto na mesma área passa a contar só dali em diante. Pausar "English File" e criar "Reading" no lugar mantém a planta da área viva e saudável; sem a troca, a mesma planta morreria.
+- **Lacuna corrigida:** uma área em que **nada** estava em andamento ficava "saudável" para sempre, com o cuidado congelado. Agora, uma semana inteira em que a área tinha algo seu (projeto ou prática), nenhum dia teve algo em andamento e não houve registro nela conta como **semana parada**: soma 1 à dívida de parada; cada semana com algo em andamento desconta 1. Mesma escala da D-034: 1, 2 e 3 semanas paradas dão doente, muito doente e morta. A planta mostra o pior entre a saúde das coisas da área e a saúde por parada; o cuidado acumulado (e com ele o estágio) desce, com a semana parada valendo zero.
+- A lista do Jardim diz o motivo: "Doente · nada em andamento na área".
+- Área sem nenhum projeto ou prática (recém-criada) continua saudável: só adoece quem já teve algo.
+- **Para decidir:** pausar tudo por uma semana de férias deixa a planta doente por uma semana. Alternativa: dar uma semana de carência antes de contar a primeira semana parada.
