@@ -428,3 +428,22 @@ Salgueiro (cortina pendente), carvalho (copa larga de lóbulos, raízes), cereje
 - A lista do Jardim diz o motivo: "Doente · nada em andamento na área".
 - Área sem nenhum projeto ou prática (recém-criada) continua saudável: só adoece quem já teve algo.
 - **Para decidir:** pausar tudo por uma semana de férias deixa a planta doente por uma semana. Alternativa: dar uma semana de carência antes de contar a primeira semana parada.
+
+## D-053 · Pousio: períodos de exceção 🟡 (proposta)
+
+Nome proposto: **Pousio**, o descanso da terra para voltar a dar. Alternativas: Estufa, Abrigo.
+
+- **O que é.** Um período de 1 a 7 dias, com início (hoje ou até 14 dias à frente, nunca no passado) e fim visíveis. Cada prática pode ficar **em repouso** (padrão), em **rega mínima** ou **como sempre**; cada projeto pode ter as atividades em repouso ou não. Atividades sem projeto ficam sempre em repouso. A escolha fica salva para a próxima vez e é copiada para o período na ativação: mudar o padrão não altera um período em curso.
+- **Repouso.** Nada é cobrado: não nasce falta, não há reposição, a semana conta só os dias de fora (a meta "N× por semana" é proporcional a eles). A planta não piora por isso: semana totalmente protegida não soma nem desconta dívida, e não conta como área parada (D-052). Sessão feita assim mesmo entra no diário.
+- **Rega mínima** (só práticas). Em vez do ritmo normal, um número pequeno de sessões (1 a 3) no período inteiro, em qualquer dia. Sessão curta conta (o app conta vezes, não minutos). Cumprir conta como cuidado; não cumprir conta como qualquer falta, uma única vez, no fim do período, sem reposição.
+- **Limites.** No máximo **7 dias protegidos em qualquer janela de 28 dias**, um período por vez. Encerrar antes vale a partir de amanhã e devolve os dias não usados; na rega mínima, o que foi feito conta e nada é cobrado. Período que ainda não começou pode ser cancelado.
+- **Passado imutável.** Os períodos são guardados (`respites`) e nunca reescritos; o que era falta antes de ativar continua sendo.
+- **Durante o pousio** não há fantasma nem vergonha.
+- **Para decidir:** o nome; o limite (7 a cada 28); se a rega mínima não cumprida deve ser neutra em vez de cobrar; o padrão "repousar tudo".
+
+## D-054 · Tolerância do jardim 🟡 (proposta; altera um ponto da D-034 ✅)
+
+- **Um único ajuste:** quantas semanas seguidas sem cuidado até uma planta morrer: **3 (Atento, padrão, como na D-034), 4 (Gentil) ou 5 (Paciente)**. Não há opção mais dura nem mais frouxa.
+- **Fixo:** o primeiro sinal de doença continua na primeira semana perdida; a sede continua igual; cada semana bem cuidada recupera o mesmo de sempre (um terço da escala); semana sem nada previsto não mexe; o estágio de crescimento e a constância não mudam.
+- **Como funciona:** cada semana perdida soma 1/N da escala (antes, sempre 1/3). Os limiares são fixos (doente, muito doente, morta). A mudança vale **a partir da semana seguinte** e cada semana passada continua contada pela tolerância da época: nenhuma planta muda de saúde no momento do ajuste, e voltar ao padrão também não mata nada de imediato.
+- **Alternativas descartadas:** editar limiares ou percentuais (complexo e fácil de anular a mecânica); contar "semana cuidada" com 70% feito (muda o sentido de "feito"; pode entrar depois se o usuário quiser).
