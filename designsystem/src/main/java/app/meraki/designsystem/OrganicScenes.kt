@@ -46,8 +46,7 @@ object OrganicScenes {
             repeat((w / (9 * k)).toInt()) { drawCircle(c(0xFFF7D0).copy(alpha = 0.5f + r.nextFloat() * 0.5f), (0.35f + r.nextFloat() * 0.3f) * k, Offset(r.nextFloat() * w, r.nextFloat() * horizon * 0.7f)) }
             val m = Offset(w - 20 * k, 10 * k)
             drawCircle(c(0xF6EDC6).copy(alpha = 0.25f), 9 * k, m)
-            drawCircle(c(0xF6EDC6), 5 * k, m)
-            drawCircle(sk.top, 4.2f * k, Offset(m.x + 2.2f * k, m.y - 1.4f * k))
+            crescent(this, m, 5 * k, c(0xF6EDC6))
         } else if (care > 0) {
             val sy = if (hour in 5..7 || hour in 17..19) 17 * k else 10 * k
             val sun = Offset(w - 20 * k, sy)
@@ -77,6 +76,13 @@ object OrganicScenes {
         hill(horizon - 4 * k, 2f * k, 7f, 2.1f, sk.hillNear)
     }
 
+    /** Lua crescente recortada de verdade: o que está atrás (céu, halo, nuvem) aparece inteiro. */
+    fun crescent(scope: DrawScope, at: Offset, rad: Float, color: Color) = with(scope) {
+        val full = Path().apply { addOval(androidx.compose.ui.geometry.Rect(at, rad)) }
+        val bite = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(at.x + rad * 0.5f, at.y - rad * 0.3f), rad * 0.86f)) }
+        drawPath(Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, full, bite), color)
+    }
+
     /** Florzinha silvestre de cinco pétalas, em px. */
     private fun DrawScope.wildflower(x: Float, y: Float, rad: Float, color: Color) {
         for (i in 0 until 5) {
@@ -89,34 +95,70 @@ object OrganicScenes {
     private val wild = listOf(c(0xFFFFFF), c(0xF2B6C6), c(0xC9B6E6), c(0xF7D774), c(0xF4A98A))
 
     /**
+     * O enquadramento do mesmo jardim em cenas diferentes (Jardim, faixa do Hoje, Foco), em unidades.
+     * [hour] tinge o céu; [sun] põe sol ou lua no céu alto; [critters] falso deixa os bichos para quem anima.
+     */
+    class Yard(
+        val wallTop: Float = 12f, val wallBase: Float = GardenScene.LAWN_TOP - 6f, val path: Float? = null,
+        val hour: Int? = null, val sun: Boolean = false, val corners: Float = 1f, val critters: Boolean = true,
+    ) {
+        val tall get() = wallTop > 16f
+        val lawnTop get() = (wallBase + 6f).toInt()
+    }
+
+    /**
      * O jardim das áreas, como um jardim de verdade, cercado: muro de reboco com pilares e
      * buganvília, copas de árvores aparecendo por cima, canteiro de flores ao pé do muro,
      * gramado aparado, caminho de pedras e um canteiro de terra sob cada planta. A luz vem do alto
      * à esquerda. [k] é o tamanho de uma unidade da cena (em px); [left] o recuo horizontal.
      */
-    fun garden(scope: DrawScope, widthUnits: Int, heightUnits: Int, k: Float, left: Float, spec: GardenSpec, slots: List<SceneSlot>) = with(scope) {
+    fun garden(scope: DrawScope, widthUnits: Int, heightUnits: Int, k: Float, left: Float, spec: GardenSpec, slots: List<SceneSlot>, yard: Yard = Yard()) = with(scope) {
         val r = Random(spec.seed)
         val w = size.width
         val h = heightUnits * k
         val night = spec.night
         val grey = spec.care == 0 && !night
-        val wallTop = 12f * k
-        val wallBase = (GardenScene.LAWN_TOP - 6) * k
+        val wallTop = yard.wallTop * k
+        val wallBase = yard.wallBase * k
+        val dawn = yard.hour in 5..7
+        val dusk = yard.hour in 17..19
 
         // --- céu ---
         val gold = spec.illustrated && !night && !grey
-        val skyTop = when { night -> c(0x1A2638); grey -> c(0xC6CBC7); gold -> c(0x9CCBD2); else -> c(0xB9D9E4) }
-        val skyBottom = when { night -> c(0x36485E); grey -> c(0xE2E0D8); gold -> c(0xFBE3A8); else -> c(0xF4EEDA) }
+        val skyTop = when { night -> c(0x1A2638); grey -> c(0xC6CBC7); dawn -> c(0xF3B7A8); dusk -> c(0xE98F84); gold -> if (yard.tall) c(0x86C5DA) else c(0x9CCBD2); else -> c(0xB9D9E4) }
+        val skyBottom = when { night -> c(0x36485E); grey -> c(0xE2E0D8); dawn -> c(0xFFE6C2); dusk -> c(0xFFD08A); gold -> c(0xFBE3A8); else -> c(0xF4EEDA) }
         drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom), 0f, wallTop), Offset.Zero, Size(w, wallTop + 2 * k))
         if (night) {
             repeat((w / (8 * k)).toInt()) { drawCircle(c(0xFFF7D0).copy(alpha = 0.35f + r.nextFloat() * 0.6f), (0.2f + r.nextFloat() * 0.3f) * k, Offset(r.nextFloat() * w, r.nextFloat() * wallTop * 0.6f)) }
-            val m = Offset(w - 18 * k, 5.5f * k)
+            val m = Offset(w - 18 * k, (if (yard.tall) 10f else 5.5f) * k)
+            if (!yard.tall || yard.sun) {
             drawCircle(Brush.radialGradient(listOf(c(0xF6EDC6).copy(alpha = 0.35f), Color.Transparent), m, 14 * k), 14 * k, m)
-            drawCircle(c(0xF6EDC6), 3.4f * k, m)
-            drawCircle(skyTop, 2.9f * k, Offset(m.x + 1.6f * k, m.y - 1f * k))
+            crescent(this, m, 3.4f * k, c(0xF6EDC6))
+            }
         } else if (!grey) {
             val sun = Offset(w * 0.12f, -6 * k)
             drawCircle(Brush.radialGradient(listOf(c(0xFFF6D6).copy(alpha = 0.9f), Color.Transparent), sun, 40 * k), 40 * k, sun)
+        }
+        if (yard.tall) {
+            if (yard.sun && !night && !grey) {
+                val s = Offset(w - 22 * k, if (dawn || dusk) wallTop - 9 * k else 9.5f * k)
+                drawCircle(Brush.radialGradient(listOf(c(0xFFF1C0).copy(alpha = 0.8f), Color.Transparent), s, 17 * k), 17 * k, s)
+                drawCircle(Brush.radialGradient(listOf(c(0xFFF6D0), if (dusk) c(0xFFA85C) else c(0xFFD056)), Offset(s.x - 1.5f * k, s.y - 1.5f * k), 6.5f * k), 5f * k, s)
+            }
+            // nuvens de verão: um monte de bolhas com a barriga na sombra
+            val cloud = if (night) c(0x8FA0BC).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.9f)
+            val belly = if (night) c(0x6A7A98).copy(alpha = 0.18f) else lerp(skyBottom, c(0xE9B9A0), 0.35f).copy(alpha = 0.8f)
+            listOf(Triple(if (yard.sun) 0.20f else 0.82f, 0.34f, 1f), Triple(0.55f, 0.18f, 0.7f)).forEach { (fx, fy, z) ->
+                val cx = w * fx; val cy = wallTop * fy + 2 * k
+                listOf(belly to 0.9f * k, cloud to 0f).forEach { (col, dy) ->
+                    val p = Path()
+                    listOf(Triple(-8f, 0.6f, 3f), Triple(-3.6f, -1.6f, 4.2f), Triple(2f, -2.4f, 5f), Triple(7f, -0.2f, 3.6f)).forEach { (dx, oy, rr) ->
+                        p.addOval(androidx.compose.ui.geometry.Rect(Offset(cx + dx * k * z, cy + oy * k * z + dy), rr * k * z))
+                    }
+                    p.addRoundRect(androidx.compose.ui.geometry.RoundRect(cx - 11 * k * z, cy - 0.4f * k * z + dy, cx + 10.6f * k * z, cy + 3.6f * k * z + dy, CornerRadius(2f * k * z)))
+                    drawPath(p, col)
+                }
+            }
         }
 
         // --- copas de árvores além do muro, apagadas pela distância ---
@@ -130,7 +172,7 @@ object OrganicScenes {
         }
 
         val centersX = slots.map { left + (it.x + it.w / 2f) * k }
-        val pathX = (0..20).map { w * (0.3f + it * 0.02f) }.maxByOrNull { x -> centersX.minOfOrNull { kotlin.math.abs(it - x) } ?: w }!!
+        val pathX = yard.path?.let { left + it * k } ?: (0..20).map { w * (0.3f + it * 0.02f) }.maxByOrNull { x -> centersX.minOfOrNull { kotlin.math.abs(it - x) } ?: w }!!
 
         // --- muro de reboco ---
         val plaster = when { night -> c(0x6A6458); grey -> c(0xD9D4C9); gold -> c(0xFFD2A8); else -> c(0xEFE2CB) }
@@ -314,7 +356,7 @@ object OrganicScenes {
         var placed = 0; var tries = 0
         while (placed < spec.wildflowers * 2 && tries < 600) {
             tries++
-            val ux = 2 + r.nextInt(maxOf(1, widthUnits - 4)); val uy = GardenScene.LAWN_TOP + 3 + r.nextInt(maxOf(1, heightUnits - GardenScene.LAWN_TOP - 5))
+            val ux = 2 + r.nextInt(maxOf(1, widthUnits - 4)); val uy = yard.lawnTop + 3 + r.nextInt(maxOf(1, heightUnits - yard.lawnTop - 5))
             if (slots.any { ux >= it.x - 2 && ux <= it.x + it.w + 1 && uy >= it.y + it.h - 12 && uy <= it.y + it.h + 1 }) continue
             val x = left + ux * k; val y = uy * k
             if (kotlin.math.abs(x - pathX) < 6 * k) continue
@@ -346,9 +388,12 @@ object OrganicScenes {
                 val pw = s.w * 1.3f * k; val ph = s.h * 1.3f * k
                 val tl = Offset(base.x - pw / 2, base.y + 0.6f * k - ph * PlantPainter.GROUND / PlantPainter.H)
                 if (night) {
+                    // um clarão frio atrás da copa separa a planta do fundo escuro
+                    val halo = Offset(base.x, base.y - ph * 0.42f)
+                    drawCircle(Brush.radialGradient(listOf(c(0xBFD3F2).copy(alpha = 0.34f), c(0xBFD3F2).copy(alpha = 0.14f), Color.Transparent), halo, ph * 0.5f), ph * 0.5f, halo)
                     // à noite a planta recebe o luar: escurece e esfria como o resto da cena
                     drawIntoCanvas { cv ->
-                        cv.saveLayer(androidx.compose.ui.geometry.Rect(tl, Size(pw, ph)), androidx.compose.ui.graphics.Paint().apply { colorFilter = ColorFilter.tint(c(0x7484A6), BlendMode.Modulate) })
+                        cv.saveLayer(androidx.compose.ui.geometry.Rect(tl, Size(pw, ph)), androidx.compose.ui.graphics.Paint().apply { colorFilter = ColorFilter.tint(c(0xCBD5EE), BlendMode.Modulate) })
                         PlantPainter.draw(this, item.look, tl, Size(pw, ph), soil = false, tropical = spec.illustrated)
                         cv.restore()
                     }
@@ -389,22 +434,22 @@ object OrganicScenes {
 
         // --- moldura em primeiro plano: arbustos floridos nos cantos ---
         val near = Foliage.tones(c(0x86B86A), c(0x3F7A44), c(0x173A28)).let { if (night) it.toward(c(0x0E1A20), 0.55f) else if (grey) it.toward(c(0x8E9282), 0.4f) else it }
-        listOf(-3f * k to false, w + 3f * k to true).forEach { (bx, right) ->
+        if (yard.corners > 0f) listOf(-3f * k to false, w + 3f * k to true).forEach { (bx, right) ->
             val dir = if (right) -1 else 1
             listOf(Triple(0f, -1f, 14f), Triple(9f, 4f, 10f), Triple(16f, 1f, 7f), Triple(4f, 13f, 7f)).forEach { (dx, dy, rr) ->
-                Foliage.cluster(this, r, bx + dir * dx * k, h - dy * k, rr * k, near, Foliage.Shape(2.6f * k, 1.2f * k, droop = 0.2f), 1f, if (right) -0.25f else 0.05f, squash = 0.85f)
+                Foliage.cluster(this, r, bx + dir * dx * k * yard.corners, h - dy * k * yard.corners, rr * k * yard.corners, near, Foliage.Shape(2.6f * k, 1.2f * k, droop = 0.2f), 1f, if (right) -0.25f else 0.05f, squash = 0.85f)
             }
             if (spec.care >= 2) repeat(4) {
-                val fx = bx + dir * (4f + r.nextFloat() * 10f) * k; val fy = h - (6f + r.nextFloat() * 9f) * k
+                val fx = bx + dir * (4f + r.nextFloat() * 10f) * k * yard.corners; val fy = h - (6f + r.nextFloat() * 9f) * k * yard.corners
                 hibiscus(fx, fy, (1.6f + r.nextFloat() * 0.5f) * k, if (night) c(0x8A3A44) else c(0xE5484D))
             }
         }
 
         // borboletas de dia, vaga-lumes à noite
         val critters = when (spec.care) { 3 -> 3; 2 -> 1; else -> 0 } + if (night) 4 else 0
-        repeat(critters) {
+        if (yard.critters) repeat(critters) {
             val x = left + (6 + r.nextInt(maxOf(1, widthUnits - 12))) * k
-            val y = (GardenScene.LAWN_TOP - 6 + r.nextInt(maxOf(1, heightUnits - GardenScene.LAWN_TOP - 10))) * k
+            val y = (yard.lawnTop - 6 + r.nextInt(maxOf(1, heightUnits - yard.lawnTop - 10))) * k
             if (night) {
                 drawCircle(Brush.radialGradient(listOf(c(0xF6E58A).copy(alpha = 0.9f), Color.Transparent), Offset(x, y), 3.2f * k), 3.2f * k, Offset(x, y))
                 drawCircle(c(0xFFF6C0), 0.45f * k, Offset(x, y))
@@ -460,6 +505,7 @@ object OrganicScenes {
         val h = size.height; val w = size.width
         val k = h / TodayBanner.H
         val isNight = night || hour < 5 || hour >= 20
+        if (tropical) { todayYard(this, hour, isNight, plants, k); return@with }
         val sk = sky(isNight, hour, false)
         val horizon = 44 * k
         landscape(w, horizon, k, sk, isNight, hour, 2, Random(11))
@@ -473,6 +519,41 @@ object OrganicScenes {
         shown.forEach { look ->
             PlantPainter.draw(this, look, Offset(x0, h - ph - 2 * k), Size(pw, ph), tropical = tropical)
             x0 += step
+        }
+    }
+
+    /** A faixa do Hoje no Jardim ilustrado: o mesmo quintal da tela Jardim, com mais céu. */
+    private fun todayYard(scope: DrawScope, hour: Int, night: Boolean, plants: List<SpeciesLook>, k: Float) = with(scope) {
+        val units = (size.width / k).toInt()
+        val sw = 38; val sh = 44
+        val step = 40
+        val shown = plants.take(maxOf(1, (units - 8) / step))
+        val x0 = (units - (shown.size - 1) * step - sw) / 2
+        val slots = shown.mapIndexed { i, look -> SceneSlot(SceneItem.Tree("$i", look), x0 + i * step, TodayBanner.H - sh - 6 + (i % 2) * 4, sw, sh) }
+        // o caminho passa entre duas plantas; com uma só, ao lado dela
+        val path = if (shown.isEmpty()) units * 0.5f else x0 + sw + (step - sw) / 2f + (if (shown.size > 2) (shown.size / 2 - 1) * step else 0)
+        garden(this, units, TodayBanner.H, k, 0f, GardenSpec(slots.map { it.item }, 3, 2, night, seed = 11L, illustrated = true), slots,
+            Yard(wallTop = 25f, wallBase = 39f, path = path, hour = hour, sun = true, corners = 0.55f))
+    }
+
+    /** O fundo do Foco no Jardim ilustrado: o quintal visto de perto, com um canteiro para a planta em [center]. */
+    fun focusYard(scope: DrawScope, night: Boolean, center: Offset, bedRadius: Float) = with(scope) {
+        val k = size.width / 120f
+        val hU = (size.height / k).toInt() + 1
+        garden(this, 120, hU, k, 0f, GardenSpec(emptyList(), 5, 2, night, seed = 23L, illustrated = true), emptyList(),
+            Yard(wallTop = hU * 0.42f, wallBase = hU * 0.42f + 15f, path = 101f, corners = 0.6f, critters = false))
+        val mulch = if (night) c(0x3A2C22) else c(0x6B4A32)
+        val pebble = if (night) c(0x7E7A72) else c(0xE2DACB)
+        val ry = bedRadius * 0.24f
+        OrganicLawn.castShadow(this, center, bedRadius * 2.6f, k, night, false)
+        if (night) { val halo = Offset(center.x, center.y - size.height * 0.36f); drawCircle(Brush.radialGradient(listOf(c(0xBFD3F2).copy(alpha = 0.28f), Color.Transparent), halo, size.width * 0.42f), size.width * 0.42f, halo) }
+        drawOval(Brush.radialGradient(listOf(lerp(mulch, Color.Black, 0.2f), mulch), center, bedRadius), Offset(center.x - bedRadius, center.y - ry), Size(bedRadius * 2, ry * 2))
+        val r = Random(5)
+        repeat(22) { i ->
+            val a = i * 2 * PI.toFloat() / 22
+            val x = center.x + cos(a) * bedRadius; val y = center.y + sin(a) * ry
+            val sz = (1.1f + r.nextFloat() * 0.6f) * k * (0.85f + 0.2f * sin(a))
+            drawOval(Brush.verticalGradient(listOf(lerp(pebble, Color.White, 0.3f), lerp(pebble, Color.Black, 0.2f)), y - sz * 0.5f, y + sz * 0.4f), Offset(x - sz, y - sz * 0.5f), Size(sz * 2, sz))
         }
     }
 
@@ -500,19 +581,54 @@ object OrganicScenes {
 
     // --- bichos e humores do jardim, em vetor (unidades da cena: [k] px) ---
 
-    fun hummingbird(scope: DrawScope, k: Float, flapUp: Boolean) = with(scope) {
-        val body = c(0x3E8E7A); val belly = c(0xCFE7D6); val throat = c(0xD9526B)
-        val cx = 8f * k; val cy = 7f * k
-        drawLine(c(0x3A2E26), Offset(cx + 4f * k, cy - 1.4f * k), Offset(cx + 8.5f * k, cy - 2.2f * k), strokeWidth = 0.6f * k, cap = StrokeCap.Round)
-        drawOval(Brush.verticalGradient(listOf(body, lerp(body, belly, 0.6f)), cy - 2.5f * k, cy + 2.5f * k), Offset(cx - 4f * k, cy - 2.4f * k), Size(8f * k, 4.8f * k))
-        drawCircle(body, 2.2f * k, Offset(cx + 3f * k, cy - 1.6f * k))
-        drawCircle(throat, 0.9f * k, Offset(cx + 3.6f * k, cy - 0.2f * k))
-        drawCircle(Color.White, 0.55f * k, Offset(cx + 3.6f * k, cy - 2.1f * k))
-        drawCircle(c(0x1E1A16), 0.3f * k, Offset(cx + 3.7f * k, cy - 2.1f * k))
-        val tail = Path().apply { moveTo(cx - 3.5f * k, cy); lineTo(cx - 8f * k, cy + 1.6f * k); lineTo(cx - 7.4f * k, cy - 0.8f * k); close() }
-        drawPath(tail, lerp(body, Color.Black, 0.2f))
-        rotate(if (flapUp) -35f else 25f, Offset(cx - 0.5f * k, cy - 1.5f * k)) {
-            drawOval(Color.White.copy(alpha = 0.75f), Offset(cx - 1.5f * k, cy - 7.5f * k), Size(3f * k, 6.5f * k))
+    /** Beija-flor voltado para a direita (16×12 unidades): corpo esguio, garganta de rubi e asas translúcidas. [flap] vai de -1 a 1. */
+    fun hummingbird(scope: DrawScope, k: Float, flap: Float) = with(scope) {
+        withTransform({ scale(k, k, Offset.Zero); rotate(-14f, Offset(8f, 7f)) }) {
+            val dark = c(0x0F5B50); val teal = c(0x1F9A80); val lime = c(0x8FD07A)
+            fun wing(angle: Float, alpha: Float) = rotate(angle, Offset(7.2f, 5.6f)) {
+                val p = Path().apply { moveTo(7.8f, 5.8f); cubicTo(8.4f, 2.6f, 6.8f, -1.6f, 3.6f, -3.4f); cubicTo(3.2f, 0.2f, 4.4f, 3.8f, 6.4f, 6f); close() }
+                drawPath(p, Brush.linearGradient(listOf(c(0xF4FFFA).copy(alpha = alpha), c(0x7CC8B8).copy(alpha = alpha * 0.8f)), Offset(3.6f, -3.4f), Offset(7.6f, 6f)))
+                for (i in 1..3) drawLine(dark.copy(alpha = alpha * 0.35f), Offset(7f, 5.2f), Offset(3.4f + i * 0.9f, -2.2f + i * 1.1f), 0.12f, StrokeCap.Round)
+            }
+            wing(18f + 34f * flap, 0.55f)
+            // cauda em leque
+            for (i in 0..2) {
+                val t = Path().apply { moveTo(3.6f, 7.4f); quadraticTo(1.4f, 8f + i * 0.4f, -1.4f + i * 0.5f, 8.6f + i * 0.9f); quadraticTo(1.8f, 9.2f + i * 0.2f, 4.4f, 8.3f); close() }
+                drawPath(t, lerp(dark, teal, i * 0.3f))
+            }
+            val body = Path().apply { moveTo(3.2f, 7.8f); cubicTo(4.6f, 5.2f, 7.4f, 4.6f, 9.6f, 4.4f); cubicTo(10.8f, 5.6f, 10.4f, 7.4f, 8.6f, 8.4f); cubicTo(6.8f, 9.3f, 4.6f, 9f, 3.2f, 7.8f); close() }
+            drawPath(body, Brush.linearGradient(listOf(lime, teal, dark), Offset(7f, 4.4f), Offset(6f, 9f)))
+            val belly = Path().apply { moveTo(4.6f, 8.4f); cubicTo(6.4f, 7.4f, 8.6f, 7.4f, 10f, 6.6f); cubicTo(9.6f, 8.2f, 7.4f, 9.4f, 4.6f, 8.4f); close() }
+            drawPath(belly, c(0xF3F1DC))
+            drawCircle(Brush.radialGradient(listOf(lime, teal, dark), Offset(10f, 3f), 2.8f), 1.95f, Offset(10.4f, 4f))
+            val throat = Path().apply { moveTo(9.4f, 5.2f); quadraticTo(10.8f, 5.4f, 12f, 4.6f); quadraticTo(11.6f, 6.6f, 9.8f, 6.9f); close() }
+            drawPath(throat, Brush.linearGradient(listOf(c(0xFF6B7F), c(0xB81E48)), Offset(10f, 4.8f), Offset(10.6f, 7f)))
+            drawPath(Path().apply { moveTo(12f, 3.5f); quadraticTo(14.4f, 3.6f, 16.6f, 4.5f); quadraticTo(14.2f, 4.2f, 12f, 4.4f); close() }, c(0x2B2326))
+            drawCircle(Color.White, 0.5f, Offset(11f, 3.6f)); drawCircle(c(0x1E1A16), 0.36f, Offset(11.1f, 3.6f)); drawCircle(Color.White, 0.12f, Offset(11.2f, 3.45f))
+            wing(-22f + 46f * flap, 0.9f)
+        }
+    }
+
+    /** Vaga-lume: um ponto aceso com halo; [glow] de 0 a 1. */
+    fun firefly(scope: DrawScope, at: Offset, k: Float, glow: Float) = with(scope) {
+        drawCircle(Brush.radialGradient(listOf(c(0xF6E58A).copy(alpha = 0.85f * glow), Color.Transparent), at, 3.4f * k), 3.4f * k, at)
+        drawCircle(c(0xFFF6C0).copy(alpha = 0.3f + 0.7f * glow), 0.45f * k, at)
+    }
+
+    private val flutterTones = listOf(0xF2994AL to 0xB4441FL, 0xF7D774L to 0xC98A22L, 0xA9B8F2L to 0x5560B0L)
+
+    /** Borboleta em voo: [open] de 0 (asas fechadas) a 1 (abertas). */
+    fun flutter(scope: DrawScope, at: Offset, k: Float, open: Float, tone: Int) = with(scope) {
+        val (a, b) = flutterTones[tone.mod(flutterTones.size)]
+        val spread = 0.25f + 0.75f * open
+        withTransform({ translate(at.x, at.y); rotate(18f, Offset.Zero); scale(k * 0.8f, k * 0.8f, Offset.Zero) }) {
+            for (side in listOf(-1f, 1f)) withTransform({ scale(side * spread, 1f, Offset.Zero) }) {
+                val up = Path().apply { moveTo(0.1f, -0.4f); cubicTo(0.8f, -3.4f, 3.8f, -3.9f, 3.9f, -2.2f); cubicTo(4f, -0.6f, 1.8f, 0.3f, 0.1f, 0.2f); close() }
+                val low = Path().apply { moveTo(0.1f, 0.1f); cubicTo(1.8f, 0.2f, 3.2f, 1f, 2.7f, 2.2f); cubicTo(2.2f, 3.2f, 0.6f, 2f, 0.1f, 0.8f); close() }
+                drawPath(low, c(b)); drawPath(up, Brush.linearGradient(listOf(c(a), c(b)), Offset(0f, 0f), Offset(4.4f, -3.6f)))
+                drawCircle(Color.White.copy(alpha = 0.8f), 0.32f, Offset(3f, -2.4f))
+            }
+            drawLine(c(0x2B1B27), Offset(0f, -1.2f), Offset(0f, 1.5f), 0.45f, StrokeCap.Round)
         }
     }
 
@@ -570,13 +686,19 @@ object OrganicScenes {
         listOf(2.2f * k, w - 2.2f * k).forEach { x -> listOf(2.4f * k, 9.1f * k).forEach { y -> drawCircle(c(0x8C7A62), 0.45f * k, Offset(x, y)) } }
     }
 
-    fun petal(scope: DrawScope, k: Float) = with(scope) {
-        val ctr = Offset(3.5f * k, 3.5f * k)
-        for (i in 0 until 5) {
-            val a = i * 2 * PI / 5
-            drawCircle(c(0xF7D774), 1.4f * k, Offset(ctr.x + cos(a).toFloat() * 1.5f * k, ctr.y + sin(a).toFloat() * 1.5f * k))
+    private val rainTones = listOf(0xFFE27AL to 0xE9A23BL, 0xFFFDF3L to 0xE8C9A0L, 0xFFB3C6L to 0xD8557AL)
+
+    /** Florzinha da chuva (7×7 unidades), de cinco pétalas em coração; [tone] varia a cor. */
+    fun petal(scope: DrawScope, k: Float, tone: Int = 0) = with(scope) {
+        val (light, deep) = rainTones[if (tone % 4 == 3) 2 else if (tone % 4 == 2) 1 else 0].let { c(it.first) to c(it.second) }
+        withTransform({ scale(k, k, Offset.Zero) }) {
+            val o = Offset(3.5f, 3.5f)
+            for (i in 0 until 5) rotate(i * 72f, o) {
+                val p = Path().apply { moveTo(3.5f, 3.6f); cubicTo(1.6f, 2.4f, 2f, 0.4f, 3.1f, 0.5f); quadraticTo(3.4f, 0.6f, 3.5f, 0.9f); quadraticTo(3.6f, 0.6f, 3.9f, 0.5f); cubicTo(5f, 0.4f, 5.4f, 2.4f, 3.5f, 3.6f); close() }
+                drawPath(p, Brush.verticalGradient(listOf(light, lerp(light, deep, 0.75f)), 0.5f, 3.6f))
+            }
+            drawCircle(lerp(deep, c(0x7A3A10), 0.25f), 0.62f, o); drawCircle(c(0xFFF1A8), 0.3f, Offset(3.4f, 3.35f))
         }
-        drawCircle(c(0xE9A23B), 0.9f * k, ctr)
     }
 
     fun bell(scope: DrawScope) = with(scope) {

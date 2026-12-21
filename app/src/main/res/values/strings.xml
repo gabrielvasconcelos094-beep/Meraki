@@ -326,6 +326,7 @@
     <string name="garden_sentence_dead">Uma planta morreu. Dá para replantar.</string>
     <string name="health_ok">Saudável</string>
     <string name="health_sick">Doente</string>
+    <string name="garden_this_week">esta semana: %1$d%%</string>
     <string name="health_last_week">%1$s · semana passada: %2$d%% (mínimo %3$d%%)</string>
     <string name="health_recovering">%1$s, se recuperando · semana passada: %2$d%%</string>
     <string name="health_very_sick">Muito doente</string>
@@ -886,6 +887,7 @@
     <string name="rewards_rain">Chuva de flores</string>
     <string name="rewards_bird">Beija-flor</string>
     <string name="rewards_ghost">Fantasma</string>
+    <string name="rewards_rain_help_full">Só com a semana completa.</string>
     <string name="rewards_rain_help">Com %1$d%% ou mais.</string>
     <string name="rewards_bird_help">Com %1$d%% ou mais, até começar a chuva.</string>
     <string name="rewards_ghost_help">Quando a semana já não tem como chegar a %1$d%%, a partir do terceiro dia.</string>
@@ -897,7 +899,7 @@
     <string name="care_limit_body">Uma planta começa a adoecer quando a semana da área termina abaixo deste percentual do previsto.</string>
     <string name="care_limit_now">Valendo agora: %1$d%%. Uma mudança só vale a partir da semana seguinte.</string>
     <string name="care_limit_pending">Vale a partir de %1$s. Até lá, continua %2$d%%. Nenhuma planta muda agora.</string>
-    <string name="care_limit_floor">Abaixo de 50% a planta adoece sempre. A única exceção é o pousio.</string>
+    <string name="care_limit_floor" formatted="false">Abaixo de 50% a planta adoece sempre. A única exceção é o pousio.</string>
     <string name="tolerance_label">Semanas até morrer</string>
 
     <!-- Tolerância do jardim (D-054) -->

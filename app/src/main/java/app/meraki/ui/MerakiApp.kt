@@ -1,5 +1,6 @@
 package app.meraki.ui
 
+import androidx.compose.ui.graphics.Brush
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -212,6 +213,12 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
         }
 
         if (route == ROUTE_TABS) {
+            // o conteúdo se desfaz no fundo antes de passar por trás da barra
+            val ground = Meraki.colors.ground
+            if (!Meraki.isPixel) Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(124.dp)
+                    .background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.45f to ground.copy(alpha = 0.88f), 1f to ground)),
+            )
             Row(
                 Modifier
                     .align(Alignment.BottomCenter)

@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import app.meraki.core.model.Mood
 import app.meraki.core.model.RewardLimits
 import app.meraki.core.model.Settings
 import app.meraki.core.model.ThemeMode
@@ -394,9 +395,10 @@ private fun RewardSettings(st: Settings, repo: MerakiRepository) {
     fun save(change: (RewardLimits) -> RewardLimits) = repo.updateSettings { it.copy(rewards = change(it.rewards.valid()).valid()) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.rewards_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-        RewardRow(stringResource(R.string.rewards_rain), stringResource(R.string.rewards_rain_help, now.rain), RewardLimits.RAIN, now.rain) { p -> save { it.copy(rain = p) } }
-        RewardRow(stringResource(R.string.rewards_bird), stringResource(R.string.rewards_bird_help, now.bird), RewardLimits.BIRD.filter { it < now.rain }, now.bird) { p -> save { it.copy(bird = p) } }
+        RewardRow(Mood.FlowerRain, stringResource(R.string.rewards_rain), if (now.rain == 100) stringResource(R.string.rewards_rain_help_full) else stringResource(R.string.rewards_rain_help, now.rain), RewardLimits.RAIN, now.rain) { p -> save { it.copy(rain = p) } }
+        RewardRow(Mood.Hummingbird, stringResource(R.string.rewards_bird), stringResource(R.string.rewards_bird_help, now.bird), RewardLimits.BIRD.filter { it < now.rain }, now.bird) { p -> save { it.copy(bird = p) } }
         RewardRow(
+            Mood.Ghost,
             stringResource(R.string.rewards_ghost),
             if (st.teasing) stringResource(R.string.rewards_ghost_help, now.ghost) else stringResource(R.string.rewards_ghost_off),
             RewardLimits.GHOST, now.ghost,
@@ -406,10 +408,15 @@ private fun RewardSettings(st: Settings, repo: MerakiRepository) {
 }
 
 @Composable
-private fun RewardRow(title: String, help: String, options: List<Int>, chosen: Int, onChoose: (Int) -> Unit) {
+private fun RewardRow(mood: Mood, title: String, help: String, options: List<Int>, chosen: Int, onChoose: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
-        Text(help, style = Meraki.type.support, color = Meraki.colors.ink2)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            app.meraki.ui.garden.MoodIcon(mood, 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                Text(help, style = Meraki.type.support, color = Meraki.colors.ink2)
+            }
+        }
         WrapChips { options.forEach { p -> Chip("$p%", chosen == p, { onChoose(p) }) } }
     }
 }

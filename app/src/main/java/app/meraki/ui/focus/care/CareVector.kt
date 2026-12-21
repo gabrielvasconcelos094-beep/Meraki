@@ -1,5 +1,6 @@
 package app.meraki.ui.focus.care
 
+import app.meraki.designsystem.OrganicScenes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -75,7 +76,7 @@ internal object CareVector {
 
     // ---------- cenário (estático) ----------
 
-    fun backdrop(d: DrawScope, p: VPal, night: Boolean, tropical: Boolean) = with(d) {
+    fun backdrop(d: DrawScope, p: VPal, night: Boolean) = with(d) {
         val k = size.width / CareGrid.W
         withTransform({ scale(k, k, pivot = Offset.Zero) }) {
             drawRect(Brush.verticalGradient(listOf(p.skyTop, p.skyBottom), 0f, 118f), size = Size(CareGrid.W, CareGrid.H))
@@ -94,19 +95,6 @@ internal object CareVector {
                 moveTo(0f, 112f); cubicTo(30f, 98f, 62f, 104f, 90f, 112f); cubicTo(120f, 120f, 142f, 102f, 160f, 106f); lineTo(160f, 150f); lineTo(0f, 150f); close()
             }
             drawPath(near, p.hillNear)
-            if (tropical) {
-                // palmeiras ao longe
-                for ((x, h) in listOf(18f to 28f, 142f to 34f)) {
-                    val trunk = Path().apply { moveTo(x, 112f); quadraticTo(x + 3f, 112f - h * 0.6f, x + 1f, 112f - h); lineTo(x + 2.6f, 112f - h); quadraticTo(x + 5.6f, 112f - h * 0.6f, x + 3.6f, 112f); close() }
-                    drawPath(trunk, p.ink?.copy(alpha = 0.8f) ?: p.hillNear)
-                    for (a in listOf(-150f, -110f, -70f, -30f)) {
-                        rotate(a, Offset(x + 1.8f, 112f - h)) {
-                            val leaf = Path().apply { moveTo(x + 1.8f, 112f - h); quadraticTo(x + 8f, 112f - h - 5f, x + 15f, 112f - h + 3f); quadraticTo(x + 8f, 112f - h - 1f, x + 1.8f, 112f - h); close() }
-                            drawPath(leaf, p.ink?.copy(alpha = 0.8f) ?: p.hillNear)
-                        }
-                    }
-                }
-            }
             // gramado e terra
             val lawn = Path().apply { moveTo(0f, 126f); cubicTo(40f, 118f, 120f, 118f, 160f, 126f); lineTo(160f, 150f); lineTo(0f, 150f); close() }
             drawPath(lawn, p.lawn)
@@ -171,17 +159,14 @@ internal object CareVector {
             for (i in 0 until 12) {
                 rotate(rot + i * 30f, Offset(sx, sy)) {
                     val len = if (i % 2 == 0) 9f else 6.2f
-                    if (p.ink != null) drawLine(p.ink, Offset(sx, sy - 14f), Offset(sx, sy - 14f - len), 3.4f * 1f, StrokeCap.Round, alpha = a)
                     drawLine(p.sun, Offset(sx, sy - 14f), Offset(sx, sy - 14f - len), if (p.ink != null) 2.1f else 1.5f, StrokeCap.Round, alpha = a * 0.95f)
                 }
             }
         }
         // disco (sol ou lua)
         val disc = if (night) p.moon else p.sun
-        drawCircle(disc.copy(alpha = a), 11f, Offset(sx, sy))
-        drawCircle(p.sunCore.copy(alpha = a * 0.9f), 7f, Offset(sx - 1.2f, sy - 1.2f))
-        if (night) drawCircle(p.skyBottom.copy(alpha = 0.55f * a), 8.5f, Offset(sx + 5.5f, sy - 3f))
-        if (p.ink != null) drawCircle(p.ink.copy(alpha = a), 11f, Offset(sx, sy), style = Stroke(p.inkWidth))
+        if (night) OrganicScenes.crescent(this, Offset(sx, sy), 11f, disc.copy(alpha = a))
+        else drawCircle(Brush.radialGradient(listOf(p.sunCore.copy(alpha = a), disc.copy(alpha = a)), Offset(sx - 3f, sy - 3f), 14f), 11f, Offset(sx, sy))
         // feixe de luz até a copa
         if (strong) {
             val tx = CareGrid.CX; val ty = crown.mid

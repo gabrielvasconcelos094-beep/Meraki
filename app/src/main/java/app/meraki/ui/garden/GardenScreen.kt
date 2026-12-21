@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import app.meraki.R
 import app.meraki.core.model.*
 import app.meraki.designsystem.*
+import app.meraki.ui.art.cachedScene
 import app.meraki.ui.art.garden
 import app.meraki.ui.art.look
 import app.meraki.ui.art.sceneScale
@@ -150,9 +152,12 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
         } else {
             val illustrated = Meraki.isIllustrated
             val spec = remember(items, care, night, garden.wildflowers, illustrated) { GardenSpec(items, garden.wildflowers, care, night, illustrated = illustrated) }
-            Canvas(Modifier.fillMaxWidth().height(unit * h)) {
-                OrganicScenes.garden(this, w, h, scale.toFloat(), left.toFloat(), spec, slots)
-            }
+            Box(
+                Modifier.fillMaxWidth().height(unit * h).cachedScene(spec, slots, w, h, scale, left) {
+                    OrganicScenes.garden(this, w, h, scale.toFloat(), left.toFloat(), spec, slots, OrganicScenes.Yard(critters = false))
+                },
+            )
+            GardenLife(garden.mood, care, night, scale.toFloat(), Modifier.fillMaxWidth().height(unit * h))
         }
         slots.forEach { slot ->
             val id = slot.item.id
@@ -168,7 +173,7 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
             Text(
                 name,
                 style = pixelLabel(0.66f),
-                color = Color(0xFF3A2E26),
+                color = if (night && !pixel) Color(0xFFF3E9D6) else Color(0xFF3A2E26),
                 maxLines = 2, // nomes longos quebram em duas linhas em vez de virar "Trabalho e carr…"
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -177,15 +182,16 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
                     .width(unit * (slot.w - 8))
                     .then(
                         if (pixel) Modifier.pixelPanel(Color(0xFFFFF4D6), Color(0xFF8A6A48), Color.Transparent, radius = 4.dp, depth = 0.dp, borderWidth = 1.5.dp)
-                        else Modifier.clip((if (name.length > 13) RoundedCornerShape(14.dp) else RoundedCornerShape(50))).background(Color(0xE6FFFCF6)),
+                        else Modifier.clip((if (name.length > 13) RoundedCornerShape(14.dp) else RoundedCornerShape(50))).background(if (night) Color(0xC21A1622) else Color(0xE6FFFCF6)),
                     )
                     .padding(horizontal = 3.dp, vertical = 1.dp),
             )
         }
         val sceneH = unit * h
         when (garden.mood) {
-            Mood.FlowerRain -> { FlowerRain(maxWidth, sceneH, unit); Hummingbird(maxWidth, sceneH, unit) }
-            Mood.Hummingbird -> Hummingbird(maxWidth, sceneH, unit)
+            // nos estilos vetoriais, quem voa e cai está em GardenLife
+            Mood.FlowerRain -> if (pixel) { FlowerRain(maxWidth, sceneH, unit); Hummingbird(maxWidth, sceneH, unit) }
+            Mood.Hummingbird -> if (pixel) Hummingbird(maxWidth, sceneH, unit)
             Mood.Ghost -> if (teasing) Ghost(maxWidth, sceneH, unit)
             Mood.None -> {}
         }
@@ -209,7 +215,7 @@ private fun SpriteImage(image: ImageBitmap, unit: Dp, modifier: Modifier = Modif
     }
 }
 
-/** Beija-flor: passeia pelo jardim batendo as asas. */
+/** Beija-flor em pixels: passeia pelo jardim batendo as asas. */
 @Composable
 private fun Hummingbird(width: Dp, height: Dp, unit: Dp) {
     val f0 = rememberSprite("hb0") { Sprites.hummingbird(0) }
@@ -220,8 +226,7 @@ private fun Hummingbird(width: Dp, height: Dp, unit: Dp) {
     val x = (width - unit * 16) * path
     val y = height * 0.18f + unit * (6 * sin(path * 6 * PI)).toFloat()
     val m = Modifier.offset(x, y).graphicsLayer { scaleX = if (path > 0.5f) -1f else 1f }
-    if (Meraki.isPixel) SpriteImage(if (flap < 0.5f) f0 else f1, unit, m)
-    else VectorSprite(16, 12, unit, m) { k -> OrganicScenes.hummingbird(this, k, flap < 0.5f) }
+    SpriteImage(if (flap < 0.5f) f0 else f1, unit, m)
 }
 
 /** Fantasma com a plaquinha "Shame on you", flutuando. */
@@ -252,7 +257,7 @@ internal fun Ghost(width: Dp, height: Dp, unit: Dp) {
     }
 }
 
-/** Chuva de flores amarelas: a semana foi completa. */
+/** Chuva de flores em pixels: a semana foi completa. */
 @Composable
 private fun FlowerRain(width: Dp, height: Dp, unit: Dp) {
     val flower = rememberSprite("yflower") { Sprites.yellowFlower() }
@@ -263,8 +268,28 @@ private fun FlowerRain(width: Dp, height: Dp, unit: Dp) {
         val p = (fall * speed + phase) % 1f
         val x = (width - unit * 7) * ((x0 + 0.04f * sin(p * 2 * PI * 2).toFloat() + 1f) % 1f)
         val y = (height + unit * 8) * p - unit * 8
-        if (Meraki.isPixel) SpriteImage(flower, unit, Modifier.offset(x, y).rotate(p * 360f))
-        else VectorSprite(7, 7, unit, Modifier.offset(x, y).rotate(p * 360f)) { k -> OrganicScenes.petal(this, k) }
+        SpriteImage(flower, unit, Modifier.offset(x, y).rotate(p * 360f))
+    }
+}
+
+/** A visita da semana em miniatura, no estilo em uso, sobre um fundo de noite ou de céu. */
+@Composable
+internal fun MoodIcon(mood: Mood, size: Dp) {
+    val back = if (mood == Mood.Ghost) Color(0xFF4A4668) else if (Meraki.colors.isDark) Color(0xFF2F4A46) else Color(0xFFD5EBDD)
+    Box(Modifier.size(size).clip(RoundedCornerShape(if (Meraki.isPixel) 8.dp else 14.dp)).background(back), contentAlignment = Alignment.Center) {
+        if (Meraki.isPixel) {
+            val image = rememberSprite("icon$mood") { when (mood) { Mood.Ghost -> Sprites.ghost(); Mood.FlowerRain -> Sprites.yellowFlower(); else -> Sprites.hummingbird(0) } }
+            SpriteImage(image, size * 0.8f / maxOf(image.width, image.height))
+        } else Canvas(Modifier.size(size)) {
+            val u = this.size.width
+            when (mood) {
+                Mood.FlowerRain -> listOf(Triple(0.08f, 0.34f, 0.075f), Triple(0.5f, 0.06f, 0.055f), Triple(0.52f, 0.54f, 0.06f)).forEachIndexed { i, (x, y, k) ->
+                    translate(u * x, u * y) { OrganicScenes.petal(this, u * k, listOf(0, 3, 2)[i]) }
+                }
+                Mood.Ghost -> translate(u * 0.14f, u * 0.08f) { OrganicScenes.ghost(this, u * 0.03f) }
+                else -> translate(u * 0.08f, u * 0.14f) { OrganicScenes.hummingbird(this, u * 0.05f, 0.2f) }
+            }
+        }
     }
 }
 
@@ -282,7 +307,14 @@ private fun PlantCard(p: AreaPlant, onClick: () -> Unit) {
             Text(p.name, style = Meraki.type.bodyStrong.copy(fontFamily = Meraki.type.accent, fontSize = Meraki.type.reading.fontSize), color = Meraki.colors.ink)
             Text(speciesName(p.species) + " · " + stageName(p.stage, p.species), style = Meraki.type.support, color = Meraki.colors.ink2)
             HealthTag(p)
-            p.week?.let { ShareBar(it.ratio ?: 0.0, 0.0, height = 6.dp) }
+            p.week?.let { w ->
+                val r = w.ratio ?: 0.0
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { ShareBar(r, 0.0, height = 6.dp) }
+                    // a linha de cima fala da semana passada; a barra, desta
+                    Text(stringResource(R.string.garden_this_week, (r * 100 + 1e-6).toInt()), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                }
+            }
         }
         PixelIcon(PixelIcons.Next, Meraki.colors.ink3, size = 16.dp)
     }
@@ -290,12 +322,13 @@ private fun PlantCard(p: AreaPlant, onClick: () -> Unit) {
 
 @Composable
 fun HealthTag(p: AreaPlant) {
+    val dark = Meraki.colors.isDark
     val (text, color) = when (p.health) {
         Health.Healthy -> stringResource(R.string.health_ok) to Meraki.colors.brand
-        Health.Thirsty -> plural(R.plurals.health_thirsty, p.failing, p.failing, p.items) to Color(0xFF9A8A3A)
-        Health.Sick -> (if (p.idle) stringResource(R.string.health_sick_idle) else sickText(R.string.health_sick, p)) to Color(0xFFC9962A)
-        Health.VerySick -> (if (p.idle) stringResource(R.string.health_very_sick_idle) else sickText(R.string.health_very_sick, p)) to Color(0xFFC0683A)
-        Health.Dead -> stringResource(R.string.health_dead) to Color(0xFF8C3A34)
+        Health.Thirsty -> plural(R.plurals.health_thirsty, p.failing, p.failing, p.items) to (if (dark) Color(0xFFD3C26A) else Color(0xFF75661A))
+        Health.Sick -> (if (p.idle) stringResource(R.string.health_sick_idle) else sickText(R.string.health_sick, p)) to (if (dark) Color(0xFFE8B84E) else Color(0xFF8A5A00))
+        Health.VerySick -> (if (p.idle) stringResource(R.string.health_very_sick_idle) else sickText(R.string.health_very_sick, p)) to (if (dark) Color(0xFFF0986A) else Color(0xFFA5481C))
+        Health.Dead -> stringResource(R.string.health_dead) to (if (dark) Color(0xFFF08A82) else Color(0xFF8C3A34))
     }
     Text(text, style = Meraki.type.caption, color = color)
 }

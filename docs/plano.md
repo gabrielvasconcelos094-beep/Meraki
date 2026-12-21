@@ -122,6 +122,7 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 - **Recompensas e saúde:** `RewardLimits` e mínimo da semana em Ajustes; a dívida passa a ser da área, não de cada coisa.
 - **Frequência:** semanas encerradas usam a frequência da época (`asOf`).
 - **Esquema 9:** ver `Migrations`.
+- **Visual:** o quintal do Jardim ilustrado (muro, buganvílias, gramado, varal de luzes) passa a ser também a faixa do Hoje, com o céu da hora, e o fundo do Foco (`OrganicScenes.Yard`). À noite, luar atrás das plantas, etiquetas escuras e lua crescente. Vagalumes, borboletas, beija-flor redesenhado e chuva de flores numa só tela animada (`GardenLife`), sobre a cena guardada em imagem (`cachedScene`); com as animações do sistema desligadas, tudo fica parado. Trilho das barras na cor do projeto; o conteúdo se desfaz atrás da barra de navegação; avisos de saúde com mais contraste; ícones das recompensas em Ajustes; o cartão da planta separa "semana passada" de "esta semana". As ilustrações das espécies não mudaram.
 - **Testes:** `RespiteTest`, `CareLimitTest`, `FlowTest`, backup. Nada testado em aparelho.
 
 ### 0.9.12 — Pousio e tolerância do jardim (D-053 e D-054 🟡)

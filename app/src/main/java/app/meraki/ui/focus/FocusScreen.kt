@@ -1,5 +1,7 @@
 package app.meraki.ui.focus
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import android.os.Build
 import android.Manifest
 import android.content.pm.PackageManager
@@ -158,7 +160,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
 
         // a planta da área, crescendo junto com o tempo
         Column(
-            Modifier.fillMaxWidth().pixelPanel(Meraki.colors.sunken, Meraki.colors.ink, Meraki.colors.shadow, radius = 16.dp, depth = 5.dp, borderWidth = 3.dp).padding(16.dp),
+            Modifier.fillMaxWidth().pixelPanel(if (Meraki.isPixel) Meraki.colors.sunken else Meraki.colors.surface, if (Meraki.isPixel) Meraki.colors.ink else Meraki.colors.line, Meraki.colors.shadow, radius = 16.dp, depth = 5.dp, borderWidth = if (Meraki.isPixel) 3.dp else 1.dp).padding(if (Meraki.isPixel) 16.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -180,7 +182,7 @@ fun FocusScreen(data: MerakiData, repo: MerakiRepository, today: LocalDate, onBa
             )
             val sceneText = if (plant != null) stringResource(R.string.care_scene_with_plant, plant.name, speciesName(plant.species), actLabel)
             else stringResource(R.string.care_scene_no_plant, actLabel)
-            CareScene(look, step, { clock.value }, live, sceneText, Modifier.widthIn(max = 300.dp).fillMaxWidth())
+            CareScene(look, step, { clock.value }, live, sceneText, if (Meraki.isPixel) Modifier.widthIn(max = 300.dp).fillMaxWidth() else Modifier.widthIn(max = 460.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)))
             if (plant != null) Text(plant.name + " · " + speciesName(plant.species), style = Meraki.type.support, color = Meraki.colors.ink2)
             else Text(stringResource(R.string.care_no_plant), style = Meraki.type.support, color = Meraki.colors.ink2, textAlign = TextAlign.Center)
             Text(actLabel, style = Meraki.type.caption, color = Meraki.colors.ink3)

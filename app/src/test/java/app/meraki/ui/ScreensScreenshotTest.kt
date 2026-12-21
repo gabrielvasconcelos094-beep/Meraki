@@ -78,6 +78,15 @@ class ScreensScreenshotTest {
     @Test fun focusPixel() = capture(Destination.Today, dark = false, open = OpenRequest("focus", 1), name = "foco", style = UiStyle.Pixel)
     @Test fun focusIllustrated() = capture(Destination.Today, dark = false, open = OpenRequest("focus", 1), name = "foco", style = UiStyle.Illustrated)
     @Test fun focusIllustratedDark() = capture(Destination.Today, dark = true, open = OpenRequest("focus", 1), name = "foco", style = UiStyle.Illustrated)
+    /** Semana inteira feita: cada prática pede uma vez e já foi feita hoje. */
+    private val fullWeek = SampleData.data.let { d ->
+        val model = d.entries.first { it.practiceId != null }
+        val kept = d.livePractices.map { it.copy(rhythm = app.meraki.core.model.Rhythm(timesPerWeek = 1), slots = emptyList()) }
+        d.copy(practices = kept, tasks = emptyList(), misses = emptyList(), scheduleHistory = emptyList(),
+            entries = kept.flatMap { p -> (0L..7L).map { w -> model.copy(id = p.id + w, practiceId = p.id, projectId = p.projectId, day = SampleData.today.minusWeeks(w)) } })
+    }
+    @Test fun gardenRain() = capture(Destination.Garden, dark = false, name = "chuva", data = fullWeek, style = UiStyle.Illustrated)
+    @Test fun gardenRainPixel() = capture(Destination.Garden, dark = false, name = "chuva", data = fullWeek, style = UiStyle.Pixel)
     @Test fun shame() = capture(Destination.Garden, dark = false, name = "vergonha", data = SampleData.dead)
     @Test fun todayLight() = capture(Destination.Today, dark = false)
     @Test fun todayDark() = capture(Destination.Today, dark = true)

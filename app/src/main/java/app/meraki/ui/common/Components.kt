@@ -91,10 +91,10 @@ private fun Modifier.inkedPanel(background: Color, ink: Color, radius: Dp, depth
         .drawBehind {
             val r = radius.toPx()
             val d = (depth / 2).toPx().coerceAtLeast(0f)
-            if (d > 0f) drawRoundRect(ink.copy(alpha = if (dark) 0.5f else 0.16f), topLeft = Offset(0f, d), size = size, cornerRadius = CornerRadius(r))
+            if (d > 0f) drawRoundRect(if (dark) Color.Black.copy(alpha = 0.5f) else ink.copy(alpha = 0.16f), topLeft = Offset(0f, d), size = size, cornerRadius = CornerRadius(r))
             drawRoundRect(background, cornerRadius = CornerRadius(r))
             val bw = 1.5.dp.toPx()
-            drawRoundRect(ink.copy(alpha = if (dark) 0.45f else 0.55f), topLeft = Offset(bw / 2, bw / 2), size = Size(size.width - bw, size.height - bw), cornerRadius = CornerRadius(r - bw / 2), style = Stroke(bw))
+            drawRoundRect(ink.copy(alpha = if (dark) 0.32f else 0.5f), topLeft = Offset(bw / 2, bw / 2), size = Size(size.width - bw, size.height - bw), cornerRadius = CornerRadius(r - bw / 2), style = Stroke(bw))
         }
 
 private fun Modifier.softPanel(background: Color, border: Color, shadow: Color?, radius: Dp, depth: Dp, borderWidth: Dp, dark: Boolean): Modifier =
@@ -462,7 +462,8 @@ fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
 @Composable
 fun ProgressBar(fraction: Float, color: ProjectColor, modifier: Modifier = Modifier, segments: Int = 12) {
     val accent = color.accentColor()
-    val empty = Meraki.colors.sunken
+    // o trilho é a própria cor do projeto, clara: assenta em qualquer cartão
+    val empty = if (Meraki.isPixel) Meraki.colors.sunken else accent.copy(alpha = 0.22f)
     if (!Meraki.isPixel) {
         // Orgânico: uma barra contínua e macia, sem blocos.
         val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(450), label = "progress")
