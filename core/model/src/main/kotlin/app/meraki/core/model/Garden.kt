@@ -209,19 +209,17 @@ object GardenBuilder {
         val projects = data.liveProjects.filter { it.areaId == areaId && !startedOn(it).isAfter(end) }
         val practices = data.livePractices.filter { data.areaIdOf(it) == areaId && !it.startDate.isAfter(end) }
         if (projects.isEmpty() && practices.isEmpty()) return null
-        // semana tocada pelo pousio não é semana parada: nem adoece a planta, nem a cura (D-053)
-        val practiceIds = practices.map { it.id }.toSet()
-        val projectIds = projects.map { it.id }.toSet()
-        if (data.respites.any { r ->
-                !r.from.isAfter(end) && !r.last.isBefore(weekStart) &&
-                    (r.practices.any { it.id in practiceIds } || r.projects.any { it in projectIds })
-            }
-        ) return null
-        val running = (0L..6L).map { weekStart.plusDays(it) }.any { d ->
-            practices.any { !it.startDate.isAfter(d) && data.isActive(it, d) } ||
-                projects.any { !startedOn(it).isAfter(d) && !it.dormantOn(d) }
+        // O que está em andamento é escolha da pessoa; o pousio não esconde uma área que ela já deixou.
+        // Em andamento só em dias de pousio: semana neutra, nem adoece a planta nem a cura (D-053).
+        var resting = false
+        (0L..6L).map { weekStart.plusDays(it) }.forEach { d ->
+            val rest = data.respites.firstOrNull { it.covers(d) }
+            val running = practices.filter { !it.startDate.isAfter(d) && data.isRunning(it, d) }.map { Respites.modeOf(data, it.id, d) != null } +
+                projects.filter { !startedOn(it).isAfter(d) && !it.dormantOn(d) }.map { rest != null && it.id in rest.projects }
+            if (running.any { !it }) return false
+            if (running.isNotEmpty()) resting = true
         }
-        if (running) return false
+        if (resting) return null
         return data.liveEntries.none { e -> !e.day.isBefore(weekStart) && !e.day.isAfter(end) && areaOfEntry(data, e) == areaId }
     }
 
@@ -309,9 +307,7 @@ object GardenBuilder {
         }
         val week = Progress.week(data, today, today)
         val wild = data.liveTasks.count { t -> t.doneDay?.let { !it.isBefore(weekStart) && !it.isAfter(today) } == true }
-        // em pousio não há fantasma (D-053)
-        val mood = Progress.mood(week, today).let { if (it == Mood.Ghost && Respites.active(data, today) != null) Mood.None else it }
-        return Garden(plants, week, mood, wild.coerceAtMost(14))
+        return Garden(plants, week, Progress.mood(data, week, today), wild.coerceAtMost(14))
     }
 
     /** Áreas mortas cuja vergonha ainda não foi mostrada. */

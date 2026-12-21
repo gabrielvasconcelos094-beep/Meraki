@@ -69,7 +69,7 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
             Spacer(Modifier.width(8.dp))
             IconTile(PixelIcons.Next, stringResource(R.string.a11y_next_week), { onWeek(weekStart.plusWeeks(1)) }, size = 38.dp, tint = Meraki.colors.ink2)
         }
-        WeekScore(summary, today)
+        WeekScore(data, summary, today)
 
         // Abas para não rolar sem fim: o plano da semana fica como padrão.
         var tab by rememberSaveable { mutableStateOf(0) }
@@ -158,9 +158,9 @@ private fun makeUpDaysText(s: Settings): String =
  * atividade). O que ainda vem na semana aparece à parte e não pesa; sem nada devido, não há número.
  */
 @Composable
-private fun WeekScore(week: WeekProgress, today: LocalDate) {
+private fun WeekScore(data: MerakiData, week: WeekProgress, today: LocalDate) {
     val plan = week.plan
-    val mood = Progress.mood(week, today)
+    val mood = Progress.mood(data, week, today)
     Column(
         Modifier.fillMaxWidth().panel().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

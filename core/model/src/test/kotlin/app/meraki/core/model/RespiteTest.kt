@@ -57,7 +57,39 @@ class RespiteTest {
     @Test fun restingPracticeWithOneDayOfPousioIsStillCharged() {
         // um dia de pousio não zera a meta "N× por semana"
         val data = MerakiData(areas = listOf(area()), practices = listOf(inArea("p", thrice))).pousio(mon, 1)
-        assertEquals(2, Progress.chargedWeeklyTarget(data, data.practices[0], mon))
+        assertEquals(3, Progress.chargedWeeklyTarget(data, data.practices[0], mon))
+    }
+
+    @Test fun aLoosePousioDayDoesNotExemptAWeeklyPractice() {
+        val once = MerakiData(areas = listOf(area()), practices = listOf(inArea("p", Rhythm(RhythmKind.TimesPerWeek, 1))))
+        val data = (0L..3L).fold(once) { d, w -> d.pousio(mon.plusWeeks(w), 1, id = "r$w") }
+        (0L..3L).forEach { w ->
+            assertEquals(1, Progress.chargedWeeklyTarget(data, data.practices[0], mon.plusWeeks(w)))
+            assertEquals(1, DayClose.pending(data, mon.plusWeeks(w), mon.plusWeeks(w).plusDays(6)).size)
+        }
+    }
+
+    @Test fun atMostTwoPeriodsInFourWeeks() {
+        val data = base.pousio(mon, 1).pousio(mon.plusWeeks(1), 1, id = "s")
+        assertEquals(0, Respites.availableDays(data, mon.plusWeeks(2)))
+        assertEquals(mon.plusWeeks(4), Respites.nextAvailable(data, mon.plusWeeks(2)))
+        assertEquals(6, Respites.availableDays(data, mon.plusWeeks(4)))
+    }
+
+    @Test fun pousioDoesNotShelterAnAreaAlreadyLeftIdle() {
+        val project = Project(id = "j", name = "j", areaId = "a", colorKey = "salvia", state = ProjectState.Paused,
+            dormantSpans = listOf(DaySpan(mon)), createdAt = T0, updatedAt = T0)
+        val left = MerakiData(areas = listOf(area()), projects = listOf(project))
+        val data = (1L..3L).fold(left) { d, w -> d.pousio(mon.plusWeeks(w), 1, id = "r$w") }
+        assertEquals(true, GardenBuilder.idleWeek(data, "a", mon.plusWeeks(1)))
+        assertEquals(Health.Dead, health(data, mon.plusWeeks(4)))
+    }
+
+    @Test fun aWeekWithPousioHasNoCelebration() {
+        val two = base.copy(practices = base.practices + inArea("q"), entries = sessions("p", mon, mon.plusDays(6)) + sessions("q", mon, mon.plusDays(6)))
+        val week = Progress.week(two, mon.plusDays(6), mon.plusDays(6))
+        assertEquals(Mood.FlowerRain, Progress.mood(two, week, mon.plusDays(6)))
+        assertEquals(Mood.None, Progress.mood(two.pousio(mon.plusDays(6), 1), week, mon.plusDays(6)))
     }
 
     @Test fun projectTasksRestAndLooseTasksToo() {

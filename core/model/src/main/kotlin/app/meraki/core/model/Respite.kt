@@ -56,7 +56,9 @@ data class MinimumStatus(val done: Int, val target: Int, val until: LocalDate)
 
 object Respites {
     const val MAX_DAYS = 7
-    /** Em qualquer janela de tantos dias, no máximo [MAX_DAYS] ficam protegidos. */
+    /** E no máximo tantos períodos: sem isso, um dia solto toda semana livraria para sempre o que é semanal. */
+    const val MAX_PERIODS = 2
+    /** Em qualquer janela de tantos dias, no máximo [MAX_DAYS] ficam protegidos, em até [MAX_PERIODS] períodos. */
     const val WINDOW_DAYS = 28
     /** Até quantos dias à frente um pousio pode ser marcado. */
     const val MAX_LEAD_DAYS = 14
@@ -93,6 +95,7 @@ object Respites {
 
     /** Quantos dias um pousio começando em [from] pode ter sem passar do limite (0 a [MAX_DAYS]). */
     fun availableDays(data: MerakiData, from: LocalDate): Int {
+        if (data.respites.count { !it.last.isBefore(from.minusDays(WINDOW_DAYS - 1L)) } >= MAX_PERIODS) return 0
         var length = 0
         while (length < MAX_DAYS) {
             val next = from.plusDays(length.toLong())

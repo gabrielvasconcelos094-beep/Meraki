@@ -849,8 +849,8 @@
         <item quantity="other">%1$d dias: de %2$s, %3$s, a %4$s, %5$s.</item>
     </plurals>
     <string name="respite_out_of_range">Escolha hoje ou uma data até %1$d dias à frente.</string>
-    <string name="respite_none_left">Os 7 dias deste período de quatro semanas já foram usados. Próximo pousio a partir de %1$s.</string>
-    <string name="respite_limit">No máximo 7 dias de pousio a cada 4 semanas, um período por vez.</string>
+    <string name="respite_none_left">Sem pousio disponível por agora. Próximo a partir de %1$s.</string>
+    <string name="respite_limit">A cada 4 semanas: no máximo 7 dias, em até 2 períodos.</string>
     <string name="respite_practices">Práticas</string>
     <string name="respite_projects">Atividades dos projetos</string>
     <string name="respite_mode_pause">Repouso</string>
@@ -882,7 +882,7 @@
     <string name="habit_stats_resting">Em pousio · constância %1$s</string>
     <string name="mark_resting">em pousio</string>
     <string name="mark_resting_help">Em pousio neste dia: nada é cobrado. Se fizer mesmo assim, pode registrar.</string>
-    <string name="garden_how_respite">No pousio (em Ajustes), por até 7 dias a cada 4 semanas, o que está em repouso não é cobrado e a planta não piora.</string>
+    <string name="garden_how_respite">No pousio (em Ajustes), por até 7 dias em 2 períodos a cada 4 semanas, o que está em repouso não é cobrado e a planta não piora.</string>
 
     <!-- Tolerância do jardim (D-054) -->
     <string name="tolerance_title">Cuidado do jardim</string>

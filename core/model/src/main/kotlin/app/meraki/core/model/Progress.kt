@@ -153,7 +153,8 @@ object Progress {
         val resting = (0L..6L).count { d -> val day = weekStart.plusDays(d); !day.isBefore(p.startDate) && Respites.modeOf(data, p.id, day) != null }
         if (resting == 0) return full
         val days = ChronoUnit.DAYS.between(maxOf(weekStart, p.startDate), weekStart.plusDays(6)) + 1
-        return floor(p.rhythm.expectedPerWeek * (days - resting).coerceAtLeast(0) / 7.0 + 1e-9).toInt()
+        // arredonda (e não trunca): um dia de pousio não apaga a meta de quem faz 1× por semana
+        return min(full, floor(p.rhythm.expectedPerWeek * (days - resting).coerceAtLeast(0) / 7.0 + 0.5).toInt())
     }
 
     private fun regular(data: MerakiData, p: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
@@ -258,6 +259,12 @@ object Progress {
      * beija-flor com 90 % da semana feita; chuva de flores com tudo feito; fantasma quando metade
      * da semana já se perdeu (a partir do terceiro dia). Precisa de pelo menos dois compromissos.
      */
+    /** O humor da semana; numa semana com pousio não há festa nem fantasma (o plano encolheu, D-053). */
+    fun mood(data: MerakiData, week: WeekProgress, today: LocalDate): Mood {
+        val end = week.weekStart.plusDays(6)
+        return if (data.respites.any { !it.from.isAfter(end) && !it.last.isBefore(week.weekStart) }) Mood.None else mood(week, today)
+    }
+
     fun mood(week: WeekProgress, today: LocalDate): Mood {
         val s = week.plan ?: return Mood.None
         if (s.items < 2) return Mood.None
