@@ -49,7 +49,8 @@ object GardenImage {
         val footer = 190f
         val out = Bitmap.createBitmap((sceneW + margin * 2).toInt(), (sceneH + margin * 2 + footer).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        val paper = if (night) OrganicDarkColors else OrganicLightColors
+        val paper = if (spec.illustrated) (if (night) app.meraki.designsystem.IllustratedDarkColors else app.meraki.designsystem.IllustratedLightColors) else if (night) OrganicDarkColors else OrganicLightColors
+        val nightLabels = night && !pixel
         c.drawColor(paper.ground.toArgb())
 
         // a cena
@@ -76,8 +77,8 @@ object GardenImage {
         val serif = if (pixel) font(app.meraki.designsystem.R.font.jersey15, Typeface.DEFAULT_BOLD) else font(app.meraki.designsystem.R.font.fraunces_600, Typeface.SERIF)
         val sans = if (pixel) font(app.meraki.designsystem.R.font.jersey15, Typeface.DEFAULT) else font(app.meraki.designsystem.R.font.figtree_500, Typeface.SANS_SERIF)
         val names = garden.plants.associate { it.areaId to it.name }
-        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = sans; textSize = if (pixel) 42f else 34f; color = OrganicLightColors.ink.toArgb(); textAlign = Paint.Align.CENTER }
-        val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(225, 255, 252, 246) }
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = sans; textSize = if (pixel) 42f else 34f; color = if (nightLabels) android.graphics.Color.rgb(0xF3, 0xE9, 0xD6) else OrganicLightColors.ink.toArgb(); textAlign = Paint.Align.CENTER }
+        val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (nightLabels) android.graphics.Color.argb(194, 26, 22, 34) else android.graphics.Color.argb(225, 255, 252, 246) }
         slots.forEach { s ->
             val name = names[s.item.id] ?: return@forEach
             val cx = margin + (s.x + s.w / 2f) * k

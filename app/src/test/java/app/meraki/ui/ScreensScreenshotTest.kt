@@ -43,7 +43,8 @@ class ScreensScreenshotTest {
         if (!empty) store.save(data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         compose.setContent {
-            MerakiTheme(darkTheme = dark, style = style) { MerakiApp(repo, fixedToday = SampleData.today, initial = destination, open = open) }
+            // pinta as cenas na hora, para a captura não pegar o quadro ainda vazio
+            androidx.compose.runtime.CompositionLocalProvider(app.meraki.ui.art.LocalScenePainter provides kotlinx.coroutines.Dispatchers.Unconfined) { MerakiTheme(darkTheme = dark, style = style) { MerakiApp(repo, fixedToday = SampleData.today, initial = destination, open = open) } }
         }
         val theme = (when (style) { UiStyle.Pixel -> "pixel-"; UiStyle.Illustrated -> "ilustrado-"; else -> "" }) + (if (dark) "escuro" else "claro")
         val suffix = if (empty) "-vazio" else ""

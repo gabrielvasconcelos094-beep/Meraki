@@ -265,8 +265,8 @@
     <string name="mood_none">Siga no seu ritmo. Cada dia marcado conta.</string>
     <string name="mood_ghost">Um fantasma apareceu no jardim: a semana já não chega a %1$d%%.</string>
     <string name="mood_hummingbird">Um beija-flor veio visitar: %1$d%% ou mais da semana feita!</string>
-    <string name="mood_rain_from">%1$d%% ou mais da semana feita! Chove flor amarela no jardim.</string>
-    <string name="mood_rain">Semana inteira feita! Chove flor amarela no jardim.</string>
+    <string name="mood_rain_from">%1$d%% ou mais da semana feita! Chove flor no jardim.</string>
+    <string name="mood_rain">Semana inteira feita! Chove flor no jardim.</string>
     <string name="review_title">Balanço da semana</string>
     <string name="review_help">Compare esta semana com as anteriores: o que avançou, o que ficou para trás.</string>
     <string name="review_sessions">sessões</string>
@@ -318,7 +318,7 @@
     <string name="entry_make_up">reposição de %1$s</string>
 
     <string name="garden_how_area">Cada área tem uma planta. Ela fica mais cuidada quanto mais você faz nos projetos e práticas dessa área, semana após semana.</string>
-    <string name="garden_how_week">A barra é a semana da área até hoje: o feito sobre o que já era devido (o que ainda vem na semana não conta). Com %1$d%% da semana inteira feita aparece um beija-flor; com %2$d%%, chove flor amarela. Dá para mudar em Ajustes.</string>
+    <string name="garden_how_week">A barra é a semana da área até hoje: o feito sobre o que já era devido (o que ainda vem na semana não conta). Com %1$d%% da semana inteira feita aparece um beija-flor; com %2$d%%, chove flor. Dá para mudar em Ajustes.</string>
     <string name="garden_how_sick">A planta olha cada semana encerrada da área. Com menos de %1$d%% do previsto ela adoece; com menos de 50%% ela piora a cada semana e, depois de %2$d seguidas, morre. Entre um e outro, adoece mas não passa disso. Cada semana bem cuidada recupera um pouco. O mínimo se escolhe em Ajustes.</string>
     <string name="garden_how_dead">Planta morta pode ser replantada: começa de novo, como semente, e as semanas antigas deixam de pesar.</string>
     <string name="garden_sentence_empty">Crie uma área para plantar a primeira muda.</string>

@@ -21,7 +21,7 @@ import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Task
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.*
-import app.meraki.ui.art.cachedScene
+import app.meraki.ui.art.CachedScene
 import app.meraki.ui.art.PixelScene
 import app.meraki.ui.art.areaPlants
 import app.meraki.ui.art.look
@@ -181,7 +181,7 @@ private fun TodayBannerCard(data: MerakiData, today: LocalDate, hour: Int) {
                 .clip(RoundedCornerShape(29.dp)),
         ) {
             val tropical = Meraki.isIllustrated
-            Box(Modifier.fillMaxWidth().aspectRatio(2.35f).cachedScene(hour, night, looks, tropical) { OrganicScenes.banner(this, hour, night, looks, tropical) })
+            CachedScene("hoje", hour, night, looks, tropical, modifier = Modifier.fillMaxWidth().aspectRatio(2.35f)) { OrganicScenes.banner(this, hour, night, looks, tropical) }
         }
         return
     }

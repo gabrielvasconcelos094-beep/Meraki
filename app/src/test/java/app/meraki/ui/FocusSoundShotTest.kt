@@ -33,7 +33,7 @@ class FocusSoundShotTest {
         val data = SampleData.data.let { it.copy(settings = it.settings.copy(soundMix = listOf(SoundLayer("rain", 60), SoundLayer("birds", 35)))) }
         val store = MerakiStore(folder.newFolder()); store.save(data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
-        compose.setContent { MerakiTheme(darkTheme = false, style = style) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
+        compose.setContent { androidx.compose.runtime.CompositionLocalProvider(app.meraki.ui.art.LocalScenePainter provides kotlinx.coroutines.Dispatchers.Unconfined) { MerakiTheme(darkTheme = false, style = style) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } } }
         compose.onRoot().captureRoboImage(file)
         compose.onNodeWithText("Configurar ambiente sonoro").performClick()
         compose.waitForIdle()

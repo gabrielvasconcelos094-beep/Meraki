@@ -19,14 +19,21 @@ import org.robolectric.annotation.Config
 
 /** Fluxos de ponta a ponta pela interface, a partir de um app vazio. */
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class FlowTest {
     @get:Rule val compose = createComposeRule()
+
+    /** As cenas são pintadas na própria linha do teste: assim nenhuma pintura sobra para o teste seguinte. */
+    private fun show(content: @androidx.compose.runtime.Composable () -> Unit) = compose.setContent {
+        androidx.compose.runtime.CompositionLocalProvider(app.meraki.ui.art.LocalScenePainter provides Dispatchers.Unconfined, content = content)
+    }
+
     @get:Rule val folder = TemporaryFolder()
 
     private fun start(): MerakiRepository {
         val repo = MerakiRepository(MerakiStore(folder.newFolder()), CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
-        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today) } }
+        show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today) } }
         return repo
     }
 
@@ -182,7 +189,7 @@ class FlowTest {
         val store = MerakiStore(folder.newFolder())
         store.save(SampleData.insights)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
-        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today) } }
+        show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today) } }
         compose.onNodeWithContentDescription("Semana").performClick()
         compose.onNodeWithText("Balanço").performClick()
         // Marcadores: ranking por frequência, e a nota de que o marcador só existe nas faltas
@@ -222,7 +229,7 @@ class FlowTest {
     @Test fun focusSoundMixIsSavedAndFavoriteCanBeCreated() {
         val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
-        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
+        show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
         assertEquals(emptyList<Any>(), repo.data.value.settings.soundMix) // padrão: sem som
         // o painel de sons fica numa folha, atrás de um botão (o "Começar" não vai para longe)
         compose.onNodeWithText("Configurar ambiente sonoro").performScrollTo().performClick()
@@ -250,7 +257,7 @@ class FlowTest {
     @Test fun focusHas30MinutesByDefaultAndAnExactOption() {
         val store = MerakiStore(folder.newFolder()); store.save(SampleData.data.copy(settings = SampleData.data.settings.copy(focusMinutes = 30)))
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
-        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
+        show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today, open = OpenRequest("focus", 1)) } }
         compose.onNodeWithText("30 min").performScrollTo().assertExists()
         compose.onNodeWithText("Outro").performScrollTo().performClick()
         compose.onNode(hasSetTextAction() and hasText("30")).performTextReplacement("37")
@@ -261,7 +268,7 @@ class FlowTest {
     @Test fun respiteIsTurnedOnFromSettingsAndToleranceWaitsForNextWeek() {
         val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
-        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
+        show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
         compose.onNodeWithContentDescription("Ajustes").performClick()
         compose.onNodeWithText("Paciente · 5").performScrollTo().performClick()
         assertEquals(5, repo.data.value.pendingTolerance(SampleData.today)!!.weeks)
@@ -279,7 +286,7 @@ class FlowTest {
     @Test fun rewardsAndCareLimitAreChosenInSettingsAndKeepTheirOrder() {
         val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
-        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
+        show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
         compose.onNodeWithContentDescription("Ajustes").performClick()
         compose.onNodeWithText("Valendo agora: 80%", substring = true).assertExists()
         // o primeiro "60%" da tela é o do mínimo da planta; o segundo, o do fantasma
@@ -300,7 +307,7 @@ class FlowTest {
         val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         assertTrue(repo.startRespite(SampleData.today, 14))
-        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
+        show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
         compose.onNodeWithText("Leitura antes de dormir").assertExists()
         compose.onAllNodesWithText("Opcional, em pousio", substring = true)[0].assertExists()
         compose.onAllNodesWithContentDescription("Registrar Leitura antes de dormir")[0].performScrollTo()
@@ -315,7 +322,7 @@ class FlowTest {
     @Test fun themeModeCanBeChosenInSettings() {
         val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
-        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
+        show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
         compose.onNodeWithContentDescription("Ajustes").performClick()
         assertEquals(app.meraki.core.model.ThemeMode.System, repo.data.value.settings.themeMode)
         compose.onNodeWithText("Escuro").performScrollTo()

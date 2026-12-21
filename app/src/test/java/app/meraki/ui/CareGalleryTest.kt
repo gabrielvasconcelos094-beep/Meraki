@@ -30,7 +30,7 @@ class CareGalleryTest {
     private val acts = listOf(CareAct.Light, CareAct.Water, CareAct.Soil, CareAct.Leaves, CareAct.Breeze, CareAct.Rest)
 
     private fun sheet(style: UiStyle, dark: Boolean, look: SpeciesLook?, file: String, time: Long = 2600L) {
-        compose.setContent {
+        compose.setContent { androidx.compose.runtime.CompositionLocalProvider(app.meraki.ui.art.LocalScenePainter provides kotlinx.coroutines.Dispatchers.Unconfined) { 
             MerakiTheme(darkTheme = dark, style = style) {
                 Column(Modifier.fillMaxSize().background(Meraki.colors.ground).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     acts.chunked(2).forEach { row ->
@@ -44,7 +44,7 @@ class CareGalleryTest {
                     }
                 }
             }
-        }
+        } }
         compose.onRoot().captureRoboImage(file)
     }
 

@@ -624,8 +624,14 @@ object PlantPainter {
             when (sp) {
                 "flamboyant" -> {
                     val red = if (tropical) Foliage.tones(c(0xFF8A3D), c(0xF2271C), c(0x9A0E16)) else Foliage.tones(c(0xFF9A5C), c(0xE8452A), c(0x9E2418))
-                    front.filter { it.y < cy + ry * 0.2f }.take((front.size * many).toInt().coerceAtLeast(3)).forEach { p ->
-                        Foliage.cluster(d, r, p.x - 1f, p.y - rad * 0.35f, rad * 0.62f, red, Foliage.Shape(2.1f, 1.7f, outward = 0.3f, droop = 0f), 0.95f, bias(p) + 0.15f, core = false)
+                    // no auge a copa inteira vira fogo; o verde só aparece por baixo e nas pontas
+                    val lit = shown.filter { it.y < cy + ry * 0.45f }.sortedBy { it.y }
+                    lit.filterIndexed { i, _ -> peak || i % 2 == 0 }.forEach { p ->
+                        Foliage.cluster(d, r, p.x - 0.5f, p.y - rad * 0.28f, rad * (if (peak) 0.86f else 0.6f), red, Foliage.Shape(2.1f, 1.7f, outward = 0.3f, droop = 0f), 1f, bias(p) + 0.12f, squash = 0.7f, core = peak)
+                    }
+                    repeat(if (peak) 16 else 6) {
+                        val p = lit[it % lit.size]
+                        flower(p.x + (r.nextFloat() - 0.6f) * rad * 1.2f, p.y - rad * 0.3f + (r.nextFloat() - 0.6f) * rad * 0.7f, 1.5f + r.nextFloat() * 0.4f, red.c[3], c(0xFFE08A), turn = r.nextFloat() * 72f)
                     }
                 }
                 "laranjeira" -> repeat((10 * many).toInt()) {
@@ -887,22 +893,38 @@ object PlantPainter {
                 repeat(7) { i -> leaf(50f + (i - 3f) * 3f, GROUND - 1f, 10f * s + 4f, 4f * s + 1f, 100f * (if (i % 2 == 0) 1 else -1), deadWood, vein = false) }
                 return
             }
-            val tones = Foliage.tones(g.light, g.mid, g.dark)
-            val dens = when (health) { 1 -> 0.75f; 2 -> 0.45f; else -> 1f }
-            // folhas grandes em asa, sobrepostas num monte baixo
-            val front = shrub(50f, GROUND - 14f * s, 30f * s, 16f * s, 8.5f * s, tones.toward(Color.White, if (tropical) 0.2f else 0.08f), droopy(Foliage.Shape(7.5f * s + 1.5f, 3.6f * s + 0.8f, outward = 0.85f, droop = 0.1f)), dens)
-            // pintinhas prateadas nas folhas da luz
-            repeat((14 * s).toInt()) {
-                val p = front[it % front.size]
-                d.drawCircle(Color.White.copy(alpha = 0.6f), 0.45f, Offset(p.x + (r.nextFloat() - 0.6f) * 6f * s, p.y + (r.nextFloat() - 0.6f) * 4f * s))
+            // folhas grandes em asa, uma a uma, num monte arredondado: as de trás escuras, as da frente na luz
+            val keep = when (health) { 1 -> 0.8f; 2 -> 0.5f; else -> 1f }
+            val back = Leaf(lerp(g.mid, g.dark, 0.35f), g.dark, lerp(g.dark, Color.Black, 0.25f))
+            val stem = if (tropical) c(0xC2415E) else c(0xB4505E)
+            val rows = listOf(Triple(5, 21f, 0.95f), Triple(6, 15f, 1f), Triple(5, 8.5f, 0.95f), Triple(4, 3.5f, 0.8f))
+            rows.forEachIndexed { row, (n, h, sz) ->
+                for (i in 0 until n) {
+                    if (r.nextFloat() > keep) continue
+                    val u = if (n == 1) 0f else -1f + 2f * i / (n - 1)
+                    val half = when (row) { 0 -> 14f; 1 -> 21f; 2 -> 21f; else -> 14f }
+                    val x = 50f + (u * half + (r.nextFloat() - 0.5f) * 3f) * s
+                    val y = GROUND - (h + (1f - u * u) * 5f + r.nextFloat() * 1.5f) * s
+                    d.drawLine(stem.copy(alpha = 0.8f), Offset(50f + u * 3f, GROUND - 1f), Offset(x, y), strokeWidth = 0.7f, cap = StrokeCap.Round)
+                    val len = (15.5f + r.nextFloat() * 2.5f) * sz * s + 1.5f; val wid = len * 0.46f
+                    val pal = if (row == 0) back else if (row == 1) Leaf(lerp(g.light, g.mid, 0.4f), lerp(g.mid, g.dark, 0.3f), g.dark) else g
+                    leaf(x, y, len, wid, u * 72f + (r.nextFloat() - 0.5f) * 22f + (if (row == 3) (if (u < 0) -28f else 28f) else 0f), pal)
+                    // pintinhas prateadas da begônia, só nas folhas da luz
+                    if (row >= 2 && health == 0) repeat(4) { k ->
+                        d.drawCircle(Color.White.copy(alpha = 0.7f), 0.38f, Offset(x + (u * 0.8f) * len * (0.3f + k * 0.12f) + (r.nextFloat() - 0.5f) * wid, y - len * (0.25f + k * 0.12f) * (1f - 0.6f * kotlin.math.abs(u))))
+                    }
+                }
             }
             if (blooming) {
-                val pink = if (tropical) Foliage.tones(c(0xFFC0A8), c(0xFF5E78), c(0xB01F4A)) else Foliage.tones(c(0xFFD0D4), c(0xF0848E), c(0xB04556))
-                front.sortedBy { it.y }.take(if (peak) (if (tropical) 6 else 4) else 2).forEach { p ->
-                    val fx = p.x + (r.nextFloat() - 0.5f) * 4f; val fy = p.y - 8f * s
-                    d.drawLine(c(0xB4505E), Offset(fx + 1f, p.y), Offset(fx, fy + 2f), strokeWidth = 0.6f, cap = StrokeCap.Round)
-                    Foliage.cluster(d, r, fx, fy, 3.6f, pink, Foliage.Shape(1.6f, 1.4f, outward = 0.3f, droop = 0f), 1f, 0.1f, core = false)
-                    repeat(3) { k -> flower(fx - 2f + k * 2f, fy - 0.5f + (k % 2) * 1.5f, if (tropical) 1.5f else 1.1f, if (tropical) c(0xFF5E78) else c(0xF58E98), c(0xF7D36A), petals = 4, turn = 45f) }
+                // cachos pendentes, em hastes vermelhas que se arqueiam sobre as folhas
+                val light = if (tropical) c(0xFFA9B8) else c(0xFFD0D4); val deep = if (tropical) c(0xF23D67) else c(0xE8707E)
+                val stalks = if (peak) listOf(-0.95f, -0.45f, 0.05f, 0.5f, 1f) else listOf(-0.5f, 0.45f)
+                stalks.forEachIndexed { i, u ->
+                    val tx = 50f + u * 22f * s; val ty = GROUND - (34f - u * u * 9f + (i % 2) * 2.5f) * s
+                    val ex = tx + (if (u < 0) -4f else 4f) * s; val ey = ty + 3f * s
+                    d.drawPath(Path().apply { moveTo(50f + u * 9f * s, GROUND - 16f * s); quadraticTo(50f + u * 14f * s, ty - 2f * s, tx, ty); quadraticTo(tx + (ex - tx) * 0.7f, ty - 0.5f, ex, ey) }, stem, style = Stroke(0.75f, cap = StrokeCap.Round))
+                    val spots = listOf(-2.6f to -1.2f, 0.4f to -2.4f, 2.9f to -0.8f, -1.2f to 1.6f, 1.7f to 2f, 0.2f to 0f)
+                    spots.forEachIndexed { k, (dx, dy) -> flower(tx + (ex - tx) * 0.6f + dx * s, ty + 1.5f * s + dy * s, 2.1f * s, if (k == 5) light else lerp(light, deep, 0.35f + 0.15f * (k % 3)), c(0xF7D36A), petals = 4, turn = 45f + k * 17f) }
                 }
             }
         }

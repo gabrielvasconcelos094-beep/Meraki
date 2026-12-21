@@ -216,8 +216,9 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             // o conteúdo se desfaz no fundo antes de passar por trás da barra
             val ground = Meraki.colors.ground
             if (!Meraki.isPixel) Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().height(124.dp)
-                    .background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.45f to ground.copy(alpha = 0.88f), 1f to ground)),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.45f to ground.copy(alpha = 0.88f), 1f to ground))
+                    .navigationBarsPadding().height(124.dp),
             )
             Row(
                 Modifier

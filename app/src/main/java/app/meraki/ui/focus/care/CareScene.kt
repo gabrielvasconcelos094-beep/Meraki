@@ -1,6 +1,6 @@
 package app.meraki.ui.focus.care
 
-import app.meraki.ui.art.cachedScene
+import app.meraki.ui.art.CachedScene
 import app.meraki.designsystem.OrganicScenes
 import androidx.compose.ui.geometry.Offset
 import android.os.SystemClock
@@ -78,13 +78,11 @@ private fun VectorScene(look: SpeciesLook?, step: CareStep, time: () -> Long, mo
     }
     val crown = remember(look) { Crown.of(look) }
     BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(CareGrid.W / CareGrid.H).clipToBounds()) {
-        Box(
-            Modifier.fillMaxSize().cachedScene(night, tropical) {
-                val u = size.width / CareGrid.W
-                if (tropical) OrganicScenes.focusYard(this, night, Offset(CareGrid.CX * u, CareGrid.GROUND * u), 30f * u)
-                else CareVector.backdrop(this, pal, night)
-            },
-        )
+        CachedScene("foco", night, tropical, modifier = Modifier.fillMaxSize()) {
+            val u = size.width / CareGrid.W
+            if (tropical) OrganicScenes.focusYard(this, night, Offset(CareGrid.CX * u, CareGrid.GROUND * u), 30f * u)
+            else CareVector.backdrop(this, pal, night)
+        }
         if (look == null) {
             Canvas(Modifier.fillMaxSize()) { CareVector.emptyBed(this, pal) }
         } else {

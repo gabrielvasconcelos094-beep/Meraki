@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import app.meraki.R
 import app.meraki.core.model.*
 import app.meraki.designsystem.*
-import app.meraki.ui.art.cachedScene
+import app.meraki.ui.art.CachedScene
 import app.meraki.ui.art.garden
 import app.meraki.ui.art.look
 import app.meraki.ui.art.sceneScale
@@ -152,11 +152,9 @@ private fun GardenView(garden: Garden, teasing: Boolean, onOpenPlant: (String) -
         } else {
             val illustrated = Meraki.isIllustrated
             val spec = remember(items, care, night, garden.wildflowers, illustrated) { GardenSpec(items, garden.wildflowers, care, night, illustrated = illustrated) }
-            Box(
-                Modifier.fillMaxWidth().height(unit * h).cachedScene(spec, slots, w, h, scale, left) {
-                    OrganicScenes.garden(this, w, h, scale.toFloat(), left.toFloat(), spec, slots, OrganicScenes.Yard(critters = false))
-                },
-            )
+            CachedScene("jardim", spec, scale, modifier = Modifier.fillMaxWidth().height(unit * h)) {
+                OrganicScenes.garden(this, w, h, scale.toFloat(), left.toFloat(), spec, slots, OrganicScenes.Yard(critters = false))
+            }
             GardenLife(garden.mood, care, night, scale.toFloat(), Modifier.fillMaxWidth().height(unit * h))
         }
         slots.forEach { slot ->
