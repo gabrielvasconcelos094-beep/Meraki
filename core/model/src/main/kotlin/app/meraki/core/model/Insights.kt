@@ -131,7 +131,7 @@ object Insights {
             val history = Schedules.records(data, p.id)
             var d = maxOf(from, p.startDate)
             while (!d.isAfter(last)) {
-                if (p.rhythm.isScheduledOn(d) && data.isActive(p, d)) {
+                if (p.rhythm.isScheduledOn(d) && data.isCharged(p, d)) {
                     val has = d in sessionDays
                     val dismissed = data.misses.any { it.deletedAt == null && it.dismissed && it.practiceId == p.id && it.day == d }
                     if (has || !(data.skipped(p.id, d) || dismissed)) {

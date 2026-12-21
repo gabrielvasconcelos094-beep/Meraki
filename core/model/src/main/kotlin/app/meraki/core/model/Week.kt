@@ -3,7 +3,7 @@ package app.meraki.core.model
 import java.time.LocalDate
 
 /** Estado de um dia de uma prática na grade da semana. */
-enum class DayMark { Locked, Off, Future, Open, Done, Missed, Neutral }
+enum class DayMark { Locked, Off, Future, Open, Done, Missed, Neutral, Resting }
 
 object Week {
     /** Primeiro dia da semana que contém [day]; [firstDay] é o dia em que a semana começa (1 = segunda … 7 = domingo). */
@@ -18,12 +18,15 @@ object Week {
         val done = data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day }
         val missed = data.misses.any { it.deletedAt == null && it.practiceId == practice.id && it.day == day && !it.dismissed }
         val skipped = data.skipped(practice.id, day)
+        val rest = Respites.modeOf(data, practice.id, day)
         return when {
             day.isBefore(practice.startDate) && !done -> DayMark.Locked
-            !practice.rhythm.isScheduledOn(day) && !done && !skipped -> DayMark.Off
+            // na rega mínima qualquer dia serve
+            !practice.rhythm.isScheduledOn(day) && !done && !skipped && rest != RespiteMode.Minimum -> DayMark.Off
             done -> DayMark.Done
             missed -> DayMark.Missed
             skipped -> DayMark.Neutral
+            rest == RespiteMode.Pause || (rest == RespiteMode.Minimum && day.isBefore(today)) -> DayMark.Resting
             day.isAfter(today) -> DayMark.Future
             else -> DayMark.Open
         }
@@ -41,8 +44,13 @@ object Week {
  */
 object MakeUp {
     /** A falta pede reposição? As de práticas "N× por semana", não. */
-    fun applies(data: MerakiData, miss: Miss): Boolean =
-        miss.practiceId?.let { id -> data.practices.firstOrNull { it.id == id }?.rhythm?.kind != RhythmKind.TimesPerWeek } ?: true
+    fun applies(data: MerakiData, miss: Miss): Boolean {
+        val id = miss.practiceId
+        if (id == null) return data.task(miss.taskId)?.let { !Respites.tasksResting(data, it, miss.day) } ?: true
+        // uma falta em dia de pousio (marcada antes de ativar) não pede reposição
+        return Respites.modeOf(data, id, miss.day) == null &&
+            data.practices.firstOrNull { it.id == id }?.rhythm?.kind != RhythmKind.TimesPerWeek
+    }
 
     /** Último dia para repor: o fim da semana da falta. */
     fun deadline(data: MerakiData, miss: Miss): LocalDate = data.weekEnd(miss.day)
@@ -68,7 +76,12 @@ object MakeUp {
 
     /** Reposições em aberto: faltas que pedem reposição e cuja semana ainda não acabou. */
     fun open(data: MerakiData, today: LocalDate): List<Miss> =
-        data.openMisses.filter { applies(data, it) && !today.isAfter(deadline(data, it)) }.sortedBy { it.day }
+        data.openMisses.filter { applies(data, it) && !today.isAfter(deadline(data, it)) && !restingNow(data, it, today) }.sortedBy { it.day }
+
+    /** O item da falta está em repouso hoje: a reposição não é lembrada durante o pousio. */
+    private fun restingNow(data: MerakiData, miss: Miss, today: LocalDate): Boolean =
+        miss.practiceId?.let { Respites.modeOf(data, it, today) == RespiteMode.Pause }
+            ?: data.task(miss.taskId)?.let { Respites.tasksResting(data, it, today) } ?: false
 
     /** As que aparecem em Hoje: marcadas para hoje ou atrasadas. */
     fun dueToday(data: MerakiData, today: LocalDate): List<Miss> =
@@ -114,7 +127,7 @@ object DayClose {
         data.livePractices.forEach { p ->
             when (p.rhythm.kind) {
                 RhythmKind.Daily, RhythmKind.Weekdays -> days.forEach { d ->
-                    val owed = !d.isBefore(p.startDate) && data.isActive(p, d) && p.rhythm.isScheduledOn(d) &&
+                    val owed = !d.isBefore(p.startDate) && data.isCharged(p, d) && p.rhythm.isScheduledOn(d) &&
                         entries.none { it.practiceId == p.id && it.countsOn == d } &&
                         misses.none { it.practiceId == p.id && it.day == d } &&
                         !data.skipped(p.id, d)
@@ -122,13 +135,25 @@ object DayClose {
                 }
                 RhythmKind.TimesPerWeek -> days.filter { it.dayOfWeek.value == Week.lastDayOfWeek(data.settings.weekStartsOn) }.forEach { last ->
                     val ws = last.minusDays(6)
-                    if (!data.isActive(p, last) || (0..6).any { !data.isActive(p, ws.plusDays(it.toLong())) }) return@forEach   // pausada ou encerrada na semana: meta pela metade não se cobra
-                    val goal = Progress.weeklyTarget(p, ws)
+                    if ((0..6).any { !data.isRunning(p, ws.plusDays(it.toLong())) }) return@forEach   // pausada ou encerrada na semana: meta pela metade não se cobra
+                    val goal = Progress.chargedWeeklyTarget(data, p, ws)
                     if (goal <= 0) return@forEach
-                    val done = entries.count { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(last) }
-                    val marked = misses.count { it.practiceId == p.id && !it.day.isBefore(ws) && !it.day.isAfter(last) }
+                    fun counts(day: LocalDate) = !day.isBefore(ws) && !day.isAfter(last) && Respites.modeOf(data, p.id, day) != RespiteMode.Minimum
+                    val done = entries.count { it.practiceId == p.id && counts(it.countsOn) }
+                    val marked = misses.count { it.practiceId == p.id && counts(it.day) }
                     repeat((goal - done - marked).coerceAtLeast(0)) { out += Pending(last, practiceId = p.id, closed = true) }
                 }
+            }
+        }
+        // rega mínima que terminou o período sem ser cumprida: uma vez só, sem reposição
+        data.respites.filter { !it.endedEarly && !it.to.isBefore(from) && !it.to.isAfter(to) }.forEach { r ->
+            r.practices.filter { it.mode == RespiteMode.Minimum }.forEach items@{ item ->
+                val p = data.practice(item.id) ?: return@items
+                val start = maxOf(r.from, p.startDate)
+                if (start.isAfter(r.to) || generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(r.to) }.any { !data.isRunning(p, it) }) return@items
+                val done = entries.count { it.practiceId == p.id && !it.countsOn.isBefore(r.from) && !it.countsOn.isAfter(r.to) }
+                val marked = misses.count { it.practiceId == p.id && !it.day.isBefore(r.from) && !it.day.isAfter(r.to) }
+                repeat((Respites.minimumTarget(p, item.times, r.length) - done - marked).coerceAtLeast(0)) { out += Pending(r.to, practiceId = p.id, closed = true) }
             }
         }
         data.liveTasks.filter { !it.isDone }.forEach { t ->

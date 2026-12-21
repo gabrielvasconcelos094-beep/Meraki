@@ -197,6 +197,14 @@ object GardenBuilder {
         val projects = data.liveProjects.filter { it.areaId == areaId && !startedOn(it).isAfter(end) }
         val practices = data.livePractices.filter { data.areaIdOf(it) == areaId && !it.startDate.isAfter(end) }
         if (projects.isEmpty() && practices.isEmpty()) return null
+        // semana tocada pelo pousio não é semana parada: nem adoece a planta, nem a cura (D-053)
+        val practiceIds = practices.map { it.id }.toSet()
+        val projectIds = projects.map { it.id }.toSet()
+        if (data.respites.any { r ->
+                !r.from.isAfter(end) && !r.last.isBefore(weekStart) &&
+                    (r.practices.any { it.id in practiceIds } || r.projects.any { it in projectIds })
+            }
+        ) return null
         val running = (0L..6L).map { weekStart.plusDays(it) }.any { d ->
             practices.any { !it.startDate.isAfter(d) && data.isActive(it, d) } ||
                 projects.any { !startedOn(it).isAfter(d) && !it.dormantOn(d) }

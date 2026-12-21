@@ -385,6 +385,8 @@ data class Settings(
     val soundOnBreak: Boolean = false,
     /** Tamanho do texto do widget, em % do padrão (70–200). */
     val widgetTextPercent: Int = 100,
+    /** O que fica em repouso, em rega mínima ou como sempre quando entrar em pousio (D-053). */
+    val respitePlan: RespitePlan = RespitePlan(),
 )
 
 /** Todo o conteúdo do usuário. É também o formato do backup. */
@@ -407,6 +409,8 @@ data class MerakiData(
     /** Último dia já encerrado (o que ficou sem marcação virou falta). Nulo: ainda não começou. */
     val closedThrough: LocalDate? = null,
     val settings: Settings = Settings(),
+    /** Períodos de pousio (D-053): só se acrescenta; encerrar antes apenas encurta o que ainda não passou. */
+    val respites: List<Respite> = emptyList(),
 ) {
     val liveAreas get() = areas.filter { it.deletedAt == null }.sortedBy { it.order }
     val liveProjects get() = projects.filter { it.deletedAt == null }
@@ -440,11 +444,21 @@ data class MerakiData(
 
     /** A prática estava em andamento em [day]? Olha o que era verdade naquele dia, não o estado de agora (D-048). */
     fun isActive(practice: Practice, day: LocalDate): Boolean = practice.deletedAt == null &&
+        Respites.modeOf(this, practice.id, day) != RespiteMode.Pause &&
+        isRunning(practice, day)
+
+    /** Pelas escolhas do usuário (pausa, projeto encerrado), sem olhar o pousio. */
+    fun isRunning(practice: Practice, day: LocalDate): Boolean = practice.deletedAt == null &&
         (if (practice.pausedSpans.isEmpty()) !practice.paused else practice.pausedSpans.none { it.covers(day) }) &&
         project(practice.projectId)?.dormantOn(day) != true
 
+    /** Cobrada pelo ritmo normal neste dia: em andamento e fora do pousio (inclusive da rega mínima, D-053). */
+    fun isCharged(practice: Practice, day: LocalDate): Boolean =
+        isRunning(practice, day) && Respites.modeOf(this, practice.id, day) == null
+
     /** A atividade pertencia a um projeto em andamento em [day]? */
-    fun isActive(task: Task, day: LocalDate): Boolean = task.deletedAt == null && project(task.projectId)?.dormantOn(day) != true
+    fun isActive(task: Task, day: LocalDate): Boolean = task.deletedAt == null && project(task.projectId)?.dormantOn(day) != true &&
+        !Respites.tasksResting(this, task, day)
 
     /** Primeiro dia da semana que contém [day], conforme os ajustes. */
     fun weekStart(day: LocalDate): LocalDate = Week.start(day, settings.weekStartsOn)

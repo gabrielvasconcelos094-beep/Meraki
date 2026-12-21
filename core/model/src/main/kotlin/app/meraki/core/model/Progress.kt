@@ -115,6 +115,48 @@ object Progress {
      *   (não há cobrança antecipada; o feito conta); no último dia, a meta inteira é devida.
      */
     fun practice(data: MerakiData, p: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
+        val normal = regular(data, p, weekStart, today)
+        val minimum = minimum(data, p, weekStart, today) ?: return normal
+        if (normal == null) return minimum
+        return Tally(normal.target + minimum.target, normal.done + minimum.done, normal.due + minimum.due, normal.lost + minimum.lost)
+    }
+
+    /**
+     * A rega mínima (D-053) é contada como a meta "N× por semana", mas sobre o período do pousio e na
+     * semana do último dia dele. Encerrado antes, só vale o que foi feito: nada é cobrado.
+     */
+    private fun minimum(data: MerakiData, p: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
+        if (p.deletedAt != null || data.respites.isEmpty()) return null
+        val end = weekStart.plusDays(6)
+        val tallies = data.respites.filter { !it.last.isBefore(weekStart) && !it.last.isAfter(end) }.mapNotNull { r ->
+            val item = r.practices.firstOrNull { it.id == p.id && it.mode == RespiteMode.Minimum } ?: return@mapNotNull null
+            val from = maxOf(r.from, p.startDate)
+            if (from.isAfter(r.last) || generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(r.last) }.any { !data.isRunning(p, it) }) return@mapNotNull null
+            val sessions = data.liveEntries.count { it.practiceId == p.id && !it.countsOn.isBefore(r.from) && !it.countsOn.isAfter(minOf(today, r.last)) }
+            val target = Respites.minimumTarget(p, item.times, r.length)
+            val done = min(target, sessions)
+            if (r.endedEarly) {
+                if (done == 0) null else Tally(done.toDouble(), done.toDouble(), done.toDouble(), 0.0)
+            } else {
+                val due = if (today.isBefore(r.last)) done else target
+                val lost = if (today.isAfter(r.last)) target - done else 0
+                Tally(target.toDouble(), done.toDouble(), due.toDouble(), lost.toDouble())
+            }
+        }
+        return tallies.reduceOrNull { a, b -> Tally(a.target + b.target, a.done + b.done, a.due + b.due, a.lost + b.lost) }
+    }
+
+    /** A meta "N× por semana" de fato cobrada: proporcional aos dias fora do pousio. */
+    fun chargedWeeklyTarget(data: MerakiData, p: Practice, weekStart: LocalDate): Int {
+        val full = weeklyTarget(p, weekStart)
+        if (data.respites.isEmpty()) return full
+        val resting = (0L..6L).count { d -> val day = weekStart.plusDays(d); !day.isBefore(p.startDate) && Respites.modeOf(data, p.id, day) != null }
+        if (resting == 0) return full
+        val days = ChronoUnit.DAYS.between(maxOf(weekStart, p.startDate), weekStart.plusDays(6)) + 1
+        return floor(p.rhythm.expectedPerWeek * (days - resting).coerceAtLeast(0) / 7.0 + 1e-9).toInt()
+    }
+
+    private fun regular(data: MerakiData, p: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
         if (p.deletedAt != null) return null
         val end = weekStart.plusDays(6)
         val from = maxOf(weekStart, p.startDate)
@@ -122,16 +164,18 @@ object Progress {
         val cut = minOf(today, end)
         // D-048: o que vale é o estado do prazo naquele dia, não o de hoje. Pausada ou arquivada depois, a semana de antes continua.
         val probe = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(maxOf(cut, from)) }.toList()
-        val activeDays = probe.count { data.isActive(p, it) }
+        // o pousio não interrompe a semana (a meta só encolhe); pausa e encerramento do usuário, sim
+        val activeDays = probe.count { data.isRunning(p, it) }
         val allActive = activeDays == probe.size
-        val entries = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(cut) }
+        // sessões feitas na rega mínima contam lá, não aqui
+        val entries = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(cut) && Respites.modeOf(data, p.id, it.countsOn) != RespiteMode.Minimum }
         return when (p.rhythm.kind) {
             RhythmKind.Daily, RhythmKind.Weekdays -> {
                 val sessionDays = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(end) }
                     .map { it.countsOn }.toSet()
                 val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }
                 val counted = days.filter { d ->
-                    p.rhythm.isScheduledOn(d) && (data.isActive(p, d) && (d in sessionDays || !(data.skipped(p.id, d) || dismissedMiss(data, p.id, d))))
+                    p.rhythm.isScheduledOn(d) && (data.isCharged(p, d) && (d in sessionDays || !(data.skipped(p.id, d) || dismissedMiss(data, p.id, d))))
                 }.toList()
                 if (counted.isEmpty()) return null
                 val target = counted.size
@@ -142,7 +186,7 @@ object Progress {
             }
             RhythmKind.TimesPerWeek -> {
                 if (activeDays == 0) return null
-                val target = weeklyTarget(p, weekStart)
+                val target = chargedWeeklyTarget(data, p, weekStart)
                 if (target <= 0) return null
                 val done = min(target, entries.size)
                 // Pausada ou encerrada no meio da semana: só vale o que foi feito; não se cobra meta que ficou pela metade.
