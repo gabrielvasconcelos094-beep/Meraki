@@ -86,13 +86,25 @@ object GardenBuilder {
     private const val HALF_LIFE_WEEKS = 3.0
     private val alpha = 1 - 0.5.pow(1 / HALF_LIFE_WEEKS)
 
-    /** Teto da dívida de uma coisa da área: três semanas descuidadas. */
-    const val MAX_DEBT = 3
+    /**
+     * A dívida de cada coisa vai de 0 a [DEBT_SCALE]. Uma semana perdida soma [DEBT_SCALE] ÷ N (N = semanas
+     * até morrer, D-054) e uma semana cuidada desconta [RECOVERY]. Os limiares são fixos. Com N = 3, o
+     * resultado é o de sempre: dívida de 1, 2 ou 3 semanas.
+     */
+    const val DEBT_SCALE = 60
+    private const val RECOVERY = 20
+    private const val SICK_AT = 10
+    private const val VERY_SICK_AT = 30
+    private const val DEAD_AT = 50
+    /** Uma coisa só, muito descuidada, já adoece a planta mesmo com as outras bem. */
+    private const val WORST_SICK_AT = 40
+
+    private fun missedWeek(data: MerakiData, week: LocalDate) = DEBT_SCALE / data.toleranceWeeks(week)
 
     /**
      * Saúde de uma área (D-034). Cada coisa da área (prática ativa ou projeto em andamento) tem uma
-     * dívida de 0 a 3, contada semana a semana desde o plantio: uma semana encerrada com algo não
-     * feito soma 1; uma semana bem cuidada desconta 1; semana sem nada previsto não mexe. Faltas não
+     * dívida contada semana a semana desde o plantio: uma semana encerrada com algo não feito soma;
+     * uma semana bem cuidada desconta; semana sem nada previsto não mexe. Faltas não
      * repostas não passam para a semana seguinte: a consequência fica só aqui, e a planta se
      * recupera aos poucos com semanas bem cuidadas. A planta reflete a média das dívidas: se só um
      * de três projetos vai mal, ela adoece, mas não morre.
@@ -137,9 +149,9 @@ object GardenBuilder {
         val mean = sick.values.sum().toDouble() / itemCount
         val worst = sick.values.maxOrNull() ?: 0
         val health = when {
-            mean >= 2.5 -> Health.Dead
-            mean >= 1.5 -> Health.VerySick
-            mean >= 0.5 || worst >= 2 -> Health.Sick
+            mean >= DEAD_AT -> Health.Dead
+            mean >= VERY_SICK_AT -> Health.VerySick
+            mean >= SICK_AT || worst >= WORST_SICK_AT -> Health.Sick
             thirsty.size / itemCount.toDouble() >= 0.25 -> Health.Thirsty
             else -> Health.Healthy
         }
@@ -171,18 +183,18 @@ object GardenBuilder {
                 val (done, target) = dt
                 if (target <= 0) return@forEach
                 val now = debt[key] ?: 0
-                debt[key] = if (done + 1e-9 < target) (now + 1).coerceAtMost(MAX_DEBT) else (now - 1).coerceAtLeast(0)
+                debt[key] = if (done + 1e-9 < target) (now + missedWeek(data, week)).coerceAtMost(DEBT_SCALE) else (now - RECOVERY).coerceAtLeast(0)
             }
             week = week.plusWeeks(1)
         }
         return debt
     }
 
-    /** Saúde de uma área parada, pela dívida de semanas paradas (a escala de uma coisa só: 1, 2 e 3 semanas). */
+    /** Saúde de uma área parada, pela dívida de parada (a mesma escala de uma coisa só). */
     fun idleHealth(debt: Int): Health = when {
-        debt >= MAX_DEBT -> Health.Dead
-        debt == 2 -> Health.VerySick
-        debt == 1 -> Health.Sick
+        debt >= DEAD_AT -> Health.Dead
+        debt >= VERY_SICK_AT -> Health.VerySick
+        debt >= SICK_AT -> Health.Sick
         else -> Health.Healthy
     }
 
@@ -218,7 +230,7 @@ object GardenBuilder {
     private fun areaOfEntry(data: MerakiData, e: Entry): String? =
         e.practiceId?.let { data.practice(it)?.let { p -> data.areaIdOf(p) } } ?: data.project(e.projectId)?.areaId
 
-    /** Dívida de semanas paradas ao fim da última semana encerrada: cada semana parada soma 1, cada semana com algo em andamento desconta 1. */
+    /** Dívida de semanas paradas ao fim da última semana encerrada: cada semana parada soma como uma perdida; uma com algo em andamento desconta como uma cuidada. */
     fun idleDebt(data: MerakiData, areaId: String, today: LocalDate): Int {
         val planted = data.area(areaId)?.let { plantedOn(it) } ?: return 0
         val current = data.weekStart(today)
@@ -226,8 +238,8 @@ object GardenBuilder {
         var debt = 0
         while (week.isBefore(current)) {
             when (idleWeek(data, areaId, week)) {
-                true -> debt = (debt + 1).coerceAtMost(MAX_DEBT)
-                false -> debt = (debt - 1).coerceAtLeast(0)
+                true -> debt = (debt + missedWeek(data, week)).coerceAtMost(DEBT_SCALE)
+                false -> debt = (debt - RECOVERY).coerceAtLeast(0)
                 null -> {}
             }
             week = week.plusWeeks(1)

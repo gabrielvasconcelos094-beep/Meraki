@@ -389,6 +389,10 @@ data class Settings(
     val respitePlan: RespitePlan = RespitePlan(),
 )
 
+/** A partir da semana que começa em [from], uma planta leva [weeks] semanas sem cuidado para morrer (D-054). */
+@Serializable
+data class ToleranceChange(val from: LocalDate, val weeks: Int)
+
 /** Todo o conteúdo do usuário. É também o formato do backup. */
 @Serializable
 data class MerakiData(
@@ -411,6 +415,8 @@ data class MerakiData(
     val settings: Settings = Settings(),
     /** Períodos de pousio (D-053): só se acrescenta; encerrar antes apenas encurta o que ainda não passou. */
     val respites: List<Respite> = emptyList(),
+    /** Ajustes de tolerância do jardim (D-054), cada um valendo a partir de uma semana: o passado não é recontado. */
+    val toleranceHistory: List<ToleranceChange> = emptyList(),
 ) {
     val liveAreas get() = areas.filter { it.deletedAt == null }.sortedBy { it.order }
     val liveProjects get() = projects.filter { it.deletedAt == null }
@@ -464,11 +470,30 @@ data class MerakiData(
     fun weekStart(day: LocalDate): LocalDate = Week.start(day, settings.weekStartsOn)
     fun weekEnd(day: LocalDate): LocalDate = weekStart(day).plusDays(6)
 
+    /** Semanas sem cuidado até a morte que valiam na semana que começa em [weekStart]. */
+    fun toleranceWeeks(weekStart: LocalDate): Int =
+        toleranceHistory.filter { !it.from.isAfter(weekStart) }.maxByOrNull { it.from }?.weeks?.coerceIn(MIN_TOLERANCE, MAX_TOLERANCE) ?: MIN_TOLERANCE
+
+    /** O ajuste já escolhido que só começa a valer depois de hoje (nulo: nada pendente). */
+    fun pendingTolerance(today: LocalDate): ToleranceChange? = toleranceHistory.filter { it.from.isAfter(today) }.maxByOrNull { it.from }
+
+    /** Escolher uma tolerância vale da semana que vem em diante; escolher a atual desfaz o que estava pendente. */
+    fun withTolerance(weeks: Int, today: LocalDate): MerakiData {
+        val from = weekStart(today).plusDays(7)
+        val kept = toleranceHistory.filter { it.from.isBefore(from) }
+        val now = copy(toleranceHistory = kept).toleranceWeeks(weekStart(today))
+        val chosen = weeks.coerceIn(MIN_TOLERANCE, MAX_TOLERANCE)
+        return copy(toleranceHistory = if (chosen == now) kept else kept + ToleranceChange(from, chosen))
+    }
+
     fun skipped(practiceId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.practiceId == practiceId && it.day == day }
     fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
 
     companion object {
         const val SCHEMA_VERSION = 8
+        /** Padrão e mais exigente (D-034): três semanas sem cuidado matam a planta. */
+        const val MIN_TOLERANCE = 3
+        const val MAX_TOLERANCE = 5
         const val NEUTRAL_COLOR = "neutro"
     }
 }
