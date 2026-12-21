@@ -372,7 +372,8 @@ data class Settings(
     val dayStartHour: Int = 0,
     /** Dia em que a semana começa (1 = segunda … 7 = domingo). */
     val weekStartsOn: Int = 1,
-    val style: VisualStyle = VisualStyle.Organic,
+    /** Jardim ilustrado é o padrão de quem começa (D-058); quem já usava o app continua com o que tinha. */
+    val style: VisualStyle = VisualStyle.Illustrated,
     val themeMode: ThemeMode = ThemeMode.System,
     /** Ambiente sonoro do foco (D-044): camadas e volumes. Vazio = sem som (padrão). */
     val soundMix: List<app.meraki.core.model.sound.SoundLayer> = emptyList(),
@@ -385,9 +386,44 @@ data class Settings(
     val soundOnBreak: Boolean = false,
     /** Tamanho do texto do widget, em % do padrão (70–200). */
     val widgetTextPercent: Int = 100,
-    /** O que fica em repouso, em rega mínima ou como sempre quando entrar em pousio (D-053). */
+    /** As práticas com ritmo leve sugerido quando entrar em pousio (D-055). */
     val respitePlan: RespitePlan = RespitePlan(),
+    /** A partir de quanto da semana aparecem a chuva de flores, o beija-flor e o fantasma (D-056). Use [RewardLimits.valid]. */
+    val rewards: RewardLimits = RewardLimits(),
 )
+
+/**
+ * Limites das recompensas da semana, em % (D-056): chuva de flores com [rain] ou mais, beija-flor com [bird] ou mais,
+ * fantasma quando já não dá para chegar a [ghost].
+ */
+@Serializable
+data class RewardLimits(val rain: Int = 100, val bird: Int = 90, val ghost: Int = 50) {
+    /**
+     * Os limites que valem de verdade: a chuva nunca abaixo de 85, o beija-flor sempre abaixo da chuva e o fantasma sempre
+     * abaixo do beija-flor. Um backup editado à mão ou uma mudança isolada não quebram a ordem.
+     */
+    fun valid(): RewardLimits {
+        val r = rain.coerceIn(MIN_RAIN, 100)
+        val b = bird.coerceIn(MIN_BIRD, minOf(MAX_BIRD, r - STEP))
+        return RewardLimits(r, b, ghost.coerceIn(MIN_GHOST, MAX_GHOST))
+    }
+
+    companion object {
+        const val STEP = 5
+        const val MIN_RAIN = 85
+        const val MIN_BIRD = 70
+        const val MAX_BIRD = 95
+        const val MIN_GHOST = 20
+        const val MAX_GHOST = 60
+        val RAIN = listOf(100, 95, 90, 85)
+        val BIRD = listOf(95, 90, 85, 80, 75, 70)
+        val GHOST = listOf(60, 50, 40, 30, 20)
+    }
+}
+
+/** A partir da semana que começa em [from], uma planta precisa de [percent] % da semana da área para não adoecer (D-057). */
+@Serializable
+data class CareLimitChange(val from: LocalDate, val percent: Int)
 
 /** A partir da semana que começa em [from], uma planta leva [weeks] semanas sem cuidado para morrer (D-054). */
 @Serializable
@@ -417,6 +453,13 @@ data class MerakiData(
     val respites: List<Respite> = emptyList(),
     /** Ajustes de tolerância do jardim (D-054), cada um valendo a partir de uma semana: o passado não é recontado. */
     val toleranceHistory: List<ToleranceChange> = emptyList(),
+    /** Mudanças do mínimo da semana para a planta não adoecer (D-057), cada uma valendo a partir de uma semana. */
+    val careLimitHistory: List<CareLimitChange> = emptyList(),
+    /**
+     * Primeira semana contada pelo mínimo da D-057. As de antes ficam como foram contadas (D-034, item por item): a
+     * atualização não muda a saúde de nenhuma planta. Nulo em quem começou depois.
+     */
+    val careLimitSince: LocalDate? = null,
 ) {
     val liveAreas get() = areas.filter { it.deletedAt == null }.sortedBy { it.order }
     val liveProjects get() = projects.filter { it.deletedAt == null }
@@ -448,23 +491,32 @@ data class MerakiData(
     /** Atividade cobrada: não pertence a um projeto pausado, concluído ou arquivado. */
     fun isActive(task: Task): Boolean = task.deletedAt == null && project(task.projectId)?.isDormant != true
 
-    /** A prática estava em andamento em [day]? Olha o que era verdade naquele dia, não o estado de agora (D-048). */
-    fun isActive(practice: Practice, day: LocalDate): Boolean = practice.deletedAt == null &&
-        Respites.modeOf(this, practice.id, day) != RespiteMode.Pause &&
-        isRunning(practice, day)
-
-    /** Pelas escolhas do usuário (pausa, projeto encerrado), sem olhar o pousio. */
+    /** A prática estava em andamento em [day]? Olha o que era verdade naquele dia, não o estado de agora (D-048), e não olha o pousio. */
     fun isRunning(practice: Practice, day: LocalDate): Boolean = practice.deletedAt == null &&
         (if (practice.pausedSpans.isEmpty()) !practice.paused else practice.pausedSpans.none { it.covers(day) }) &&
         project(practice.projectId)?.dormantOn(day) != true
 
-    /** Cobrada pelo ritmo normal neste dia: em andamento e fora do pousio (inclusive da rega mínima, D-053). */
+    /** Cobrada pelo ritmo normal neste dia: em andamento e fora do pousio. No pousio ela continua à vista, mas opcional (D-055). */
     fun isCharged(practice: Practice, day: LocalDate): Boolean =
         isRunning(practice, day) && Respites.modeOf(this, practice.id, day) == null
 
     /** A atividade pertencia a um projeto em andamento em [day]? */
-    fun isActive(task: Task, day: LocalDate): Boolean = task.deletedAt == null && project(task.projectId)?.dormantOn(day) != true &&
-        !Respites.tasksResting(this, task, day)
+    fun isRunning(task: Task, day: LocalDate): Boolean = task.deletedAt == null && project(task.projectId)?.dormantOn(day) != true
+
+    /** Atividade cobrada em [day]: projeto em andamento e fora do pousio. */
+    fun isCharged(task: Task, day: LocalDate): Boolean = isRunning(task, day) && !Respites.tasksResting(this, task, day)
+
+    /**
+     * A prática com o ritmo que valia na semana de [weekStart]. Numa semana encerrada vale o registrado no último
+     * dia dela (antes do primeiro registro, o mais antigo): trocar 3× por 7× hoje não transforma semanas cumpridas em falhas (D-057).
+     */
+    fun asOf(practice: Practice, weekStart: LocalDate, today: LocalDate): Practice {
+        val end = weekStart.plusDays(6)
+        if (!end.isBefore(today)) return practice
+        val records = Schedules.records(this, practice.id)
+        val rhythm = (records.lastOrNull { !it.from.isAfter(end) } ?: records.firstOrNull())?.rhythm ?: return practice
+        return if (rhythm == practice.rhythm) practice else practice.copy(rhythm = rhythm)
+    }
 
     /** Primeiro dia da semana que contém [day], conforme os ajustes. */
     fun weekStart(day: LocalDate): LocalDate = Week.start(day, settings.weekStartsOn)
@@ -486,14 +538,33 @@ data class MerakiData(
         return copy(toleranceHistory = if (chosen == now) kept else kept + ToleranceChange(from, chosen))
     }
 
+    /** O mínimo da semana (em %) que valia na semana que começa em [weekStart]; nunca abaixo de [CARE_FLOOR]. */
+    fun careLimit(weekStart: LocalDate): Int =
+        careLimitHistory.filter { !it.from.isAfter(weekStart) }.maxByOrNull { it.from }?.percent?.coerceIn(CARE_FLOOR, 100) ?: DEFAULT_CARE_LIMIT
+
+    fun pendingCareLimit(today: LocalDate): CareLimitChange? = careLimitHistory.filter { it.from.isAfter(today) }.maxByOrNull { it.from }
+
+    /** Escolher um mínimo vale da semana que vem em diante, como a tolerância; escolher o atual desfaz o que estava pendente. */
+    fun withCareLimit(percent: Int, today: LocalDate): MerakiData {
+        val from = weekStart(today).plusDays(7)
+        val kept = careLimitHistory.filter { it.from.isBefore(from) }
+        val now = copy(careLimitHistory = kept).careLimit(weekStart(today))
+        val chosen = percent.coerceIn(CARE_FLOOR, 100)
+        return copy(careLimitHistory = if (chosen == now) kept else kept + CareLimitChange(from, chosen))
+    }
+
     fun skipped(practiceId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.practiceId == practiceId && it.day == day }
     fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
 
     companion object {
-        const val SCHEMA_VERSION = 8
+        const val SCHEMA_VERSION = 9
         /** Padrão e mais exigente (D-034): três semanas sem cuidado matam a planta. */
         const val MIN_TOLERANCE = 3
         const val MAX_TOLERANCE = 5
+        /** Com menos da metade da semana feita a planta adoece sempre, qualquer que seja a escolha (D-057). */
+        const val CARE_FLOOR = 50
+        const val DEFAULT_CARE_LIMIT = 80
+        val CARE_LIMITS = listOf(100, 90, 80, 70, 60, 50)
         const val NEUTRAL_COLOR = "neutro"
     }
 }

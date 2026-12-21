@@ -35,25 +35,15 @@ internal fun RespiteBanner(data: MerakiData, today: LocalDate, onOpen: () -> Uni
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(respiteStatus(data, today).orEmpty(), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
-                Text(respiteSummary(data, respite), style = Meraki.type.support, color = Meraki.colors.ink2)
+                Text(stringResource(R.string.respite_all_optional), style = Meraki.type.support, color = Meraki.colors.ink2)
             }
         }
     }
 }
 
-@Composable
-private fun respiteSummary(data: MerakiData, respite: Respite): String {
-    val live = data.livePractices.map { it.id }.toSet()
-    val paused = respite.practices.count { it.mode == RespiteMode.Pause && it.id in live }
-    val minimum = respite.practices.count { it.mode == RespiteMode.Minimum && it.id in live }
-    val parts = mutableListOf(plural(R.plurals.respite_paused_count, paused, paused))
-    if (minimum > 0) parts += plural(R.plurals.respite_minimum_count, minimum, minimum)
-    return parts.joinToString(" · ")
-}
-
 /**
- * Pousio (D-053): liga um período de até sete dias. A escolha de cada prática e projeto fica salva
- * para a próxima vez; um período já ligado não muda.
+ * Pousio (D-055): uma semana, uma vez por mês, ou duas seguidas, uma vez por ano. Tudo fica opcional; por prática dá
+ * para sugerir um ritmo leve, salvo para a próxima vez. Um período já ligado não muda.
  */
 @Composable
 internal fun RespiteContent(data: MerakiData, repo: MerakiRepository, today: LocalDate) {
@@ -66,42 +56,45 @@ internal fun RespiteContent(data: MerakiData, repo: MerakiRepository, today: Loc
         return
     }
 
-    var from by remember { mutableStateOf(today) }
-    var days by remember { mutableIntStateOf(Respites.MAX_DAYS) }
-    val available = Respites.availableDays(data, from)
-    val length = days.coerceAtMost(available)
+    val nextOne = Respites.nextStart(data, Respites.ONE_WEEK, today)
+    val nextTwo = Respites.nextStart(data, Respites.TWO_WEEKS, today)
+    // abre no primeiro dia em que o de uma semana cabe, se estiver ao alcance
+    var from by remember { mutableStateOf(if (nextOne.isAfter(today.plusDays(Respites.MAX_LEAD_DAYS.toLong()))) today else nextOne) }
+    var days by remember { mutableIntStateOf(Respites.ONE_WEEK) }
     val tooFar = from.isBefore(today) || from.isAfter(today.plusDays(Respites.MAX_LEAD_DAYS.toLong()))
+    val can = Respites.canStart(data, today, from, days)
+
+    FieldLabel(stringResource(R.string.respite_length))
+    ChipRow {
+        Chip(stringResource(R.string.respite_one_week), days == Respites.ONE_WEEK, { days = Respites.ONE_WEEK })
+        Chip(stringResource(R.string.respite_two_weeks), days == Respites.TWO_WEEKS, { days = Respites.TWO_WEEKS })
+    }
 
     FieldLabel(stringResource(R.string.respite_from))
     DateChooser(from, { if (it != null) from = it }, today, null)
-    if (tooFar) Text(stringResource(R.string.respite_out_of_range, Respites.MAX_LEAD_DAYS), style = Meraki.type.caption, color = Meraki.colors.ink3)
-
-    FieldLabel(stringResource(R.string.respite_length))
-    if (available == 0) {
-        Text(stringResource(R.string.respite_none_left, Respites.nextAvailable(data, today).dayMonth()), style = Meraki.type.support, color = Meraki.colors.ink)
-    } else {
-        ChipRow {
-            (1..available).forEach { d -> Chip("$d", length == d, { days = d }) }
-        }
-        val end = from.plusDays(length - 1L)
-        Text(
-            plural(R.plurals.respite_period, length, length, from.weekdayName(), from.dayMonth(), end.weekdayName(), end.dayMonth()),
+    val next = if (days == Respites.TWO_WEEKS) nextTwo else nextOne
+    val end = from.plusDays(days - 1L)
+    when {
+        tooFar -> Text(stringResource(R.string.respite_out_of_range, Respites.MAX_LEAD_DAYS), style = Meraki.type.support, color = Meraki.colors.accent)
+        from.isBefore(next) -> Text(
+            stringResource(if (days == Respites.TWO_WEEKS) R.string.respite_two_weeks_next else R.string.respite_none_left, next.dayMonth()),
+            style = Meraki.type.support, color = Meraki.colors.accent,
+        )
+        else -> Text(
+            plural(R.plurals.respite_period, days, days, from.weekdayName(), from.dayMonth(), end.weekdayName(), end.dayMonth()),
             style = Meraki.type.bodyStrong, color = Meraki.colors.ink,
         )
     }
+    PillButton(stringResource(R.string.respite_start), { repo.startRespite(from, days) }, Modifier.fillMaxWidth(), enabled = can, icon = PixelIcons.Pause)
     Text(stringResource(R.string.respite_limit), style = Meraki.type.caption, color = Meraki.colors.ink3)
 
-    PlanEditor(data, repo, today)
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
         listOf(R.string.respite_rule_rest, R.string.respite_rule_plants, R.string.respite_rule_end).forEach {
             Text(stringResource(it), style = Meraki.type.support, color = Meraki.colors.ink2)
         }
     }
-    PillButton(
-        stringResource(R.string.respite_start), { repo.startRespite(from, length) },
-        Modifier.fillMaxWidth(), enabled = available > 0 && !tooFar, icon = PixelIcons.Pause,
-    )
+
+    LightRhythms(data, repo, today)
 }
 
 @Composable
@@ -109,25 +102,17 @@ private fun CurrentRespite(data: MerakiData, repo: MerakiRepository, today: Loca
     val started = !r.from.isAfter(today)
     Text(respiteStatus(data, today).orEmpty(), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
     Text(stringResource(R.string.respite_range, r.from.dayMonth(), r.last.dayMonth()), style = Meraki.type.support, color = Meraki.colors.ink2)
+    listOf(R.string.respite_rule_rest, R.string.respite_rule_plants).forEach {
+        Text(stringResource(it), style = Meraki.type.support, color = Meraki.colors.ink2)
+    }
 
-    val practices = data.livePractices.mapNotNull { p -> r.practices.firstOrNull { it.id == p.id }?.let { p to it } }
-    practices.forEach { (p, item) ->
-        val status = Respites.minimumStatus(data, p, maxOf(today, r.from))
-        val detail = when {
-            item.mode == RespiteMode.Pause -> stringResource(R.string.respite_mode_pause)
-            status != null -> stringResource(R.string.respite_minimum_progress, status.done, status.target)
-            else -> stringResource(R.string.respite_mode_minimum)
-        }
+    data.livePractices.forEach { p ->
+        val light = Respites.minimumStatus(data, p, maxOf(today, r.from)) ?: return@forEach
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(p.title, style = Meraki.type.body, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
-            Text(detail, style = Meraki.type.support, color = Meraki.colors.ink2)
+            Text(stringResource(R.string.respite_minimum_progress, light.done, light.target), style = Meraki.type.support, color = Meraki.colors.ink2)
         }
     }
-    val resting = data.liveProjects.filter { it.id in r.projects && it.isOpen }.map { it.name }
-    Text(
-        if (resting.isEmpty()) stringResource(R.string.respite_loose_only) else stringResource(R.string.respite_tasks_of, resting.joinToString(", ")),
-        style = Meraki.type.caption, color = Meraki.colors.ink3,
-    )
 
     // no último dia não há o que encerrar: ele termina sozinho
     if (!started || today.isBefore(r.last)) {
@@ -136,45 +121,24 @@ private fun CurrentRespite(data: MerakiData, repo: MerakiRepository, today: Loca
     }
 }
 
-/** O que fica em repouso, em rega mínima ou como sempre. Salvo ao tocar. */
+/** Quantas vezes por semana a pessoa gostaria de manter cada prática, se der. Nunca é cobrado. Salvo ao tocar. */
 @Composable
-private fun PlanEditor(data: MerakiData, repo: MerakiRepository, today: LocalDate) {
+private fun LightRhythms(data: MerakiData, repo: MerakiRepository, today: LocalDate) {
     val plan = data.settings.respitePlan
     fun save(item: RespiteItem) = repo.updateSettings { s ->
         s.copy(respitePlan = s.respitePlan.copy(practices = s.respitePlan.practices.filter { it.id != item.id } + item))
     }
     val practices = data.livePractices.filter { data.isRunning(it, today) }.sortedBy { it.title.lowercase() }
-    if (practices.isNotEmpty()) FieldLabel(stringResource(R.string.respite_practices))
+    if (practices.isEmpty()) return
+    FieldLabel(stringResource(R.string.respite_practices))
+    Text(stringResource(R.string.respite_minimum_help), style = Meraki.type.support, color = Meraki.colors.ink2)
     practices.forEach { p ->
         val item = plan.of(p.id)
+        val light = item.mode == RespiteMode.Minimum
         Text(p.title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
-        ChipRow {
-            Chip(stringResource(R.string.respite_mode_pause), item.mode == RespiteMode.Pause, { save(item.copy(mode = RespiteMode.Pause)) })
-            Chip(stringResource(R.string.respite_mode_minimum), item.mode == RespiteMode.Minimum, { save(item.copy(mode = RespiteMode.Minimum)) })
-            Chip(stringResource(R.string.respite_mode_keep), item.mode == RespiteMode.Keep, { save(item.copy(mode = RespiteMode.Keep)) })
-        }
-        if (item.mode == RespiteMode.Minimum) SubLevel {
-            ChipRow {
-                (1..Respites.MAX_MINIMUM_TIMES).forEach { n -> Chip("$n×", item.times == n, { save(item.copy(times = n)) }, level = 1) }
-            }
-            Text(stringResource(R.string.respite_minimum_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
-        }
-    }
-
-    val projects = data.liveProjects.filter { project -> project.isOpen && data.liveTasks.any { it.projectId == project.id && !it.isDone } }
-    if (projects.isNotEmpty()) {
-        FieldLabel(stringResource(R.string.respite_projects))
-        projects.forEach { project ->
-            val rest = project.id !in plan.keepProjects
-            Text(project.name, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
-            ChipRow {
-                Chip(stringResource(R.string.respite_mode_pause), rest, {
-                    repo.updateSettings { s -> s.copy(respitePlan = s.respitePlan.copy(keepProjects = s.respitePlan.keepProjects - project.id)) }
-                })
-                Chip(stringResource(R.string.respite_mode_keep), !rest, {
-                    repo.updateSettings { s -> s.copy(respitePlan = s.respitePlan.copy(keepProjects = s.respitePlan.keepProjects + project.id)) }
-                })
-            }
+        WrapChips {
+            Chip(stringResource(R.string.respite_mode_pause), !light, { save(item.copy(mode = RespiteMode.Pause)) })
+            (1..7).forEach { n -> Chip("$n×", light && item.times == n, { save(RespiteItem(p.id, RespiteMode.Minimum, n)) }) }
         }
     }
 }

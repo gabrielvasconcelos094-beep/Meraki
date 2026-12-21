@@ -15,12 +15,14 @@ data class TimeBlock(
     val taskId: String? = null,
     val missId: String? = null,
     val done: Boolean = false,
+    /** Em pousio: aparece, mas não é cobrado (D-055). */
+    val optional: Boolean = false,
 ) {
     val end: Int get() = start + minutes
 }
 
 /** Um item do dia sem horário (aparece no widget abaixo dos que têm hora). */
-data class DayItem(val abbr: String, val title: String, val colorKey: String, val areaId: String?, val done: Boolean, val makeUp: Boolean = false, val taskId: String? = null)
+data class DayItem(val abbr: String, val title: String, val colorKey: String, val areaId: String?, val done: Boolean, val makeUp: Boolean = false, val taskId: String? = null, val optional: Boolean = false)
 
 object Abbr {
     private val small = setOf("de", "da", "do", "das", "dos", "para", "pra", "o", "a", "os", "as", "e", "com", "em", "no", "na", "nos", "nas", "um", "uma")
@@ -47,12 +49,12 @@ object Timetable {
     /** Os blocos com horário de um dia: práticas com horário fixo nesse dia e tarefas com hora. */
     fun day(data: MerakiData, day: LocalDate): List<TimeBlock> {
         val practices = data.livePractices.filter { p ->
-            data.isCharged(p, day) && !day.isBefore(p.startDate) && p.rhythm.isScheduledOn(day)
+            data.isRunning(p, day) && !day.isBefore(p.startDate) && p.rhythm.isScheduledOn(day)
         }.mapNotNull { p ->
             val slot = p.slots.firstOrNull { it.day == day.dayOfWeek.value } ?: return@mapNotNull null
             TimeBlock(
                 day, slot.start, slot.minutes, Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), practiceId = p.id,
-                done = data.liveEntries.any { it.practiceId == p.id && it.countsOn == day },
+                done = data.liveEntries.any { it.practiceId == p.id && it.countsOn == day }, optional = !data.isCharged(p, day),
             )
         }
         val tasks = data.liveTasks.filter { t ->
@@ -60,7 +62,7 @@ object Timetable {
         }.map { t ->
             TimeBlock(
                 day, t.startMinute!!, t.durationMinutes, Abbr.of(data, t), t.title,
-                data.colorKeyOf(t), data.areaIdOf(t), taskId = t.id, done = t.doneAt != null,
+                data.colorKeyOf(t), data.areaIdOf(t), taskId = t.id, done = t.doneAt != null, optional = Respites.tasksResting(data, t, day),
             )
         }
         return (practices + tasks).sortedWith(compareBy({ it.start }, { it.abbr }))
@@ -74,13 +76,13 @@ object Timetable {
      */
     fun untimed(data: MerakiData, day: LocalDate, flexible: Boolean = false): List<DayItem> {
         val practices = data.livePractices.filter { p ->
-            data.isCharged(p, day) && !day.isBefore(p.startDate) && p.rhythm.kind != RhythmKind.TimesPerWeek &&
+            data.isRunning(p, day) && !day.isBefore(p.startDate) && p.rhythm.kind != RhythmKind.TimesPerWeek &&
                 p.rhythm.isScheduledOn(day) && p.slots.none { it.day == day.dayOfWeek.value }
         }.map { p ->
-            DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), data.liveEntries.any { it.practiceId == p.id && it.countsOn == day })
+            DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), data.liveEntries.any { it.practiceId == p.id && it.countsOn == day }, optional = !data.isCharged(p, day))
         }
         val tasks = data.liveTasks.filter { it.startMinute == null && it.plannedDate == day }.map { t ->
-            DayItem(Abbr.of(data, t), t.title, data.colorKeyOf(t), data.areaIdOf(t), t.doneAt != null, taskId = t.id)
+            DayItem(Abbr.of(data, t), t.title, data.colorKeyOf(t), data.areaIdOf(t), t.doneAt != null, taskId = t.id, optional = Respites.tasksResting(data, t, day))
         }
         val makeUps = MakeUp.dueToday(data, day).mapNotNull { m ->
             val p = m.practiceId?.let(data::practice); val t = m.taskId?.let(data::task)
@@ -92,21 +94,14 @@ object Timetable {
         }
         val free = if (!flexible) emptyList() else {
             val ws = data.weekStart(day)
-            data.livePractices.filter { p -> data.isCharged(p, day) && !day.isBefore(p.startDate) && p.rhythm.kind == RhythmKind.TimesPerWeek }.mapNotNull { p ->
+            data.livePractices.filter { p -> data.isRunning(p, day) && !day.isBefore(p.startDate) && p.rhythm.kind == RhythmKind.TimesPerWeek }.mapNotNull { p ->
                 val week = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(ws.plusDays(6)) }
                 val doneToday = week.any { it.countsOn == day }
                 if (!doneToday && week.size >= p.rhythm.timesPerWeek) null
-                else DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), doneToday)
+                else DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), doneToday, optional = !data.isCharged(p, day))
             }
         }
-        // rega mínima (D-053): aparece em qualquer dia até ser cumprida
-        val minimum = data.livePractices.filter { !day.isBefore(it.startDate) && data.isActive(it, day) && !data.isCharged(it, day) }.mapNotNull { p ->
-            val status = Respites.minimumStatus(data, p, day) ?: return@mapNotNull null
-            val doneToday = data.liveEntries.any { it.practiceId == p.id && it.countsOn == day }
-            if (!doneToday && status.done >= status.target) null
-            else DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), doneToday)
-        }
-        return makeUps + practices + tasks + free + minimum
+        return makeUps + practices + tasks + free
     }
 }
 

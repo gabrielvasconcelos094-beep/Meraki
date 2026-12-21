@@ -125,13 +125,15 @@ object Insights {
         val out = mutableListOf<Occurrence>()
         val tagsOf = { m: Miss? -> m?.tagIds.orEmpty() }
         for (p in data.livePractices) {
-            if (p.deletedAt != null || p.rhythm.kind == RhythmKind.TimesPerWeek) continue
             val entries = data.liveEntries.filter { it.practiceId == p.id }
             val sessionDays = entries.map { it.countsOn }.toSet()
             val history = Schedules.records(data, p.id)
             var d = maxOf(from, p.startDate)
+            var week = data.weekStart(d)
+            var rhythm = data.asOf(p, week, today).rhythm
             while (!d.isAfter(last)) {
-                if (p.rhythm.isScheduledOn(d) && data.isCharged(p, d)) {
+                if (data.weekStart(d) != week) { week = data.weekStart(d); rhythm = data.asOf(p, week, today).rhythm }
+                if (rhythm.kind != RhythmKind.TimesPerWeek && rhythm.isScheduledOn(d) && data.isCharged(p, d)) {
                     val has = d in sessionDays
                     val dismissed = data.misses.any { it.deletedAt == null && it.dismissed && it.practiceId == p.id && it.day == d }
                     if (has || !(data.skipped(p.id, d) || dismissed)) {
@@ -159,6 +161,7 @@ object Insights {
         for (t in data.liveTasks) {
             val planned = t.plannedDate ?: continue
             if (planned.isBefore(from) || planned.isAfter(last)) continue
+            if (!data.isCharged(t, planned)) continue   // feita em pousio é bônus, não taxa
             val tally = Progress.task(data, t, data.weekStart(planned), today) ?: continue
             val weekClosed = data.weekEnd(planned).isBefore(today)
             val miss = data.misses.lastOrNull { it.deletedAt == null && !it.dismissed && it.taskId == t.id }

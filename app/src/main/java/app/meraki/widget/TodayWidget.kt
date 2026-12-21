@@ -98,11 +98,11 @@ class TodayWidget : AppWidgetProvider() {
                 val time = "%02d:%02d".format(b.start / 60, b.start % 60)
                 val area = data.area(b.areaId)?.name.orEmpty()
                 val end = "%02d:%02d".format((b.end / 60) % 24, b.end % 60)
-                row(time, b.abbr, b.title, listOf(area, context.getString(R.string.widget_until, end)).filter { it.isNotBlank() }.joinToString(" · "), b.colorKey, b.done)
+                row(time, b.abbr, b.title, listOf(area, context.getString(R.string.widget_until, end)).let { if (b.optional) it + context.getString(R.string.widget_optional) else it }.filter { it.isNotBlank() }.joinToString(" · "), b.colorKey, b.done)
             } + untimed.map { i ->
                 val area = data.area(i.areaId)?.name.orEmpty()
                 val time = if (i.makeUp) context.getString(R.string.widget_make_up) else context.getString(R.string.widget_any_time)
-                row(time, i.abbr, i.title, area, i.colorKey, i.done)
+                row(time, i.abbr, i.title, listOf(area, if (i.optional) context.getString(R.string.widget_optional) else "").filter { it.isNotBlank() }.joinToString(" · "), i.colorKey, i.done)
             }
         }
 
@@ -122,7 +122,8 @@ class TodayWidget : AppWidgetProvider() {
             rows.forEachIndexed { n, r -> items.addItem(n.toLong(), r) }
             val timed = Timetable.day(data, today)
             val untimed = Timetable.untimed(data, today, flexible = true)
-            val total = timed.size + untimed.size
+            // o que é opcional (em pousio) só entra na conta quando foi feito
+            val total = timed.count { !it.optional || it.done } + untimed.count { !it.optional || it.done }
             val done = timed.count { it.done } + untimed.count { it.done }
             val day = today.dayOfWeek.getDisplayName(TextStyle.FULL, PtBr).removeSuffix("-feira").replaceFirstChar { it.uppercase() }
             return RemoteViews(context.packageName, if (pixelStyle) R.layout.widget_today_pixel else R.layout.widget_today).apply {

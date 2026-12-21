@@ -170,9 +170,7 @@ private fun WeekScore(data: MerakiData, week: WeekProgress, today: LocalDate) {
                 Text(stringResource(R.string.week_plan_label), style = Meraki.type.support, color = Meraki.colors.ink2)
                 Text(
                     when (mood) {
-                        Mood.FlowerRain -> stringResource(R.string.mood_rain)
-                        Mood.Hummingbird -> stringResource(R.string.mood_hummingbird)
-                        Mood.Ghost -> stringResource(R.string.mood_ghost)
+                        Mood.FlowerRain, Mood.Hummingbird, Mood.Ghost -> app.meraki.ui.garden.moodText(mood, data.settings.rewards)
                         Mood.None -> if (plan == null) stringResource(R.string.week_nothing_yet) else stringResource(R.string.mood_none)
                     },
                     style = Meraki.type.bodyStrong,
@@ -252,8 +250,7 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
             if (abbr.isNotBlank()) Text(abbr, style = pixelLabel(0.8f), color = Meraki.colors.ink2)
         }
         Text(
-            if (tally == null && (0L..6L).any { Respites.modeOf(data, p.id, weekStart.plusDays(it)) == RespiteMode.Pause }) stringResource(R.string.habit_stats_resting, "$overall%")
-            else if (tally == null && (0L..6L).any { Respites.modeOf(data, p.id, weekStart.plusDays(it)) == RespiteMode.Minimum }) stringResource(R.string.habit_stats_minimum, "$overall%")
+            if (tally == null && (0L..6L).any { Respites.modeOf(data, p.id, weekStart.plusDays(it)) != null }) stringResource(R.string.habit_stats_resting, "$overall%")
             else if (tally == null) stringResource(R.string.habit_stats_none, "$overall%")
             else stringResource(
                 R.string.habit_stats, tally.done.n, tally.target.n,

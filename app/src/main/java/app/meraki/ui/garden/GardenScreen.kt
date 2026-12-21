@@ -49,7 +49,7 @@ fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Un
         ScreenTitle(stringResource(R.string.garden_title))
         // em pousio, nada de chamar para a reposição
         val resting = Respites.active(data, today) != null && garden.plants.any { it.health >= Health.Thirsty }
-        Text(if (resting) stringResource(R.string.garden_sentence_respite) else gardenSentence(garden), style = Meraki.type.reading, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 2.dp))
+        Text(if (resting) stringResource(R.string.garden_sentence_respite) else gardenSentence(garden, data.settings.rewards), style = Meraki.type.reading, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 2.dp))
 
         app.meraki.ui.editors.RespiteBanner(data, today, onOpenRespite)
 
@@ -79,23 +79,34 @@ fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Un
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 HowLine(stringResource(R.string.garden_how_area), SpeciesLook("ipe_amarelo", 4, 0, 3))
                 HowLine(stringResource(R.string.garden_how_thirsty), SpeciesLook("roseira", 3, 0, 4, thirsty = true))
-                HowLine(stringResource(R.string.garden_how_sick), SpeciesLook("laranjeira", 3, 1, 5))
+                HowLine(stringResource(R.string.garden_how_sick, data.careLimit(data.weekStart(today)), data.toleranceWeeks(data.weekStart(today))), SpeciesLook("laranjeira", 3, 1, 5))
                 HowLine(stringResource(R.string.garden_how_dead), SpeciesLook("mangueira", 3, 3, 8))
-                HowLine(stringResource(R.string.garden_how_week), SpeciesLook("girassol", 4, 0, 2))
+                HowLine(data.settings.rewards.valid().let { stringResource(R.string.garden_how_week, it.bird, it.rain) }, SpeciesLook("girassol", 4, 0, 2))
                 HowLine(stringResource(R.string.garden_how_respite), SpeciesLook("ipe_amarelo", 3, 0, 2))
             }
         }
     }
 }
 
+/** A frase de cada visita da semana, com o limite que a pessoa escolheu (D-056). */
 @Composable
-private fun gardenSentence(g: Garden): String = when {
+internal fun moodText(mood: Mood, rewards: RewardLimits): String {
+    val l = rewards.valid()
+    return when (mood) {
+        Mood.FlowerRain -> if (l.rain == 100) stringResource(R.string.mood_rain) else stringResource(R.string.mood_rain_from, l.rain)
+        Mood.Hummingbird -> stringResource(R.string.mood_hummingbird, l.bird)
+        Mood.Ghost -> stringResource(R.string.mood_ghost, l.ghost)
+        Mood.None -> stringResource(R.string.mood_none)
+    }
+}
+
+@Composable
+private fun gardenSentence(g: Garden, rewards: RewardLimits): String = when {
     g.plants.isEmpty() -> stringResource(R.string.garden_sentence_empty)
     g.plants.any { it.health == Health.Dead } -> stringResource(R.string.garden_sentence_dead)
     g.plants.any { it.health >= Health.Sick } -> stringResource(R.string.garden_sentence_sick)
     g.plants.any { it.health == Health.Thirsty } -> stringResource(R.string.garden_sentence_thirsty)
-    g.mood == Mood.FlowerRain -> stringResource(R.string.mood_rain)
-    g.mood == Mood.Hummingbird -> stringResource(R.string.mood_hummingbird)
+    g.mood == Mood.FlowerRain || g.mood == Mood.Hummingbird -> moodText(g.mood, rewards)
     g.plants.any { it.stage == PlantStage.Peak } -> stringResource(R.string.garden_care_flourishing)
     else -> stringResource(R.string.garden_care_growing)
 }
@@ -282,11 +293,19 @@ fun HealthTag(p: AreaPlant) {
     val (text, color) = when (p.health) {
         Health.Healthy -> stringResource(R.string.health_ok) to Meraki.colors.brand
         Health.Thirsty -> plural(R.plurals.health_thirsty, p.failing, p.failing, p.items) to Color(0xFF9A8A3A)
-        Health.Sick -> (if (p.idle) stringResource(R.string.health_sick_idle) else stringResource(R.string.health_sick, p.failing, p.items)) to Color(0xFFC9962A)
-        Health.VerySick -> (if (p.idle) stringResource(R.string.health_very_sick_idle) else stringResource(R.string.health_very_sick, p.failing, p.items)) to Color(0xFFC0683A)
+        Health.Sick -> (if (p.idle) stringResource(R.string.health_sick_idle) else sickText(R.string.health_sick, p)) to Color(0xFFC9962A)
+        Health.VerySick -> (if (p.idle) stringResource(R.string.health_very_sick_idle) else sickText(R.string.health_very_sick, p)) to Color(0xFFC0683A)
         Health.Dead -> stringResource(R.string.health_dead) to Color(0xFF8C3A34)
     }
     Text(text, style = Meraki.type.caption, color = color)
+}
+
+/** O motivo da doença em números: a semana passada contra o mínimo, ou a recuperação em curso (D-057). */
+@Composable
+private fun sickText(name: Int, p: AreaPlant): String {
+    val w = p.lastWeek ?: return stringResource(name)
+    return if (w.enough) stringResource(R.string.health_recovering, stringResource(name), w.percent)
+    else stringResource(R.string.health_last_week, stringResource(name), w.percent, w.limit)
 }
 
 @Composable

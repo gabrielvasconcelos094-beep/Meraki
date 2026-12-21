@@ -53,7 +53,7 @@ class ScreensScreenshotTest {
         if (name == "vergonha") { compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(2200); captureScreenRoboImage(file) } else compose.onRoot().captureRoboImage(file)
     }
 
-    /** Pousio ligado hoje, com a primeira prática em rega mínima. */
+    /** Pousio ligado hoje, com um ritmo leve na primeira prática. */
     private val inRespite = SampleData.data.let { d ->
         val plan = app.meraki.core.model.RespitePlan(practices = listOf(app.meraki.core.model.RespiteItem(d.livePractices.first().id, app.meraki.core.model.RespiteMode.Minimum, 2)))
         d.copy(respites = listOf(app.meraki.core.model.Respites.create(d, plan, "r", SampleData.today, 7, SampleData.now)))
@@ -107,6 +107,30 @@ class ScreensScreenshotTest {
     )
     @Test fun settingsLight() = capture(Destination.Today, dark = false, name = "ajustes") {
         compose.onNodeWithContentDescription("Ajustes").performClick()
+    }
+    @Test fun weekIllustrated() = capture(Destination.Week, dark = false, name = "semana", style = UiStyle.Illustrated)
+    @Test fun weekIllustratedDark() = capture(Destination.Week, dark = true, name = "semana", style = UiStyle.Illustrated)
+    @Test fun journalIllustrated() = capture(Destination.Journal, dark = false, style = UiStyle.Illustrated)
+    @Test fun todayIllustratedDark() = capture(Destination.Today, dark = true, style = UiStyle.Illustrated)
+    @Test fun projectsIllustratedDark() = capture(Destination.Projects, dark = true, style = UiStyle.Illustrated)
+    @Test fun todayRespiteIllustrated() = capture(Destination.Today, dark = false, name = "pousio-hoje", data = inRespite, style = UiStyle.Illustrated)
+    @Test fun respiteSetupIllustrated() = capture(Destination.Today, dark = false, name = "pousio-preparar", style = UiStyle.Illustrated) {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Entrar em pousio").performScrollTo().performClick()
+    }
+    @Test fun settingsIllustrated() = capture(Destination.Today, dark = false, name = "ajustes", style = UiStyle.Illustrated) {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+    }
+    @Test fun rewardsIllustrated() = capture(Destination.Today, dark = false, name = "recompensas", style = UiStyle.Illustrated) {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("A chuva fica sempre acima", substring = true).performScrollTo()
+    }
+    @Test fun rewardsIllustratedDark() = capture(Destination.Today, dark = true, name = "recompensas", style = UiStyle.Illustrated) {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("A chuva fica sempre acima", substring = true).performScrollTo()
+    }
+    @Test fun newPracticeIllustrated() = capture(Destination.Today, dark = false, name = "registro", style = UiStyle.Illustrated) {
+        compose.onAllNodesWithContentDescription("Registrar Leitura antes de dormir")[0].performClick()
     }
     @Test fun projectGoals() = capture(Destination.Projects, dark = false, name = "projeto-metas") {
         compose.onNodeWithText("Dissertação de mestrado", substring = true).performClick()

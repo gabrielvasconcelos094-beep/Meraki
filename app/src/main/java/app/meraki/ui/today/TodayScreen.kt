@@ -59,18 +59,18 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
     val isToday = selected == today
     val tasks = data.liveTasks
     val planned = tasks.filter { it.plannedDate == selected }.sortedWith(compareBy({ it.isDone }, { it.startMinute ?: Int.MAX_VALUE }, { it.createdAt }))
-    // em repouso não aparece; na rega mínima, qualquer dia serve (D-053)
+    // em pousio tudo continua à vista, como opcional; no ritmo leve, qualquer dia serve (D-055)
+    val resting = Respites.open(data, selected)
     val practices = data.livePractices
         .filter { p ->
             data.isActive(p) && !p.startDate.isAfter(selected) && when (Respites.modeOf(data, p.id, selected)) {
-                RespiteMode.Pause -> false
                 RespiteMode.Minimum -> true
                 else -> p.rhythm.isScheduledOn(selected)
             }
         }
         .sortedBy { p -> p.slots.firstOrNull { it.day == selected.dayOfWeek.value }?.start ?: Int.MAX_VALUE }
     val makeUps = MakeUp.on(data, selected, today)
-    val earlier = if (isToday) tasks.filter { t -> !t.isDone && t.plannedDate?.isBefore(today) == true && data.openMisses.none { it.taskId == t.id } && !Respites.tasksResting(data, t, today) }.sortedBy { it.plannedDate } else emptyList()
+    val earlier = if (isToday) tasks.filter { t -> !t.isDone && t.plannedDate?.isBefore(today) == true && data.openMisses.none { it.taskId == t.id } }.sortedBy { it.plannedDate } else emptyList()
     val deadlines = if (isToday) {
         tasks.filter { t -> !t.isDone && t.plannedDate != today && t.plannedDate?.isBefore(today) != true && t.deadline?.let { !it.isAfter(today.plusDays(7)) } == true }
             .sortedBy { it.deadline }
@@ -120,7 +120,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
 
         if (practices.isNotEmpty()) {
             SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
-            Text(stringResource(R.string.mark_hint), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+            Text(stringResource(if (resting) R.string.respite_today_help else R.string.mark_hint), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
             SurfaceCard {
                 practices.forEachIndexed { i, p ->
                     if (i > 0) Divider()

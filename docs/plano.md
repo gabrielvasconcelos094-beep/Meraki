@@ -116,6 +116,14 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.10.0 — Pousio de uma ou duas semanas, limites configuráveis e Jardim ilustrado como padrão (D-055 a D-058 🟡)
+
+- **Pousio:** 7 ou 14 dias, tudo opcional e à vista; `isRunning` diz o que aparece, `isCharged` o que é cobrado.
+- **Recompensas e saúde:** `RewardLimits` e mínimo da semana em Ajustes; a dívida passa a ser da área, não de cada coisa.
+- **Frequência:** semanas encerradas usam a frequência da época (`asOf`).
+- **Esquema 9:** ver `Migrations`.
+- **Testes:** `RespiteTest`, `CareLimitTest`, `FlowTest`, backup. Nada testado em aparelho.
+
 ### 0.9.12 — Pousio e tolerância do jardim (D-053 e D-054 🟡)
 
 - **Pousio:** períodos em `MerakiData.respites` (só se acrescenta). `isActive(item, dia)` passa a considerar o repouso; `isCharged` separa a rega mínima. Sem falta, reposição, área parada, fantasma ou vergonha. Limite de 7 dias em qualquer janela de 28.

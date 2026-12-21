@@ -553,7 +553,7 @@ class MerakiRepository(
 
     // Pousio (D-053) e tolerância do jardim (D-054)
 
-    /** Liga o pousio com a escolha salva; falso se não couber no limite ou já houver um. */
+    /** Liga o pousio por uma ou duas semanas (D-055); falso se ainda não chegou a vez ou já houver um. */
     fun startRespite(from: LocalDate, days: Int): Boolean {
         var started = false
         edit { d, now ->
@@ -574,6 +574,9 @@ class MerakiRepository(
             }
         })
     }
+
+    /** O mínimo da semana para uma planta não adoecer (D-057): vale da semana seguinte em diante. */
+    fun setCareLimit(percent: Int) = edit { d, now -> d.withCareLimit(percent, dayOf(now)) }
 
     fun setTolerance(weeks: Int) = edit { d, now -> d.withTolerance(weeks, dayOf(now)) }
 

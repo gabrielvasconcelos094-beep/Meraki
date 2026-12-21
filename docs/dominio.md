@@ -321,8 +321,10 @@ O que o Hoje mostra, em ordem:
 | Hoje não (neutro) | `Skip` | dia dispensado sem falha |
 | Marcador | `Tag` | obstáculo reutilizável ("Visita", "Cansaço") num não feito |
 | Encerramento do dia | `DayClose` | regra que transforma o devido e não registrado em não feito |
-| Pousio | `Respite` | período de 1 a 7 dias em que o combinado não é cobrado (D-053 🟡) |
-| Rega mínima | `RespiteMode.Minimum` | no pousio, poucas sessões no período inteiro no lugar do ritmo normal |
+| Pousio | `Respite` | uma semana (uma vez por mês) ou duas seguidas (uma vez por ano) em que tudo é opcional (D-055 🟡) |
+| Ritmo leve | `RespiteMode.Minimum` | no pousio, quantas vezes por semana a pessoa gostaria de manter uma prática; nunca cobrado |
+| Mínimo da semana | `CareLimitChange` | percentual da semana da área abaixo do qual a planta adoece: 50 a 100, padrão 80 (D-057 🟡) |
+| Limites das recompensas | `RewardLimits` | percentuais da chuva de flores, do beija-flor e do fantasma (D-056 🟡) |
 | Tolerância do jardim | `ToleranceChange` | semanas sem cuidado até a planta morrer: 3, 4 ou 5 (D-054 🟡) |
 
 Convenção: **código em inglês, interface em português** (textos em `strings.xml`, prontos para tradução).

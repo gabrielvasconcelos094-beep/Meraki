@@ -224,7 +224,7 @@ Texto livre + **marcadores** (`Tag`) reutilizáveis num "não feito": escolher o
 - 🟡 Uma meta por projeto, de três tipos, sem forçar números: **Desenvolver** (qualitativa: "escrever com segurança"), **Entregar** (concreta: "defender a dissertação") e **Medir** (quantitativa: alvo, unidade, andamento com + e −). O prazo da meta é o prazo do projeto (`targetDate`). "Marcar como alcançada" guarda a data.
 - Textos de ajuda em cada seção e a folha "Como o Meraki se organiza" explicam área, projeto, meta, prática, atividade e registro. Nada foi renomeado no modelo.
 
-## D-022 · Estilos visuais: orgânico como padrão, pixel preservado ✅ (pedido do usuário, desenho por delegação)
+## D-022 · Estilos visuais: orgânico como padrão, pixel preservado ✅ (pedido do usuário, desenho por delegação) · padrão muda na D-058
 
 **Substitui D-015 como padrão; D-015 continua valendo como o estilo "Pixel art".**
 
@@ -429,7 +429,7 @@ Salgueiro (cortina pendente), carvalho (copa larga de lóbulos, raízes), cereje
 - Área sem nenhum projeto ou prática (recém-criada) continua saudável: só adoece quem já teve algo.
 - **Para decidir:** pausar tudo por uma semana de férias deixa a planta doente por uma semana. Alternativa: dar uma semana de carência antes de contar a primeira semana parada.
 
-## D-053 · Pousio: períodos de exceção 🟡 (proposta)
+## D-053 · Pousio: períodos de exceção 🟡 (proposta) · regras e limites substituídos pela D-055
 
 Nome proposto: **Pousio**, o descanso da terra para voltar a dar. Alternativas: Estufa, Abrigo.
 
@@ -449,3 +449,39 @@ Nome proposto: **Pousio**, o descanso da terra para voltar a dar. Alternativas: 
 - **Fixo:** o primeiro sinal de doença continua na primeira semana perdida; a sede continua igual; cada semana bem cuidada recupera o mesmo de sempre (um terço da escala); semana sem nada previsto não mexe; o estágio de crescimento e a constância não mudam.
 - **Como funciona:** cada semana perdida soma 1/N da escala (antes, sempre 1/3). Os limiares são fixos (doente, muito doente, morta). A mudança vale **a partir da semana seguinte** e cada semana passada continua contada pela tolerância da época: nenhuma planta muda de saúde no momento do ajuste, e voltar ao padrão também não mata nada de imediato.
 - **Alternativas descartadas:** editar limiares ou percentuais (complexo e fácil de anular a mecânica); contar "semana cuidada" com 70% feito (muda o sentido de "feito"; pode entrar depois se o usuário quiser).
+
+## D-055 · Pousio de uma ou duas semanas, com tudo opcional 🟡 (pedido do usuário; detalhes propostos)
+
+Pedido: uma semana, uma vez por mês; duas semanas seguidas, uma vez por ano; nada obrigatório, tudo visível, nenhuma planta adoece. (O documento escreve "Pausio"; o app mantém **Pousio**.)
+
+- **Só duas durações:** 7 ou 14 dias, começando hoje ou até 14 dias à frente, um por vez.
+- **Contagem proposta:** o de uma semana volta **um mês depois do início** do último pousio, de qualquer duração; o de duas, **um ano depois do início** do último de duas. Por mês de calendário, o fim de um mês e o começo do outro dariam duas semanas livres seguidas todo mês. O de uma semana não impede o de duas. Encerrar antes não devolve a vez; cancelar um que ainda não começou, sim.
+- **Tudo é opcional**, inclusive práticas e atividades criadas durante o período. Continuam no Hoje, na Semana e no widget, marcadas como opcionais. Feito conta como feito; não feito não vira falta, não pede reposição e não entra na conta.
+- **Plantas:** uma semana que **termina em pousio** nunca aumenta a dívida de uma planta, mesmo que tenha começado mal, e vale também para área parada (D-052). Pode até recuperar, se o que foi feito basta. Se o pousio acaba no meio da semana, ela é julgada só pelos dias de fora. Sem sede, fantasma ou vergonha durante o período.
+- **Atividades** que passaram da data ficam em aberto, em "De dias anteriores", esperando uma nova data. Remarcadas para fora do pousio, voltam a ser cobradas.
+- **Ritmo leve** (no lugar da rega mínima): de 1× a 7× por semana, por prática, só como lembrete. Nunca é cobrado.
+- **Passado:** os períodos já encerrados da D-053 continuam contados pelas regras deles (`Respite.everything` = falso); um em curso ou marcado passa às novas na atualização.
+- **Balanço:** o que é opcional fica fora das taxas, feito ou não.
+
+## D-056 · Limites das recompensas da semana 🟡 (pedido do usuário; faixas propostas)
+
+- Em Ajustes: **chuva de flores** 100, 95, 90 ou 85% (padrão 100); **beija-flor** de 95 a 70% (padrão 90); **fantasma** de 60 a 20% (padrão 50).
+- **Hierarquia garantida no modelo** (`RewardLimits.valid`), não só na tela: chuva nunca abaixo de 85%, beija-flor sempre ao menos 5 pontos abaixo da chuva, fantasma sempre abaixo do beija-flor. Baixar a chuva puxa o beija-flor. Um backup com valores incoerentes é corrigido ao ser lido.
+- **Fantasma:** aparece quando a semana já não tem como chegar ao limite, a partir do terceiro dia. Com o padrão, a única diferença é o empate: exatamente metade perdida já não chama o fantasma, porque ainda dá para chegar a 50%.
+- Vale na hora: é só a semana corrente, nada do passado muda. "Provocações" continua desligando o fantasma.
+
+## D-057 · Mínimo da semana para a planta não adoecer 🟡 (pedido do usuário; altera a D-034 ✅)
+
+- **Como era:** não havia percentual. Qualquer coisa da área que não chegasse a 100% na semana somava dívida, e a planta mostrava a média das dívidas das coisas da área.
+- **Como fica:** a semana encerrada da área inteira (feito ÷ previsto, em ocorrências, a mesma conta da D-028) é comparada com um mínimo: 100, 90, **80 (padrão proposto)**, 70, 60 ou 50%.
+- **Regra fixa:** abaixo de 50% a planta sempre adoece, qualquer que seja a escolha ou o valor gravado. Só o pousio é exceção (D-055).
+- **Dois degraus:** abaixo de 50% ela piora semana a semana até morrer, no ritmo da tolerância (D-054). Entre 50% e o mínimo escolhido ela adoece, mas não passa de "doente" e nunca morre. Mantém a ideia da D-034: uma coisa falhando entre três adoece a planta, mas não a mata.
+- **Vale a partir da semana seguinte** à escolha (`careLimitHistory`), como a tolerância.
+- **Atualização:** as semanas anteriores continuam contadas pela regra antiga (`careLimitSince`, esquema 9). Nenhuma planta muda de saúde ao atualizar.
+- **Interface:** a planta doente mostra "semana passada: 75% (mínimo 80%)" ou "se recuperando".
+- **Mudar a frequência não reescreve o passado:** trocar 3× por 7× por semana transformava semanas cumpridas (3 de 3) em falhas (3 de 7) e, com esta regra, adoeceria plantas. Cada semana encerrada agora usa a frequência registrada na época (`MerakiData.asOf`, com o histórico da D-038).
+
+## D-058 · Jardim ilustrado é o estilo padrão 🟡 (pedido do usuário; substitui o padrão da D-022 ✅)
+
+- Vale para quem instala agora. Quem já usa o app continua com o estilo que tem, e backups anteriores aos estilos (esquema 2) continuam no Orgânico.
+- Os três estilos seguem em Ajustes › Aparência, com o Jardim ilustrado primeiro.

@@ -133,18 +133,22 @@ fun WeekDots(marks: List<DayMark>) {
  * ordem da semana, com o registro daquele dia. "N× por semana": um por sessão da meta, verdes as
  * feitas; vermelhos só quando a semana acabou sem cumprir (antes disso, nada está perdido).
  */
-fun weekMarks(data: MerakiData, p: Practice, day: LocalDate, today: LocalDate): List<DayMark> {
+fun weekMarks(data: MerakiData, practice: Practice, day: LocalDate, today: LocalDate): List<DayMark> {
     val start = data.weekStart(day)
+    val p = data.asOf(practice, start, today)
     val days = (0L..6L).map { start.plusDays(it) }
     return when (p.rhythm.kind) {
         RhythmKind.TimesPerWeek -> {
             val normal = p.rhythm.timesPerWeek.coerceIn(1, 7)
-            val target = if (data.respites.isEmpty()) normal else minOf(normal, Progress.chargedWeeklyTarget(data, p, start))
-            val done = data.liveEntries.count { e -> e.practiceId == p.id && e.countsOn in days }.coerceAtMost(target)
+            val sessions = data.liveEntries.count { e -> e.practiceId == p.id && e.countsOn in days }
+            // no pousio a meta encolhe, mas o que foi feito continua aparecendo
+            val target = if (data.respites.isEmpty()) normal else maxOf(minOf(normal, Progress.chargedWeeklyTarget(data, p, start)), minOf(normal, sessions))
+            val done = sessions.coerceAtMost(target)
             val ended = today.isAfter(start.plusDays(6))
             List(target) { i -> if (i < done) DayMark.Done else if (ended) DayMark.Missed else DayMark.Open }
         }
-        else -> days.map { Week.mark(data, p, it, today) }.filter { it != DayMark.Off && it != DayMark.Locked }
+        else -> days.map { it to Week.mark(data, p, it, today) }
+            .filter { (d, m) -> m != DayMark.Off && m != DayMark.Locked && !(m == DayMark.Resting && !p.rhythm.isScheduledOn(d)) }.map { it.second }
     }
 }
 

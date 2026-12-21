@@ -9,6 +9,7 @@ import app.meraki.ui.navigation.Destination
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -275,13 +276,52 @@ class FlowTest {
         assertEquals(SampleData.today, repo.data.value.respites.single().last)
     }
 
+    @Test fun rewardsAndCareLimitAreChosenInSettingsAndKeepTheirOrder() {
+        val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
+        val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Valendo agora: 80%", substring = true).assertExists()
+        // o primeiro "60%" da tela é o do mínimo da planta; o segundo, o do fantasma
+        compose.onAllNodesWithText("60%")[0].performScrollTo().performClick()
+        assertEquals(60, repo.data.value.pendingCareLimit(SampleData.today)!!.percent)
+        assertEquals(80, repo.data.value.careLimit(repo.data.value.weekStart(SampleData.today)))
+        compose.onNodeWithText("Com 90% ou mais, até começar a chuva.").assertExists()
+        // baixar a chuva para 85 % puxa o beija-flor para 80 %
+        compose.onAllNodesWithText("85%")[0].performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(app.meraki.core.model.RewardLimits(85, 80, 50), repo.data.value.settings.rewards)
+        compose.onNodeWithText("Com 80% ou mais, até começar a chuva.").assertExists()
+        // não existe opção abaixo de 85 % para a chuva nem abaixo de 50 % para a planta
+        assertEquals(1, compose.onAllNodesWithText("20%").fetchSemanticsNodes().size)
+    }
+
+    @Test fun duringPousioPracticesStayVisibleAndCanBeMarked() {
+        val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
+        val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        assertTrue(repo.startRespite(SampleData.today, 14))
+        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
+        compose.onNodeWithText("Leitura antes de dormir").assertExists()
+        compose.onAllNodesWithText("Opcional, em pousio", substring = true)[0].assertExists()
+        compose.onAllNodesWithContentDescription("Registrar Leitura antes de dormir")[0].performScrollTo()
+        compose.waitForIdle()
+        compose.onAllNodesWithContentDescription("Registrar Leitura antes de dormir")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Feito").performClick()
+        val id = SampleData.data.livePractices.first { it.title == "Leitura antes de dormir" }.id
+        assertTrue(repo.data.value.liveEntries.any { it.practiceId == id && it.countsOn == SampleData.today })
+    }
+
     @Test fun themeModeCanBeChosenInSettings() {
         val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
         compose.onNodeWithContentDescription("Ajustes").performClick()
         assertEquals(app.meraki.core.model.ThemeMode.System, repo.data.value.settings.themeMode)
-        compose.onNodeWithText("Escuro").performScrollTo().performClick()
+        compose.onNodeWithText("Escuro").performScrollTo()
+        compose.waitForIdle()
+        compose.onNodeWithText("Escuro").performClick()
+        compose.waitForIdle()
         assertEquals(app.meraki.core.model.ThemeMode.Dark, repo.data.value.settings.themeMode)
         compose.onNodeWithText("Claro").performScrollTo().performClick()
         assertEquals(app.meraki.core.model.ThemeMode.Light, repo.data.value.settings.themeMode)

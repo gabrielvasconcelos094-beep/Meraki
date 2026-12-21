@@ -23,7 +23,7 @@ android {
         minSdk = 31
         targetSdk = 37
         versionCode = commitCount
-        versionName = "0.9.12"
+        versionName = "0.10.0"
     }
 
     signingConfigs {
@@ -63,6 +63,7 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxParallelForks = 2 }
     }
 }
 

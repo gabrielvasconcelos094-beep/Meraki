@@ -171,7 +171,7 @@ data class ProjectColor(
  */
 object ProjectPalette {
     /** Estilo em uso; o tema o atualiza antes de desenhar (o widget e o PDF também o leem). */
-    @Volatile var style: UiStyle = UiStyle.Organic
+    @Volatile var style: UiStyle = UiStyle.Illustrated
 
     val all: List<ProjectColor> get() = when (style) { UiStyle.Pixel -> pixel; UiStyle.Illustrated -> tropical; else -> organic }
 

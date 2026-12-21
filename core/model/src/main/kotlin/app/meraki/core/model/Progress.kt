@@ -88,6 +88,9 @@ data class WeekProgress(
 enum class Mood { None, Ghost, Hummingbird, FlowerRain }
 
 object Progress {
+    /** [ratio] chega a [percent] %? Sem que o arredondamento de 0,9 vire 0,8999. */
+    fun reaches(ratio: Double, percent: Int): Boolean = ratio * 100 + 1e-6 >= percent
+
     /** Quantas sessões uma prática "N× por semana" deve na semana, proporcional aos dias ativos. */
     fun weeklyTarget(p: Practice, weekStart: LocalDate): Int {
         val end = weekStart.plusDays(6)
@@ -114,7 +117,8 @@ object Progress {
      *   a meta só pode se perder quando a semana acaba. Até a véspera do último dia, devido = feito
      *   (não há cobrança antecipada; o feito conta); no último dia, a meta inteira é devida.
      */
-    fun practice(data: MerakiData, p: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
+    fun practice(data: MerakiData, practice: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
+        val p = data.asOf(practice, weekStart, today)
         val normal = regular(data, p, weekStart, today)
         val minimum = minimum(data, p, weekStart, today) ?: return normal
         if (normal == null) return minimum
@@ -122,18 +126,18 @@ object Progress {
     }
 
     /**
-     * A rega mínima (D-053) é contada como a meta "N× por semana", mas sobre o período do pousio e na
+     * Só nos pousios antigos: a rega mínima (D-053) é contada como a meta "N× por semana", mas sobre o período do pousio e na
      * semana do último dia dele. Encerrado antes, só vale o que foi feito: nada é cobrado.
      */
     private fun minimum(data: MerakiData, p: Practice, weekStart: LocalDate, today: LocalDate): Tally? {
         if (p.deletedAt != null || data.respites.isEmpty()) return null
         val end = weekStart.plusDays(6)
-        val tallies = data.respites.filter { !it.last.isBefore(weekStart) && !it.last.isAfter(end) }.mapNotNull { r ->
+        val tallies = data.respites.filter { !it.everything && !it.last.isBefore(weekStart) && !it.last.isAfter(end) }.mapNotNull { r ->
             val item = r.practices.firstOrNull { it.id == p.id && it.mode == RespiteMode.Minimum } ?: return@mapNotNull null
             val from = maxOf(r.from, p.startDate)
             if (from.isAfter(r.last) || generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(r.last) }.any { !data.isRunning(p, it) }) return@mapNotNull null
             val sessions = data.liveEntries.count { it.practiceId == p.id && !it.countsOn.isBefore(r.from) && !it.countsOn.isAfter(minOf(today, r.last)) }
-            val target = Respites.minimumTarget(p, item.times, r.length)
+            val target = Respites.lightTarget(r, p, item.times)
             val done = min(target, sessions)
             if (r.endedEarly) {
                 if (done == 0) null else Tally(done.toDouble(), done.toDouble(), done.toDouble(), 0.0)
@@ -168,15 +172,17 @@ object Progress {
         // o pousio não interrompe a semana (a meta só encolhe); pausa e encerramento do usuário, sim
         val activeDays = probe.count { data.isRunning(p, it) }
         val allActive = activeDays == probe.size
-        // sessões feitas na rega mínima contam lá, não aqui
-        val entries = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(cut) && Respites.modeOf(data, p.id, it.countsOn) != RespiteMode.Minimum }
+        // sessões feitas na rega mínima antiga contam lá, não aqui
+        val entries = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(cut) && !Respites.oldMinimum(data, p.id, it.countsOn) }
         return when (p.rhythm.kind) {
             RhythmKind.Daily, RhythmKind.Weekdays -> {
                 val sessionDays = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(end) }
                     .map { it.countsOn }.toSet()
                 val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }
                 val counted = days.filter { d ->
-                    p.rhythm.isScheduledOn(d) && (data.isCharged(p, d) && (d in sessionDays || !(data.skipped(p.id, d) || dismissedMiss(data, p.id, d))))
+                    // feita no pousio: conta como feita; não feita, nem entra na conta (D-055)
+                    if (Respites.open(data, d)) d in sessionDays && data.isRunning(p, d)
+                    else p.rhythm.isScheduledOn(d) && data.isCharged(p, d) && (d in sessionDays || !(data.skipped(p.id, d) || dismissedMiss(data, p.id, d)))
                 }.toList()
                 if (counted.isEmpty()) return null
                 val target = counted.size
@@ -187,7 +193,10 @@ object Progress {
             }
             RhythmKind.TimesPerWeek -> {
                 if (activeDays == 0) return null
-                val target = chargedWeeklyTarget(data, p, weekStart)
+                val charged = chargedWeeklyTarget(data, p, weekStart)
+                // no pousio, o que passa da meta encolhida conta como feito, até a meta normal; nunca vira cobrança (D-055)
+                val rested = entries.any { Respites.open(data, it.countsOn) }
+                val target = if (rested) maxOf(charged, min(weeklyTarget(p, weekStart), entries.size)) else charged
                 if (target <= 0) return null
                 val done = min(target, entries.size)
                 // Pausada ou encerrada no meio da semana: só vale o que foi feito; não se cobra meta que ficou pela metade.
@@ -216,8 +225,10 @@ object Progress {
         if (planned != null && missDay == null && (data.skippedTask(t.id, planned) ||
                 data.misses.any { it.taskId == t.id && it.deletedAt == null && it.dismissed && it.day == planned })) return null
         val dueDay = planned ?: missDay!!
-        if (!data.isActive(t, dueDay)) return null   // D-048: vale o projeto do dia devido, não o de hoje
+        if (!data.isRunning(t, dueDay)) return null   // D-048: vale o projeto do dia devido, não o de hoje
         val doneInTime = t.doneDay != null && !t.doneDay.isAfter(cut)
+        // em pousio a atividade é opcional: feita conta, não feita sai da conta (D-055)
+        if (Respites.tasksResting(data, t, dueDay) && !(doneInTime && Respites.open(data, dueDay))) return null
         val done = if (doneInTime) 1.0 else 0.0
         val due = if (doneInTime || !dueDay.isAfter(cut)) 1.0 else 0.0
         val lost = if (!doneInTime && (missDay != null || dueDay.isBefore(today))) 1.0 else 0.0
@@ -254,25 +265,26 @@ object Progress {
         )
     }
 
-    /**
-     * Comemorações olham a semana inteira (senão, fazer só o de segunda já daria chuva de flores):
-     * beija-flor com 90 % da semana feita; chuva de flores com tudo feito; fantasma quando metade
-     * da semana já se perdeu (a partir do terceiro dia). Precisa de pelo menos dois compromissos.
-     */
     /** O humor da semana; numa semana com pousio não há festa nem fantasma (o plano encolheu, D-053). */
     fun mood(data: MerakiData, week: WeekProgress, today: LocalDate): Mood {
         val end = week.weekStart.plusDays(6)
-        return if (data.respites.any { !it.from.isAfter(end) && !it.last.isBefore(week.weekStart) }) Mood.None else mood(week, today)
+        return if (data.respites.any { !it.from.isAfter(end) && !it.last.isBefore(week.weekStart) }) Mood.None else mood(week, today, data.settings.rewards)
     }
 
-    fun mood(week: WeekProgress, today: LocalDate): Mood {
+    /**
+     * Comemorações olham a semana inteira (senão, fazer só o de segunda já daria chuva de flores), conforme os
+     * [limits] escolhidos (D-056). O fantasma aparece quando já se perdeu tanto que, mesmo fazendo todo o resto,
+     * a semana não chega ao limite dele (a partir do terceiro dia). Precisa de pelo menos dois compromissos.
+     */
+    fun mood(week: WeekProgress, today: LocalDate, limits: RewardLimits = RewardLimits()): Mood {
+        val l = limits.valid()
         val s = week.plan ?: return Mood.None
         if (s.items < 2) return Mood.None
         val daysIn = ChronoUnit.DAYS.between(week.weekStart, today)
         return when {
-            s.weekRatio >= 0.999 -> Mood.FlowerRain
-            s.weekRatio >= 0.9 -> Mood.Hummingbird
-            s.lostRatio >= 0.5 && daysIn >= 2 -> Mood.Ghost
+            reaches(s.weekRatio, l.rain) -> Mood.FlowerRain
+            reaches(s.weekRatio, l.bird) -> Mood.Hummingbird
+            !reaches(1 - s.lostRatio, l.ghost) && daysIn >= 2 -> Mood.Ghost
             else -> Mood.None
         }
     }

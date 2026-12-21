@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import app.meraki.core.model.RewardLimits
+import app.meraki.core.model.Settings
 import app.meraki.core.model.ThemeMode
 import app.meraki.core.model.VisualStyle
 import app.meraki.designsystem.PixelIcon
@@ -89,30 +91,15 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         }
 
         SectionLabel(stringResource(R.string.tolerance_title), icon = PixelIcons.Garden)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.tolerance_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                val current = data.toleranceWeeks(data.weekStart(today))
-                val pending = data.pendingTolerance(today)
-                val chosen = pending?.weeks ?: current
-                ChipRow {
-                    listOf(3 to R.string.tolerance_3, 4 to R.string.tolerance_4, 5 to R.string.tolerance_5).forEach { (weeks, label) ->
-                        Chip(stringResource(label), chosen == weeks, { repo.setTolerance(weeks) })
-                    }
-                }
-                Text(
-                    if (pending != null) stringResource(R.string.tolerance_pending, pending.from.dayMonth(), current)
-                    else stringResource(R.string.tolerance_now, current),
-                    style = Meraki.type.caption, color = Meraki.colors.ink3,
-                )
-                Text(stringResource(R.string.tolerance_fixed), style = Meraki.type.caption, color = Meraki.colors.ink3)
-            }
-        }
+        SurfaceCard(padding = PaddingValues(20.dp)) { GardenCareSettings(data, repo, today) }
+
+        SectionLabel(stringResource(R.string.rewards_title), icon = PixelIcons.Flower)
+        SurfaceCard(padding = PaddingValues(20.dp)) { RewardSettings(st, repo) }
 
         SectionLabel(stringResource(R.string.settings_theme_title), icon = PixelIcons.Today)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChipRow {
+                WrapChips {
                     Chip(stringResource(R.string.theme_system), st.themeMode == ThemeMode.System, { repo.updateSettings { it.copy(themeMode = ThemeMode.System) } })
                     Chip(stringResource(R.string.theme_light), st.themeMode == ThemeMode.Light, { repo.updateSettings { it.copy(themeMode = ThemeMode.Light) } })
                     Chip(stringResource(R.string.theme_dark), st.themeMode == ThemeMode.Dark, { repo.updateSettings { it.copy(themeMode = ThemeMode.Dark) } })
@@ -124,6 +111,10 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         SectionLabel(stringResource(R.string.settings_style_title), icon = PixelIcons.Flower)
         SurfaceCard(padding = PaddingValues(vertical = 6.dp)) {
             Text(stringResource(R.string.settings_style_body), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+            StyleOption(stringResource(R.string.style_illustrated), stringResource(R.string.style_illustrated_body), st.style == VisualStyle.Illustrated, true) {
+                repo.updateSettings { it.copy(style = VisualStyle.Illustrated) }
+            }
+            Divider()
             StyleOption(stringResource(R.string.style_organic), stringResource(R.string.style_organic_body), st.style == VisualStyle.Organic, true) {
                 repo.updateSettings { it.copy(style = VisualStyle.Organic) }
             }
@@ -131,17 +122,13 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
             StyleOption(stringResource(R.string.style_pixel), stringResource(R.string.style_pixel_body), st.style == VisualStyle.Pixel, true) {
                 repo.updateSettings { it.copy(style = VisualStyle.Pixel) }
             }
-            Divider()
-            StyleOption(stringResource(R.string.style_illustrated), stringResource(R.string.style_illustrated_body), st.style == VisualStyle.Illustrated, true) {
-                repo.updateSettings { it.copy(style = VisualStyle.Illustrated) }
-            }
         }
 
         SectionLabel(stringResource(R.string.settings_widget_title), icon = PixelIcons.Today)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.settings_widget_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                ChipRow {
+                WrapChips {
                     listOf(80, 100, 120, 140, 170).forEach { p ->
                         Chip("$p%", st.widgetTextPercent == p, { repo.updateSettings { it.copy(widgetTextPercent = p) } })
                     }
@@ -154,7 +141,7 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.settings_day_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                ChipRow {
+                WrapChips {
                     listOf(0, 2, 4, 6).forEach { h ->
                         val label = if (h == 0) stringResource(R.string.settings_day_midnight) else stringResource(R.string.settings_day_hour, h)
                         Chip(label, st.dayStartHour == h, { repo.updateSettings { it.copy(dayStartHour = h) } })
@@ -167,7 +154,7 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         SectionLabel(stringResource(R.string.settings_week_title), icon = PixelIcons.Week)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChipRow {
+                WrapChips {
                     listOf(1, 7).forEach { d ->
                         Chip(java.time.DayOfWeek.of(d).getDisplayName(java.time.format.TextStyle.FULL, PtBr).replaceFirstChar { it.uppercase() }, st.weekStartsOn == d, {
                             repo.updateSettings { it.copy(weekStartsOn = d) }
@@ -213,7 +200,7 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FieldLabel(stringResource(R.string.settings_break))
-                ChipRow { listOf(3, 5, 10, 15).forEach { m -> Chip("$m min", st.breakMinutes == m, { repo.updateSettings { it.copy(breakMinutes = m) } }) } }
+                WrapChips { listOf(3, 5, 10, 15).forEach { m -> Chip("$m min", st.breakMinutes == m, { repo.updateSettings { it.copy(breakMinutes = m) } }) } }
                 ToggleRow(stringResource(R.string.focus_silence_toggle), stringResource(R.string.focus_silence_help), st.silenceOnFocus) { on ->
                     repo.updateSettings { it.copy(silenceOnFocus = on) }
                 }
@@ -361,5 +348,68 @@ private fun TagManager(data: MerakiData, repo: MerakiRepository) {
                 }
             }
         }
+    }
+}
+
+/** Quando uma planta adoece (D-057) e em quanto tempo morre (D-054). */
+@Composable
+private fun GardenCareSettings(data: MerakiData, repo: MerakiRepository, today: LocalDate) {
+    val week = data.weekStart(today)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val limit = data.careLimit(week)
+        val pendingLimit = data.pendingCareLimit(today)
+        Text(stringResource(R.string.care_limit_label), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+        Text(stringResource(R.string.care_limit_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+        WrapChips {
+            MerakiData.CARE_LIMITS.forEach { p -> Chip("$p%", (pendingLimit?.percent ?: limit) == p, { repo.setCareLimit(p) }) }
+        }
+        Text(
+            if (pendingLimit != null) stringResource(R.string.care_limit_pending, pendingLimit.from.dayMonth(), limit) else stringResource(R.string.care_limit_now, limit),
+            style = Meraki.type.caption, color = Meraki.colors.ink3,
+        )
+        Text(stringResource(R.string.care_limit_floor), style = Meraki.type.caption, color = Meraki.colors.ink3)
+
+        Divider()
+        val current = data.toleranceWeeks(week)
+        val pending = data.pendingTolerance(today)
+        Text(stringResource(R.string.tolerance_label), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+        Text(stringResource(R.string.tolerance_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+        WrapChips {
+            listOf(3 to R.string.tolerance_3, 4 to R.string.tolerance_4, 5 to R.string.tolerance_5).forEach { (weeks, label) ->
+                Chip(stringResource(label), (pending?.weeks ?: current) == weeks, { repo.setTolerance(weeks) })
+            }
+        }
+        Text(
+            if (pending != null) stringResource(R.string.tolerance_pending, pending.from.dayMonth(), current)
+            else stringResource(R.string.tolerance_now, current),
+            style = Meraki.type.caption, color = Meraki.colors.ink3,
+        )
+    }
+}
+
+/** Os limites das visitas da semana (D-056). As opções que quebrariam a ordem nem aparecem. */
+@Composable
+private fun RewardSettings(st: Settings, repo: MerakiRepository) {
+    val now = st.rewards.valid()
+    fun save(change: (RewardLimits) -> RewardLimits) = repo.updateSettings { it.copy(rewards = change(it.rewards.valid()).valid()) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.rewards_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+        RewardRow(stringResource(R.string.rewards_rain), stringResource(R.string.rewards_rain_help, now.rain), RewardLimits.RAIN, now.rain) { p -> save { it.copy(rain = p) } }
+        RewardRow(stringResource(R.string.rewards_bird), stringResource(R.string.rewards_bird_help, now.bird), RewardLimits.BIRD.filter { it < now.rain }, now.bird) { p -> save { it.copy(bird = p) } }
+        RewardRow(
+            stringResource(R.string.rewards_ghost),
+            if (st.teasing) stringResource(R.string.rewards_ghost_help, now.ghost) else stringResource(R.string.rewards_ghost_off),
+            RewardLimits.GHOST, now.ghost,
+        ) { p -> save { it.copy(ghost = p) } }
+        Text(stringResource(R.string.rewards_order), style = Meraki.type.caption, color = Meraki.colors.ink3)
+    }
+}
+
+@Composable
+private fun RewardRow(title: String, help: String, options: List<Int>, chosen: Int, onChoose: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+        Text(help, style = Meraki.type.support, color = Meraki.colors.ink2)
+        WrapChips { options.forEach { p -> Chip("$p%", chosen == p, { onChoose(p) }) } }
     }
 }

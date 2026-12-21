@@ -49,18 +49,18 @@ class RepositoryTest {
         val r = repo(dir)
         r.replaceAll(SampleData.data)
         val today = SampleData.today
-        assertTrue(!r.startRespite(today.minusDays(1), 3))          // nunca no passado
+        assertTrue(!r.startRespite(today.minusDays(1), 7))          // nunca no passado
         assertTrue(r.startRespite(today, 7))
-        assertTrue(!r.startRespite(today.plusDays(10), 1))          // um por vez
+        assertTrue(!r.startRespite(today.plusDays(10), 14))          // um por vez
         r.endRespite(r.data.value.respites.single().id)
         val ended = r.data.value.respites.single()
         assertEquals(today, ended.last)                             // hoje continua protegido
-        assertEquals(6, app.meraki.core.model.Respites.availableDays(r.data.value, today.plusDays(1)))
-        assertTrue(!r.startRespite(today.plusDays(3), 2))           // o de hoje ainda vale
+        assertEquals(today.plusMonths(1), app.meraki.core.model.Respites.nextStart(r.data.value, 7, today.plusDays(1)))   // a vez do mês já foi usada
+        assertTrue(!r.startRespite(today.plusDays(3), 7))           // o de hoje ainda vale
         // um marcado para depois, cancelado, some
         val other = repo(folder.newFolder())
         other.replaceAll(SampleData.data)
-        assertTrue(other.startRespite(today.plusDays(3), 2))
+        assertTrue(other.startRespite(today.plusDays(3), 7))
         other.endRespite(other.data.value.respites.single().id)
         assertTrue(other.data.value.respites.isEmpty())
         r.setTolerance(5)
@@ -72,14 +72,14 @@ class RepositoryTest {
 
     /** Um backup da 0.3 (schema 2, sem os campos novos) abre na 0.4 com os valores padrão. */
     @Test fun schema2BackupOpensWithDefaults() {
-        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto", "scheduleHistory", "dormantSpans", "pausedSpans", "plannedStart", "plannedMinutes", "soundVolumes", "respites", "toleranceHistory", "respitePlan")
+        val newKeys = setOf("skips", "tags", "closedThrough", "dayStartHour", "style", "goal", "goals", "note", "tagIds", "auto", "scheduleHistory", "dormantSpans", "pausedSpans", "plannedStart", "plannedMinutes", "soundVolumes", "respites", "toleranceHistory", "respitePlan", "rewards", "careLimitHistory", "careLimitSince", "everything")
         fun strip(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
             is kotlinx.serialization.json.JsonObject -> kotlinx.serialization.json.JsonObject(e.filterKeys { it !in newKeys }.mapValues { strip(it.value) })
             is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map { strip(it) })
             else -> e
         }
         val current = kotlinx.serialization.json.Json.parseToJsonElement(Backup.export(SampleData.data, "0.3.2", SampleData.now))
-        val old = strip(current).toString().replace("\"schemaVersion\":8", "\"schemaVersion\":2")
+        val old = strip(current).toString().replace("\"schemaVersion\":9", "\"schemaVersion\":2")
         assertTrue(old.contains("\"schemaVersion\":2") && !old.contains("dayStartHour"))
         val backup = (Backup.parse(old) as BackupResult.Ok).backup
         assertEquals(SampleData.data.misses.size, backup.data.misses.size)
