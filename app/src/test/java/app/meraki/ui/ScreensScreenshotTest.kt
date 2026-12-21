@@ -53,6 +53,24 @@ class ScreensScreenshotTest {
         if (name == "vergonha") { compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(2200); captureScreenRoboImage(file) } else compose.onRoot().captureRoboImage(file)
     }
 
+    /** Pousio ligado hoje, com a primeira prática em rega mínima. */
+    private val inRespite = SampleData.data.let { d ->
+        val plan = app.meraki.core.model.RespitePlan(practices = listOf(app.meraki.core.model.RespiteItem(d.livePractices.first().id, app.meraki.core.model.RespiteMode.Minimum, 2)))
+        d.copy(respites = listOf(app.meraki.core.model.Respites.create(d, plan, "r", SampleData.today, 7, SampleData.now)))
+    }
+
+    @Test fun todayRespite() = capture(Destination.Today, dark = false, name = "pousio-hoje", data = inRespite)
+    @Test fun todayRespitePixel() = capture(Destination.Today, dark = false, name = "pousio-hoje", data = inRespite, style = UiStyle.Pixel)
+    @Test fun weekRespite() = capture(Destination.Week, dark = false, name = "pousio-semana", data = inRespite)
+    @Test fun gardenRespiteDark() = capture(Destination.Garden, dark = true, name = "pousio-jardim", data = inRespite)
+    @Test fun respiteSetup() = capture(Destination.Today, dark = false, name = "pousio-preparar") {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Entrar em pousio").performScrollTo().performClick()
+    }
+    @Test fun respiteRunning() = capture(Destination.Today, dark = true, name = "pousio-ligado", data = inRespite) {
+        compose.onNodeWithText("Em pousio até", substring = true).performClick()
+    }
+
     @Test fun scheduleLight() = capture(Destination.Week, dark = false, open = OpenRequest("schedule", 1), name = "cronograma")
     @Test fun weekLight() = capture(Destination.Week, dark = false, name = "semana")
     @Test fun weekDark() = capture(Destination.Week, dark = true, name = "semana")

@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import app.meraki.R
+import app.meraki.ui.editors.RespiteBanner
 import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Task
 import app.meraki.designsystem.Meraki
@@ -24,6 +25,8 @@ import app.meraki.ui.art.PixelScene
 import app.meraki.ui.art.areaPlants
 import app.meraki.ui.art.look
 import app.meraki.core.model.MakeUp
+import app.meraki.core.model.RespiteMode
+import app.meraki.core.model.Respites
 import app.meraki.ui.rows.MakeUpRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
@@ -48,6 +51,7 @@ interface TodayActions {
     fun resolveMiss(id: String)
     fun openMiss(id: String)
     fun openFocus()
+    fun openRespite()
 }
 
 @Composable
@@ -55,11 +59,18 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
     val isToday = selected == today
     val tasks = data.liveTasks
     val planned = tasks.filter { it.plannedDate == selected }.sortedWith(compareBy({ it.isDone }, { it.startMinute ?: Int.MAX_VALUE }, { it.createdAt }))
+    // em repouso não aparece; na rega mínima, qualquer dia serve (D-053)
     val practices = data.livePractices
-        .filter { data.isActive(it) && it.rhythm.isScheduledOn(selected) && !it.startDate.isAfter(selected) }
+        .filter { p ->
+            data.isActive(p) && !p.startDate.isAfter(selected) && when (Respites.modeOf(data, p.id, selected)) {
+                RespiteMode.Pause -> false
+                RespiteMode.Minimum -> true
+                else -> p.rhythm.isScheduledOn(selected)
+            }
+        }
         .sortedBy { p -> p.slots.firstOrNull { it.day == selected.dayOfWeek.value }?.start ?: Int.MAX_VALUE }
     val makeUps = MakeUp.on(data, selected, today)
-    val earlier = if (isToday) tasks.filter { t -> !t.isDone && t.plannedDate?.isBefore(today) == true && data.openMisses.none { it.taskId == t.id } }.sortedBy { it.plannedDate } else emptyList()
+    val earlier = if (isToday) tasks.filter { t -> !t.isDone && t.plannedDate?.isBefore(today) == true && data.openMisses.none { it.taskId == t.id } && !Respites.tasksResting(data, t, today) }.sortedBy { it.plannedDate } else emptyList()
     val deadlines = if (isToday) {
         tasks.filter { t -> !t.isDone && t.plannedDate != today && t.plannedDate?.isBefore(today) != true && t.deadline?.let { !it.isAfter(today.plusDays(7)) } == true }
             .sortedBy { it.deadline }
@@ -80,6 +91,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             IconTile(PixelIcons.Settings, stringResource(R.string.settings_title), actions::openSettings)
         }
         TodayBannerCard(data, today, hour)
+        RespiteBanner(data, today, actions::openRespite)
         WeekStrip(today, selected, data, onSelect)
         if (!isToday) {
             Row(verticalAlignment = Alignment.CenterVertically) {

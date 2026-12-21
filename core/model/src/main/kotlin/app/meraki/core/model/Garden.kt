@@ -309,7 +309,9 @@ object GardenBuilder {
         }
         val week = Progress.week(data, today, today)
         val wild = data.liveTasks.count { t -> t.doneDay?.let { !it.isBefore(weekStart) && !it.isAfter(today) } == true }
-        return Garden(plants, week, Progress.mood(week, today), wild.coerceAtMost(14))
+        // em pousio não há fantasma (D-053)
+        val mood = Progress.mood(week, today).let { if (it == Mood.Ghost && Respites.active(data, today) != null) Mood.None else it }
+        return Garden(plants, week, mood, wild.coerceAtMost(14))
     }
 
     /** Áreas mortas cuja vergonha ainda não foi mostrada. */

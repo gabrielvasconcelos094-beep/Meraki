@@ -43,6 +43,8 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
     val future = day.isAfter(today)
     // Semana encerrada fica como ficou (D-032); uma atividade atrasada ainda pode ser feita hoje.
     val frozen = day.isBefore(data.weekStart(today))
+    // em pousio não se cobra: não há o que marcar como "não feito" (D-053)
+    val resting = if (practice != null) Respites.modeOf(data, practice.id, day) != null else Respites.tasksResting(data, task!!, day)
 
     fun detail() = MerakiRepository.Detail(note.trim(), minutes, if (mark == Mark.Missed) tags else emptyList())
     fun save(m: Mark?) {
@@ -61,10 +63,11 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val doneEnabled = !(future && practice != null) && !(frozen && (practice != null || mark == Mark.Done))
         StateButton(Mark.Done, stringResource(R.string.mark_done_label), PixelIcons.Check, mark == Mark.Done, doneEnabled, Modifier.weight(1f)) { mark = Mark.Done; save(Mark.Done) }
-        StateButton(Mark.Missed, stringResource(R.string.mark_missed_label), PixelIcons.Close, mark == Mark.Missed, !future && !frozen, Modifier.weight(1f)) { mark = Mark.Missed; save(Mark.Missed) }
+        StateButton(Mark.Missed, stringResource(R.string.mark_missed_label), PixelIcons.Close, mark == Mark.Missed, !future && !frozen && !resting, Modifier.weight(1f)) { mark = Mark.Missed; save(Mark.Missed) }
         StateButton(Mark.Neutral, stringResource(R.string.mark_neutral_label), PixelIcons.Dash, mark == Mark.Neutral, !frozen, Modifier.weight(1f)) { mark = Mark.Neutral; save(Mark.Neutral) }
     }
     if (future) Text(stringResource(R.string.mark_future_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
+    if (resting) Text(stringResource(R.string.mark_resting_help), style = Meraki.type.caption, color = Meraki.colors.ink3)
     if (frozen) Text(stringResource(if (practice == null && mark != Mark.Done) R.string.mark_frozen_task else R.string.mark_frozen), style = Meraki.type.caption, color = Meraki.colors.ink3)
 
     when (mark) {

@@ -26,6 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.meraki.BuildConfig
 import app.meraki.R
+import app.meraki.core.model.Respites
+import app.meraki.ui.editors.respiteStatus
 import app.meraki.core.model.MerakiData
 import app.meraki.data.Backup
 import app.meraki.data.BackupFile
@@ -38,11 +40,12 @@ import app.meraki.ui.focus.ToggleRow
 import app.meraki.focus.Focus
 import app.meraki.ui.week.MakeUpDaysChips
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () -> Unit = {}, onOpenGuide: () -> Unit = {}, onOpenPercent: () -> Unit = {}, onBack: () -> Unit) {
+fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () -> Unit = {}, onOpenGuide: () -> Unit = {}, onOpenPercent: () -> Unit = {}, onOpenRespite: () -> Unit = {}, today: LocalDate = LocalDate.now(), onBack: () -> Unit) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<BackupFile?>(null) }
@@ -77,6 +80,35 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         ScreenTitle(stringResource(R.string.settings_title))
 
         val st = data.settings
+        SectionLabel(stringResource(R.string.respite_title), icon = PixelIcons.Pause)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(respiteStatus(data, today) ?: stringResource(R.string.respite_intro), style = Meraki.type.support, color = Meraki.colors.ink2)
+                PillButton(stringResource(if (Respites.current(data, today) != null) R.string.respite_see else R.string.respite_open), onOpenRespite, primary = false, icon = PixelIcons.Pause)
+            }
+        }
+
+        SectionLabel(stringResource(R.string.tolerance_title), icon = PixelIcons.Garden)
+        SurfaceCard(padding = PaddingValues(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.tolerance_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                val current = data.toleranceWeeks(data.weekStart(today))
+                val pending = data.pendingTolerance(today)
+                val chosen = pending?.weeks ?: current
+                ChipRow {
+                    listOf(3 to R.string.tolerance_3, 4 to R.string.tolerance_4, 5 to R.string.tolerance_5).forEach { (weeks, label) ->
+                        Chip(stringResource(label), chosen == weeks, { repo.setTolerance(weeks) })
+                    }
+                }
+                Text(
+                    if (pending != null) stringResource(R.string.tolerance_pending, pending.from.dayMonth(), current)
+                    else stringResource(R.string.tolerance_now, current),
+                    style = Meraki.type.caption, color = Meraki.colors.ink3,
+                )
+                Text(stringResource(R.string.tolerance_fixed), style = Meraki.type.caption, color = Meraki.colors.ink3)
+            }
+        }
+
         SectionLabel(stringResource(R.string.settings_theme_title), icon = PixelIcons.Today)
         SurfaceCard(padding = PaddingValues(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

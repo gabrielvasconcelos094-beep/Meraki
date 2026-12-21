@@ -116,6 +116,13 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.9.12 — Pousio e tolerância do jardim (D-053 e D-054 🟡)
+
+- **Pousio:** períodos em `MerakiData.respites` (só se acrescenta). `isActive(item, dia)` passa a considerar o repouso; `isCharged` separa a rega mínima. Sem falta, reposição, área parada, fantasma ou vergonha. Limite de 7 dias em qualquer janela de 28.
+- **Telas:** Ajustes › Pousio (folha com período e escolha por prática e projeto), faixa no Hoje e no Jardim, dias em repouso na Semana, "não feito" desligado em dia de pousio.
+- **Tolerância:** `toleranceHistory`; a escolha vale da semana seguinte em diante, sem recontar o passado.
+- **Testes:** `RespiteTest`, `ToleranceTest`, backup e fluxo de interface; capturas `pousio-*.png`. Nada testado em aparelho.
+
 ### 0.9.11 — volumes individuais confiáveis, horários exatos e árvores com identidade própria (D-049 a D-051 🟡)
 
 - **Volume individual (D-049):** a barra de cada som guardava a primeira versão do seu callback e as linhas não tinham chave (podiam mexer no som que ocupava a linha antes); as duas coisas foram corrigidas. Não consegui reproduzir a falha só com a primeira causa no Robolectric, então registro como **causa provável, não confirmada**. A causa **confirmada** por medição: o limitador do mixer abaixava o conjunto pela potência total, de modo que baixar um som fazia os outros subirem e o som parecia não baixar (em misturas de 4+ sons os degraus quase não mudavam o total). Agora o limitador depende do número de vozes audíveis, não dos volumes. Cada som lembra o último volume (`Settings.soundVolumes`) ao sair e voltar da mistura.

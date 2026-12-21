@@ -19,6 +19,7 @@ import app.meraki.core.model.Skip
 import app.meraki.core.model.Tag
 import app.meraki.core.model.DayClose
 import app.meraki.core.model.MakeUp
+import app.meraki.core.model.Respites
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -549,6 +550,32 @@ class MerakiRepository(
     // Preferências
 
     fun updateSettings(change: (Settings) -> Settings) = edit { d, _ -> d.copy(settings = change(d.settings)) }
+
+    // Pousio (D-053) e tolerância do jardim (D-054)
+
+    /** Liga o pousio com a escolha salva; falso se não couber no limite ou já houver um. */
+    fun startRespite(from: LocalDate, days: Int): Boolean {
+        var started = false
+        edit { d, now ->
+            started = Respites.canStart(d, dayOf(now), from, days)
+            if (!started) d else d.copy(respites = d.respites + Respites.create(d, d.settings.respitePlan, newId(), from, days, now))
+        }
+        return started
+    }
+
+    /** Encerra: hoje continua protegido e os dias que sobram voltam. O que ainda não começou é cancelado. */
+    fun endRespite(id: String) = edit { d, now ->
+        val today = dayOf(now)
+        d.copy(respites = d.respites.mapNotNull { r ->
+            when {
+                r.id != id || r.last.isBefore(today) -> r
+                r.from.isAfter(today) -> null
+                else -> r.copy(endedOn = today, updatedAt = now)
+            }
+        })
+    }
+
+    fun setTolerance(weeks: Int) = edit { d, now -> d.withTolerance(weeks, dayOf(now)) }
 
     // Foco
 

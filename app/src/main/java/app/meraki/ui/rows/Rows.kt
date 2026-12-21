@@ -138,7 +138,8 @@ fun weekMarks(data: MerakiData, p: Practice, day: LocalDate, today: LocalDate): 
     val days = (0L..6L).map { start.plusDays(it) }
     return when (p.rhythm.kind) {
         RhythmKind.TimesPerWeek -> {
-            val target = p.rhythm.timesPerWeek.coerceIn(1, 7)
+            val normal = p.rhythm.timesPerWeek.coerceIn(1, 7)
+            val target = if (data.respites.isEmpty()) normal else minOf(normal, Progress.chargedWeeklyTarget(data, p, start))
             val done = data.liveEntries.count { e -> e.practiceId == p.id && e.countsOn in days }.coerceAtMost(target)
             val ended = today.isAfter(start.plusDays(6))
             List(target) { i -> if (i < done) DayMark.Done else if (ended) DayMark.Missed else DayMark.Open }
@@ -180,7 +181,13 @@ fun PracticeRow(
             Text(practice.title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             WeekDots(weekMarks(data, practice, day, today))
             val time = slot?.let { it.start.hhmm() + "–" + it.end.hhmm() + " · " }.orEmpty()
-            Text(time + stringResource(R.string.practice_week_progress, sessions, expected, rhythmText(practice)), style = Meraki.type.support, color = Meraki.colors.ink2)
+            val minimum = Respites.minimumStatus(data, practice, day)
+            Text(
+                if (minimum != null) stringResource(R.string.respite_row_minimum, minimum.done, minimum.target, minimum.until.dayMonth())
+                else if (Respites.modeOf(data, practice.id, day) == RespiteMode.Pause) stringResource(R.string.respite_row_resting, rhythmText(practice))
+                else time + stringResource(R.string.practice_week_progress, sessions, expected, rhythmText(practice)),
+                style = Meraki.type.support, color = Meraki.colors.ink2,
+            )
         }
         CheckMark(mark, stringResource(R.string.a11y_mark_practice, practice.title), onToggle)
     }

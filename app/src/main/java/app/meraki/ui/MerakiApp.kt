@@ -24,6 +24,7 @@ import app.meraki.R
 import app.meraki.core.model.GardenBuilder
 import app.meraki.core.model.Task
 import app.meraki.core.model.Week
+import app.meraki.core.model.Respites
 import app.meraki.export.WeekPdf
 import app.meraki.ui.art.garden
 import app.meraki.ui.focus.FocusScreen
@@ -146,6 +147,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
         override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
         override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
         override fun openFocus() { route = ROUTE_FOCUS }
+        override fun openRespite() { sheet = Sheet.Respite }
     }
     val weekActions = object : WeekActions {
         override fun markPractice(id: String, day: LocalDate) { sheet = Sheet.Mark(practiceId = id, day = day) }
@@ -177,7 +179,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
 
     Box(Modifier.fillMaxSize().background(Meraki.colors.ground)) {
         when {
-            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onOpenSchedule = { route = ROUTE_SCHEDULE }, onOpenGuide = { sheet = Sheet.Guide }, onOpenPercent = { sheet = Sheet.Percent }) { route = ROUTE_TABS }
+            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onOpenSchedule = { route = ROUTE_SCHEDULE }, onOpenGuide = { sheet = Sheet.Guide }, onOpenPercent = { sheet = Sheet.Percent }, onOpenRespite = { sheet = Sheet.Respite }, today = today) { route = ROUTE_TABS }
             route == ROUTE_SCHEDULE -> ScheduleScreen(
                 data, today,
                 onBack = { route = ROUTE_TABS },
@@ -203,6 +205,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                     data, today,
                     onOpenPlant = { sheet = Sheet.Plant(it) },
                     onNewArea = { sheet = Sheet.Area(null) },
+                    onOpenRespite = { sheet = Sheet.Respite },
                 )
                 Destination.Journal -> JournalScreen(data, today) { sheet = Sheet.EditEntry(it) }
             }
@@ -254,7 +257,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     }
 
     // Uma planta morreu: o sino toca uma vez (se as provocações estiverem ligadas).
-    if (data.settings.teasing && sheet == null) {
+    if (data.settings.teasing && sheet == null && Respites.active(data, today) == null) {
         val dead = remember(data, today) { GardenBuilder.newlyDead(data, data.garden(today)).firstOrNull() }
         dead?.let { plant ->
             val key = GardenBuilder.shameKey(plant)

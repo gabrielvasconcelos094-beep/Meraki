@@ -318,7 +318,7 @@
 
     <string name="garden_how_area">Cada área tem uma planta. Ela fica mais cuidada quanto mais você faz nos projetos e práticas dessa área, semana após semana.</string>
     <string name="garden_how_week">A barra é a semana da área até hoje: o feito sobre o que já era devido (o que ainda vem na semana não conta). Com 90% da semana inteira feita aparece um beija-flor; com tudo feito, chove flor amarela.</string>
-    <string name="garden_how_sick">Cada semana que termina com algo da área sem fazer (nem repor) pesa um ponto naquela coisa, até três; cada semana bem cuidada tira um. Com um ponto em média a planta adoece; com dois, fica muito doente; com três, morre. Conta a média da área: se só uma coisa falha entre várias, a planta só adoece.</string>
+    <string name="garden_how_sick">Cada semana que termina com algo da área sem fazer (nem repor) pesa naquela coisa; cada semana bem cuidada alivia. A planta adoece já na primeira semana, fica muito doente se o descuido continua e morre depois de três semanas seguidas (ou quatro ou cinco, se você escolher em Ajustes). Conta a média da área: se só uma coisa falha entre várias, a planta só adoece.</string>
     <string name="garden_how_dead">Planta morta pode ser replantada: começa de novo, como semente, e as semanas antigas deixam de pesar.</string>
     <string name="garden_sentence_empty">Crie uma área para plantar a primeira muda.</string>
     <string name="garden_sentence_sick">Alguma planta precisa de atenção. Veja a reposição.</string>
@@ -834,4 +834,63 @@
     <string name="insight_period_none">sem ocorrências fechadas</string>
     <string name="insight_on_the_day">%d%% no próprio dia</string>
     <string name="insight_changes_help">As linhas tracejadas marcam as semanas em que o horário mudou. Outras coisas também mudam ao longo do tempo, então compare com cuidado.</string>
+    <!-- Pousio (D-053) -->
+    <string name="respite_title">Pousio</string>
+    <string name="respite_intro">Para viagem, doença ou qualquer semana fora do comum: a terra descansa e o jardim espera, por até 7 dias.</string>
+    <string name="respite_open">Entrar em pousio</string>
+    <string name="respite_see">Ver o pousio</string>
+    <string name="respite_active_until">Em pousio até %1$s, %2$s</string>
+    <string name="respite_scheduled">Pousio marcado: de %1$s a %2$s</string>
+    <string name="respite_range">De %1$s a %2$s.</string>
+    <string name="respite_from">Começa em</string>
+    <string name="respite_length">Quantos dias</string>
+    <plurals name="respite_period">
+        <item quantity="one">%1$d dia: %2$s, %3$s.</item>
+        <item quantity="other">%1$d dias: de %2$s, %3$s, a %4$s, %5$s.</item>
+    </plurals>
+    <string name="respite_out_of_range">Escolha hoje ou uma data até %1$d dias à frente.</string>
+    <string name="respite_none_left">Os 7 dias deste período de quatro semanas já foram usados. Próximo pousio a partir de %1$s.</string>
+    <string name="respite_limit">No máximo 7 dias de pousio a cada 4 semanas, um período por vez.</string>
+    <string name="respite_practices">Práticas</string>
+    <string name="respite_projects">Atividades dos projetos</string>
+    <string name="respite_mode_pause">Repouso</string>
+    <string name="respite_mode_minimum">Rega mínima</string>
+    <string name="respite_mode_keep">Como sempre</string>
+    <string name="respite_minimum_help">Sessões no período inteiro, em qualquer dia. Uma sessão curta já conta. Se não forem feitas, pesam no fim como uma falta.</string>
+    <string name="respite_minimum_progress">Rega mínima: %1$d de %2$d</string>
+    <plurals name="respite_paused_count">
+        <item quantity="one">%1$d prática em repouso</item>
+        <item quantity="other">%1$d práticas em repouso</item>
+    </plurals>
+    <plurals name="respite_minimum_count">
+        <item quantity="one">%1$d em rega mínima</item>
+        <item quantity="other">%1$d em rega mínima</item>
+    </plurals>
+    <string name="respite_tasks_of">Atividades em repouso: as avulsas e as de %1$s.</string>
+    <string name="respite_loose_only">Atividades em repouso: as avulsas.</string>
+    <string name="respite_rule_rest">O que está em repouso não é cobrado e não pede reposição.</string>
+    <string name="respite_rule_plants">As plantas não adoecem pelo pousio, e também não se recuperam durante uma semana inteira parada.</string>
+    <string name="respite_rule_end">Ao fim, tudo volta às regras normais sozinho. O que for criado durante o pousio segue como sempre (atividades avulsas descansam junto).</string>
+    <string name="respite_start">Começar pousio</string>
+    <string name="respite_end">Encerrar o pousio</string>
+    <string name="respite_end_help">Hoje continua protegido; as regras normais voltam amanhã e os dias que sobrarem ficam guardados.</string>
+    <string name="respite_cancel">Cancelar o pousio marcado</string>
+    <string name="respite_row_minimum">Rega mínima: %1$d de %2$d até %3$s</string>
+    <string name="garden_sentence_respite">O jardim está em pousio. O que já pedia cuidado continua à espera.</string>
+    <string name="respite_row_resting">Em pousio · %1$s</string>
+    <string name="habit_stats_minimum">Rega mínima · constância %1$s</string>
+    <string name="habit_stats_resting">Em pousio · constância %1$s</string>
+    <string name="mark_resting">em pousio</string>
+    <string name="mark_resting_help">Em pousio neste dia: nada é cobrado. Se fizer mesmo assim, pode registrar.</string>
+    <string name="garden_how_respite">No pousio (em Ajustes), por até 7 dias a cada 4 semanas, o que está em repouso não é cobrado e a planta não piora.</string>
+
+    <!-- Tolerância do jardim (D-054) -->
+    <string name="tolerance_title">Cuidado do jardim</string>
+    <string name="tolerance_body">Quantas semanas seguidas sem cuidado até uma planta morrer.</string>
+    <string name="tolerance_3">Atento · 3</string>
+    <string name="tolerance_4">Gentil · 4</string>
+    <string name="tolerance_5">Paciente · 5</string>
+    <string name="tolerance_now">Valendo agora: %1$d semanas. Uma mudança só vale a partir da semana seguinte.</string>
+    <string name="tolerance_pending">Vale a partir de %1$s. Até lá, continuam %2$d semanas. Nenhuma planta muda agora.</string>
+    <string name="tolerance_fixed">O primeiro sinal de doença vem na primeira semana perdida e cada semana bem cuidada recupera o mesmo de sempre, qualquer que seja a escolha.</string>
 </resources>

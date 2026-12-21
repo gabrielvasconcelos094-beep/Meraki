@@ -50,7 +50,7 @@ interface WeekActions {
 fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek: (LocalDate) -> Unit, actions: WeekActions) {
     val end = weekStart.plusDays(6)
     val summary = remember(data, weekStart, today) { Progress.week(data, weekStart, today) }
-    val practices = data.livePractices.filter { p -> !p.startDate.isAfter(end) && (0L..6L).any { data.isActive(p, weekStart.plusDays(it)) } }.sortedBy { it.createdAt }
+    val practices = data.livePractices.filter { p -> !p.startDate.isAfter(end) && (0L..6L).any { data.isRunning(p, weekStart.plusDays(it)) } }.sortedBy { it.createdAt }
     val tasks = data.liveTasks.filter { t ->
         val d = t.plannedDate ?: t.doneDay
         d != null && !d.isBefore(weekStart) && !d.isAfter(end)
@@ -252,7 +252,9 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
             if (abbr.isNotBlank()) Text(abbr, style = pixelLabel(0.8f), color = Meraki.colors.ink2)
         }
         Text(
-            if (tally == null) stringResource(R.string.habit_stats_none, "$overall%")
+            if (tally == null && (0L..6L).any { Respites.modeOf(data, p.id, weekStart.plusDays(it)) == RespiteMode.Pause }) stringResource(R.string.habit_stats_resting, "$overall%")
+            else if (tally == null && (0L..6L).any { Respites.modeOf(data, p.id, weekStart.plusDays(it)) == RespiteMode.Minimum }) stringResource(R.string.habit_stats_minimum, "$overall%")
+            else if (tally == null) stringResource(R.string.habit_stats_none, "$overall%")
             else stringResource(
                 R.string.habit_stats, tally.done.n, tally.target.n,
                 when {
@@ -288,6 +290,7 @@ private fun DayCircle(day: LocalDate, mark: DayMark, color: ProjectColor, isToda
         DayMark.Open -> Triple(c.surface, accent, c.ink)
         DayMark.Future -> Triple(c.surface, c.line, c.ink3)
         DayMark.Off, DayMark.Locked -> Triple(c.sunken, c.sunken, c.ink3.copy(alpha = 0.55f))
+        DayMark.Resting -> Triple(c.sunken, c.line, c.ink3)
     }
     val label = day.weekdayShort().take(3).replaceFirstChar { it.uppercase() }
     val state = stringResource(
@@ -298,6 +301,7 @@ private fun DayCircle(day: LocalDate, mark: DayMark, color: ProjectColor, isToda
             DayMark.Open -> R.string.mark_open
             DayMark.Future -> R.string.mark_future
             DayMark.Off, DayMark.Locked -> R.string.mark_off
+            DayMark.Resting -> R.string.mark_resting
         },
     )
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -315,6 +319,7 @@ private fun DayCircle(day: LocalDate, mark: DayMark, color: ProjectColor, isToda
                 DayMark.Done -> if (count > 1) Text("×$count", style = Meraki.type.bodyStrong, color = ink) else PixelIcon(PixelIcons.Check, ink, size = 18.dp)
                 DayMark.Missed -> PixelIcon(PixelIcons.Close, ink, size = 16.dp)
                 DayMark.Neutral -> PixelIcon(PixelIcons.Dash, ink, size = 16.dp)
+                DayMark.Resting -> PixelIcon(PixelIcons.Pause, ink, size = 14.dp)
                 else -> Text(label, style = pixelLabel(0.78f), color = ink)
             }
         }

@@ -43,11 +43,15 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 @Composable
-fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Unit, onNewArea: () -> Unit) {
+fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Unit, onNewArea: () -> Unit, onOpenRespite: () -> Unit = {}) {
     val garden = data.garden(today)
     ScreenColumn {
         ScreenTitle(stringResource(R.string.garden_title))
-        Text(gardenSentence(garden), style = Meraki.type.reading, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 2.dp))
+        // em pousio, nada de chamar para a reposição
+        val resting = Respites.active(data, today) != null && garden.plants.any { it.health >= Health.Thirsty }
+        Text(if (resting) stringResource(R.string.garden_sentence_respite) else gardenSentence(garden), style = Meraki.type.reading, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 2.dp))
+
+        app.meraki.ui.editors.RespiteBanner(data, today, onOpenRespite)
 
         GardenView(garden, data.settings.teasing, onOpenPlant)
         val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -78,6 +82,7 @@ fun GardenScreen(data: MerakiData, today: LocalDate, onOpenPlant: (String) -> Un
                 HowLine(stringResource(R.string.garden_how_sick), SpeciesLook("laranjeira", 3, 1, 5))
                 HowLine(stringResource(R.string.garden_how_dead), SpeciesLook("mangueira", 3, 3, 8))
                 HowLine(stringResource(R.string.garden_how_week), SpeciesLook("girassol", 4, 0, 2))
+                HowLine(stringResource(R.string.garden_how_respite), SpeciesLook("ipe_amarelo", 3, 0, 2))
             }
         }
     }

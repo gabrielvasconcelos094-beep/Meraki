@@ -47,6 +47,8 @@ sealed interface Sheet {
     data object Guide : Sheet
     /** Como são calculadas as porcentagens (Ajustes › Sobre). */
     data object Percent : Sheet
+    /** Períodos de exceção (D-053). */
+    data object Respite : Sheet
 }
 
 enum class CaptureTab { Task, Practice, Note, Project }
@@ -123,6 +125,7 @@ fun EditorSheet(
                 is Sheet.Mark -> MarkContent(sheet, data, repo, today, onClose)
                 Sheet.Guide -> GuideContent()
                 Sheet.Percent -> PercentContent()
+                Sheet.Respite -> RespiteContent(data, repo, today)
                 is Sheet.Goal -> data.project(sheet.projectId)?.let { project ->
                     val goal = project.goals.firstOrNull { it.id == sheet.goalId }
                     Heading(stringResource(if (goal == null) R.string.sheet_new_goal else R.string.sheet_edit_goal))

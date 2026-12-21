@@ -257,6 +257,24 @@ class FlowTest {
         assertEquals(30, app.meraki.core.model.Settings().focusMinutes)
     }
 
+    @Test fun respiteIsTurnedOnFromSettingsAndToleranceWaitsForNextWeek() {
+        val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
+        val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
+        compose.setContent { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Paciente · 5").performScrollTo().performClick()
+        assertEquals(5, repo.data.value.pendingTolerance(SampleData.today)!!.weeks)
+        compose.onNodeWithText("Entrar em pousio").performScrollTo().performClick()
+        compose.onNodeWithText("Começar pousio").performScrollTo().performClick()
+        compose.waitForIdle()
+        val respite = repo.data.value.respites.single()
+        assertEquals(SampleData.today, respite.from)
+        assertEquals(SampleData.today.plusDays(6), respite.to)
+        compose.onNodeWithText("Encerrar o pousio").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(SampleData.today, repo.data.value.respites.single().last)
+    }
+
     @Test fun themeModeCanBeChosenInSettings() {
         val store = MerakiStore(folder.newFolder()); store.save(SampleData.data)
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)

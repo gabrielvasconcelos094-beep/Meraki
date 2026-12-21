@@ -439,6 +439,8 @@ Nome proposto: **Pousio**, o descanso da terra para voltar a dar. Alternativas: 
 - **Limites.** No máximo **7 dias protegidos em qualquer janela de 28 dias**, um período por vez. Encerrar antes vale a partir de amanhã e devolve os dias não usados; na rega mínima, o que foi feito conta e nada é cobrado. Período que ainda não começou pode ser cancelado.
 - **Passado imutável.** Os períodos são guardados (`respites`) e nunca reescritos; o que era falta antes de ativar continua sendo.
 - **Durante o pousio** não há fantasma nem vergonha.
+- **Criado durante o período:** práticas e projetos novos seguem como sempre; atividades avulsas descansam junto.
+- **Encerrar no mesmo dia** ainda gasta 1 dia do limite (hoje fica protegido).
 - **Para decidir:** o nome; o limite (7 a cada 28); se a rega mínima não cumprida deve ser neutra em vez de cobrar; o padrão "repousar tudo".
 
 ## D-054 · Tolerância do jardim 🟡 (proposta; altera um ponto da D-034 ✅)
