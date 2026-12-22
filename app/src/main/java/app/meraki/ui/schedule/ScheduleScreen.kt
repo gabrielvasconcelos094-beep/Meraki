@@ -65,7 +65,8 @@ fun ScheduleScreen(
     var night by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<SessionRef?>(null) }
     var undo by remember { mutableStateOf<Undo?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
+    var refused by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val notice = refused?.let { (title, day) -> stringResource(R.string.schedule_refused, title, weekdayFull(day)) }
     var dragging by remember { mutableStateOf(false) }
     // no formulário a prática pode mudar de outro jeito: desfazer depois disso apagaria o que se escreveu lá
     val open: (String) -> Unit = { undo = null; onOpenPractice(it) }
@@ -74,7 +75,7 @@ fun ScheduleScreen(
     fun edit(id: String, now: SessionRef, change: (Practice) -> Practice?) {
         val before = data.practice(id) ?: return
         selected = now
-        notice = null
+        refused = null
         val after = change(before)
         if (after == null || after == before) return
         undo = Undo(before, now)
@@ -118,10 +119,10 @@ fun ScheduleScreen(
                 }
                 ScheduleGrid(
                     data, schedule, night, scroll, selected,
-                    onSelect = { selected = it; notice = null },
+                    onSelect = { selected = it; refused = null },
                     onEdit = { from, to, change -> edit(from.practiceId, to, change) },
                     onDragging = { dragging = it },
-                    onRefused = { p, day -> selected = null; notice = ctx.getString(R.string.schedule_refused, p.title, weekdayFull(day)) },
+                    onRefused = { p, day -> selected = null; refused = p.title to day },
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -171,8 +172,8 @@ fun ScheduleScreen(
                         selected = null
                     },
                     onOpen = { open(practice.id) },
-                    onClose = { selected = null; notice = null },
-                ) else PillButton(stringResource(R.string.action_ok), { notice = null }, primary = false)
+                    onClose = { selected = null; refused = null },
+                ) else PillButton(stringResource(R.string.action_ok), { refused = null }, primary = false)
             }
         }
     }
