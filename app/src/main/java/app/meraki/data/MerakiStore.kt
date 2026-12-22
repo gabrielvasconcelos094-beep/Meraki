@@ -51,8 +51,9 @@ class MerakiStore(
     @Synchronized
     fun load(): MerakiData {
         val base = file.baseFile
-        if (!base.exists()) return MerakiData()
-        try {
+        // Sem arquivo e sem cópias, é a primeira vez. Sem arquivo mas com cópias, uma recuperação foi interrompida no meio.
+        if (!base.exists() && localCopies().isEmpty()) return MerakiData()
+        if (base.exists()) try {
             return decode(file.readFully())
         } catch (e: Exception) {
             // Renomear não pede espaço em disco; assim nada do que vier depois escreve por cima do original.

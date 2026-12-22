@@ -46,6 +46,25 @@ class StoreSafetyTest {
         assertNull(store(dir).notice())
     }
 
+    /** O Android encerrou o app depois de pôr o arquivo estragado de lado e antes de gravar o recuperado. */
+    @Test fun aRecoveryCutShortIsTakenUpAgain() {
+        val dir = folder.newFolder()
+        val s = store(dir)
+        s.save(SampleData.data)
+        now += Duration.ofHours(2)
+        s.save(SampleData.data.copy(tags = emptyList()))
+        assertTrue(main(dir).renameTo(File(dir, "meraki-ilegivel-1.json")))
+
+        val again = store(dir)
+        assertEquals(SampleData.data, again.load())
+        assertTrue(again.notice() is LoadNotice.Recovered)
+        assertTrue(main(dir).exists())
+        // a primeira abertura de todas continua vazia e sem aviso
+        val fresh = store(folder.newFolder())
+        assertEquals(MerakiData(), fresh.load())
+        assertNull(fresh.notice())
+    }
+
     @Test fun aValueThisVersionDoesNotKnowIsNotOverwritten() {
         val dir = folder.newFolder()
         store(dir).save(SampleData.data)
