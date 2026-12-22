@@ -138,16 +138,19 @@ object ReminderScheduler {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val repo = (ctx.applicationContext as MerakiApplication).repository
-        if (intent.action != ACTION_DONE) {
-            repo.closeDays() // com o app fechado, os dias que terminaram ainda não viraram falta
-            ReminderScheduler.refresh(ctx, repo.data.value)
-            return
-        }
-        done(ctx, repo, intent)
-        ReminderScheduler.refresh(ctx, repo.data.value)
-        // o Android pode encerrar o app logo depois deste aviso: só termina com o registro gravado
+        // com o app fechado, os dias que terminaram ainda não viraram falta
+        if (intent.action == ACTION_DONE) done(ctx, repo, intent) else repo.closeDays()
+        // o alarme e a gravação ficam fora da linha principal; o Android pode encerrar o app logo depois deste aviso, e por
+        // isso ele só termina com tudo gravado
         val pending: PendingResult? = goAsync()
-        CoroutineScope(Dispatchers.IO).launch { try { repo.awaitSaved() } finally { pending?.finish() } }
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                ReminderScheduler.refresh(ctx.applicationContext, repo.data.value)
+                repo.awaitSaved()
+            } finally {
+                pending?.finish()
+            }
+        }
     }
 
     /** "Feito" na notificação: o mesmo registro do app, no dia do lembrete, sem passar por cima do que a pessoa já marcou. */
