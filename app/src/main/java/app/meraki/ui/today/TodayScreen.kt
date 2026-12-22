@@ -28,6 +28,7 @@ import app.meraki.ui.art.areaPlants
 import app.meraki.ui.art.look
 import app.meraki.core.model.MakeUp
 import app.meraki.core.model.RespiteMode
+import app.meraki.core.model.RhythmKind
 import app.meraki.core.model.Respites
 import app.meraki.ui.rows.MakeUpRow
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +51,7 @@ interface TodayActions {
     fun openPractice(id: String)
     fun openSettings()
     fun openBackup()
+    fun setTimeline(on: Boolean)
     fun snoozeBackup()
     fun addTask(day: LocalDate)
     fun resolveMiss(id: String)
@@ -59,7 +61,7 @@ interface TodayActions {
 }
 
 @Composable
-fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit, actions: TodayActions, hour: Int = 10) {
+fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit, actions: TodayActions, nowMinute: Int = 10) {
     val isToday = selected == today
     val tasks = data.liveTasks
     val planned = tasks.filter { it.plannedDate == selected }.sortedWith(compareBy({ it.isDone }, { it.startMinute ?: Int.MAX_VALUE }, { it.createdAt }))
@@ -94,7 +96,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             Spacer(Modifier.width(8.dp))
             IconTile(PixelIcons.Settings, stringResource(R.string.settings_title), actions::openSettings)
         }
-        TodayBannerCard(data, today, hour)
+        TodayBannerCard(data, today, nowMinute / 60)
         RespiteBanner(data, today, actions::openRespite)
         if (isToday && BackupReminder.isDue(data, today)) {
             SurfaceCard(padding = PaddingValues(16.dp)) {
@@ -107,7 +109,7 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
                 }
             }
         }
-        WeekStrip(today, selected, data, onSelect)
+        CapFontScale(1.15f) { WeekStrip(today, selected, data, onSelect) }
         if (!isToday) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.today_planning_other), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.weight(1f).padding(start = 4.dp))
@@ -133,11 +135,23 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             }
         }
 
-        if (practices.isNotEmpty()) {
+        // na linha do tempo, o que tem hora vai para a grade; o resto continua nas listas de baixo
+        val timeline = data.settings.todayTimeline
+        if (planned.isNotEmpty() || practices.isNotEmpty()) {
+            ChipRow {
+                Chip(stringResource(R.string.today_view_list), !timeline, { actions.setTimeline(false) }, level = 1)
+                Chip(stringResource(R.string.today_view_timeline), timeline, { actions.setTimeline(true) }, level = 1)
+            }
+            if (timeline) CapFontScale(1.3f) { TodayTimeline(data, selected, today, nowMinute, actions) }
+        }
+        val listed = if (timeline) practices.filter { p -> p.rhythm.kind == RhythmKind.TimesPerWeek || p.slots.none { it.day == selected.dayOfWeek.value } } else practices
+        val listedTasks = if (timeline) planned.filter { it.startMinute == null } else planned
+
+        if (listed.isNotEmpty()) {
             SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
             Text(stringResource(if (resting) R.string.respite_today_help else R.string.mark_hint), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
             SurfaceCard {
-                practices.forEachIndexed { i, p ->
+                listed.forEachIndexed { i, p ->
                     if (i > 0) Divider()
                     PracticeRow(p, data, selected, { actions.markPractice(p.id, selected) }, { actions.openPractice(p.id) }, today = today)
                 }
@@ -147,11 +161,11 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
         if (planned.isNotEmpty() || practices.isNotEmpty()) {
             SectionLabel(stringResource(R.string.today_tasks), icon = PixelIcons.Check)
             SurfaceCard {
-                planned.forEachIndexed { i, t ->
+                listedTasks.forEachIndexed { i, t ->
                     if (i > 0) Divider()
                     TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) })
                 }
-                if (planned.isNotEmpty()) Divider()
+                if (listedTasks.isNotEmpty()) Divider()
                 AddRow(stringResource(R.string.action_add_task)) { actions.addTask(selected) }
             }
         }

@@ -76,7 +76,7 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
         Mark.Done -> {
             // "N× por semana": várias sessões no mesmo dia valem para a meta (D-029).
             if (practice != null && practice.rhythm.kind == RhythmKind.TimesPerWeek && !frozen) {
-                val count = data.liveEntries.count { it.practiceId == practice.id && it.countsOn == day }
+                val count = data.entriesOf(practice.id).count { it.countsOn == day }
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(plural(R.plurals.habit_sessions_count, count, count), style = Meraki.type.bodyStrong, color = Meraki.colors.ink, modifier = Modifier.weight(1f))
                     if (count > 1) Chip(stringResource(R.string.habit_sessions_remove), false, { repo.removeSession(practice.id, day) })

@@ -83,13 +83,14 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     // já existe na mesma composição em que a rota muda para ele.
     val data = observed.let { repo.data.value }
     var today by remember { mutableStateOf(fixedToday ?: repo.today()) }
-    var hour by remember { mutableIntStateOf(if (fixedToday != null) 10 else java.time.LocalTime.now().hour) }
+    fun clock() = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+    var nowMinute by remember { mutableIntStateOf(if (fixedToday != null) 10 * 60 else clock()) }
     if (fixedToday == null) {
         // Ao voltar para o app: a data de agora e o encerramento dos dias que terminaram.
         LifecycleResumeEffect(Unit) {
             repo.closeDays()
             today = repo.today()
-            hour = java.time.LocalTime.now().hour
+            nowMinute = clock()
             onPauseOrDispose { }
         }
         // Com o app aberto, o dia vira sozinho: espera até a próxima virada (revendo a cada
@@ -98,7 +99,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             while (true) {
                 val wait = java.time.Duration.between(java.time.Instant.now(), repo.nextDayStart()).toMillis()
                 kotlinx.coroutines.delay(wait.coerceIn(1_000, 60_000))
-                hour = java.time.LocalTime.now().hour // o céu da faixa acompanha a hora
+                nowMinute = clock() // o céu da faixa e a linha do tempo acompanham a hora
                 val now = repo.today()
                 if (now != today) {
                     repo.closeDays()
@@ -165,6 +166,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openSettings() { route = ROUTE_SETTINGS }
         override fun openBackup() { route = ROUTE_SETTINGS_PAGE + SettingsPage.Backup.name }
+        override fun setTimeline(on: Boolean) = repo.updateSettings { it.copy(todayTimeline = on) }
         override fun snoozeBackup() = repo.updateSettings { it.copy(backupSnoozedUntil = today.plusDays(app.meraki.core.model.BackupReminder.SNOOZE_DAYS)) }
         override fun addTask(day: LocalDate) { sheet = Sheet.Capture(CaptureTab.Task, date = day) }
         override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
@@ -192,7 +194,9 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
         override fun markPractice(id: String, day: LocalDate) { sheet = Sheet.Mark(practiceId = id, day = day) }
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openEntry(id: String) { sheet = Sheet.EditEntry(id) }
-        override fun addTask(projectId: String?) { sheet = Sheet.Capture(CaptureTab.Task, projectId = projectId, date = null) }
+        override fun addTask(projectId: String?, sectionId: String?) { sheet = Sheet.Capture(CaptureTab.Task, projectId = projectId, date = null, sectionId = sectionId) }
+        override fun openSection(projectId: String, sectionId: String?) { sheet = Sheet.Section(projectId, sectionId) }
+        override fun finishSection(projectId: String, section: app.meraki.core.model.Section, today: LocalDate) = repo.saveSection(projectId, section.id, section.name, today)
         override fun addPractice(projectId: String) { sheet = Sheet.Capture(CaptureTab.Practice, projectId = projectId) }
         override fun addNote(projectId: String) { sheet = Sheet.Capture(CaptureTab.Note, projectId = projectId) }
         override fun openGoal(projectId: String, goalId: String?) { sheet = Sheet.Goal(projectId, goalId) }
@@ -226,7 +230,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             route == ROUTE_INBOX -> ProjectScreen(data, null, today, projectActions)
             route.startsWith(ROUTE_PROJECT) -> ProjectScreen(data, route.removePrefix(ROUTE_PROJECT), today, projectActions)
             else -> when (tab) {
-                Destination.Today -> TodayScreen(data, today, selectedDay, { selectedDay = it }, todayActions, hour)
+                Destination.Today -> TodayScreen(data, today, selectedDay, { selectedDay = it }, todayActions, nowMinute)
                 Destination.Projects -> ProjectsScreen(
                     data, today,
                     onOpenProject = { route = ROUTE_PROJECT + it },
@@ -261,7 +265,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                     .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.l),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MerakiNavBar(tab, { tab = it }, Modifier.weight(1f))
+                Box(Modifier.weight(1f)) { app.meraki.ui.common.CapFontScale(1.1f) { MerakiNavBar(tab, { tab = it }, Modifier.fillMaxWidth()) } }
                 Spacer(Modifier.width(10.dp))
                 val addLabel = stringResource(R.string.action_add)
                 val brand = Meraki.colors.brand

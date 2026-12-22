@@ -101,10 +101,10 @@ object Progress {
     }
 
     private fun explicitMiss(data: MerakiData, practiceId: String, day: LocalDate) =
-        data.misses.any { it.deletedAt == null && !it.dismissed && it.practiceId == practiceId && it.day == day }
+        data.missesOf(practiceId).any { !it.dismissed && it.day == day }
 
     private fun dismissedMiss(data: MerakiData, practiceId: String, day: LocalDate) =
-        data.misses.any { it.deletedAt == null && it.dismissed && it.practiceId == practiceId && it.day == day }
+        data.missesOf(practiceId).any { it.dismissed && it.day == day }
 
     /**
      * Uma prática na semana de [weekStart], vista em [today] (a data de corte é hoje, ou o fim da
@@ -136,7 +136,7 @@ object Progress {
             val item = r.practices.firstOrNull { it.id == p.id && it.mode == RespiteMode.Minimum } ?: return@mapNotNull null
             val from = maxOf(r.from, p.startDate)
             if (from.isAfter(r.last) || generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(r.last) }.any { !data.isRunning(p, it) }) return@mapNotNull null
-            val sessions = data.liveEntries.count { it.practiceId == p.id && !it.countsOn.isBefore(r.from) && !it.countsOn.isAfter(minOf(today, r.last)) }
+            val sessions = data.entriesOf(p.id).count { !it.countsOn.isBefore(r.from) && !it.countsOn.isAfter(minOf(today, r.last)) }
             val target = Respites.lightTarget(r, p, item.times)
             val done = min(target, sessions)
             if (r.endedEarly) {
@@ -173,10 +173,10 @@ object Progress {
         val activeDays = probe.count { data.isRunning(p, it) }
         val allActive = activeDays == probe.size
         // sessões feitas na rega mínima antiga contam lá, não aqui
-        val entries = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(cut) && !Respites.oldMinimum(data, p.id, it.countsOn) }
+        val entries = data.entriesOf(p.id).filter { !it.countsOn.isBefore(from) && !it.countsOn.isAfter(cut) && !Respites.oldMinimum(data, p.id, it.countsOn) }
         return when (p.rhythm.kind) {
             RhythmKind.Daily, RhythmKind.Weekdays -> {
-                val sessionDays = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(from) && !it.countsOn.isAfter(end) }
+                val sessionDays = data.entriesOf(p.id).filter { !it.countsOn.isBefore(from) && !it.countsOn.isAfter(end) }
                     .map { it.countsOn }.toSet()
                 val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }
                 val counted = days.filter { d ->
@@ -220,10 +220,10 @@ object Progress {
         val cut = minOf(today, end)
         val inWeek = { d: LocalDate? -> d != null && !d.isBefore(weekStart) && !d.isAfter(end) }
         val planned = t.plannedDate?.takeIf { inWeek(it) }
-        val missDay = data.misses.firstOrNull { it.taskId == t.id && it.deletedAt == null && !it.dismissed && inWeek(it.day) && !it.day.isAfter(today) }?.day
+        val missDay = data.missesOfTask(t.id).firstOrNull { !it.dismissed && inWeek(it.day) && !it.day.isAfter(today) }?.day
         if (planned == null && missDay == null) return null
         if (planned != null && missDay == null && (data.skippedTask(t.id, planned) ||
-                data.misses.any { it.taskId == t.id && it.deletedAt == null && it.dismissed && it.day == planned })) return null
+                data.missesOfTask(t.id).any { it.dismissed && it.day == planned })) return null
         val dueDay = planned ?: missDay!!
         if (!data.isRunning(t, dueDay)) return null   // D-048: vale o projeto do dia devido, não o de hoje
         val doneInTime = t.doneDay != null && !t.doneDay.isAfter(cut)
@@ -235,9 +235,10 @@ object Progress {
         return Tally(1.0, done, due, lost)
     }
 
-    fun items(data: MerakiData, weekStart: LocalDate, today: LocalDate): List<WeekItem> =
+    fun items(data: MerakiData, weekStart: LocalDate, today: LocalDate): List<WeekItem> = data.weekItems(weekStart, today) {
         data.livePractices.mapNotNull { p -> practice(data, p, weekStart, today)?.let { WeekItem(ItemKind.Practice, p.id, data.areaIdOf(p), p.projectId, it) } } +
             data.liveTasks.mapNotNull { t -> task(data, t, weekStart, today)?.let { WeekItem(ItemKind.Task, t.id, data.areaIdOf(t), t.projectId, it) } }
+    }
 
     fun week(data: MerakiData, anyDay: LocalDate, today: LocalDate): WeekProgress {
         val ws = data.weekStart(anyDay)

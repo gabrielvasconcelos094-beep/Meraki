@@ -16,8 +16,8 @@ object Week {
     /** Marca de um dia na grade de uma prática. */
     fun mark(data: MerakiData, current: Practice, day: LocalDate, today: LocalDate): DayMark {
         val practice = data.asOf(current, data.weekStart(day), today)
-        val done = data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day }
-        val missed = data.misses.any { it.deletedAt == null && it.practiceId == practice.id && it.day == day && !it.dismissed }
+        val done = data.entriesOf(practice.id).any { it.countsOn == day }
+        val missed = data.missesOf(practice.id).any { it.day == day && !it.dismissed }
         val skipped = data.skipped(practice.id, day)
         val rest = Respites.modeOf(data, practice.id, day)
         return when {
@@ -124,16 +124,14 @@ object DayClose {
         if (to.isBefore(from)) return emptyList()
         val out = mutableListOf<Pending>()
         val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.toList()
-        val entries = data.liveEntries
-        val misses = data.misses.filter { it.deletedAt == null }
         val today = to.plusDays(1)
         data.livePractices.forEach { practice ->
             days.forEach { d ->
                 val p = data.asOf(practice, data.weekStart(d), today)
                 if (p.rhythm.kind != RhythmKind.TimesPerWeek) {
                     val owed = !d.isBefore(p.startDate) && data.isCharged(p, d) && p.rhythm.isScheduledOn(d) &&
-                        entries.none { it.practiceId == p.id && it.countsOn == d } &&
-                        misses.none { it.practiceId == p.id && it.day == d } &&
+                        data.entriesOf(p.id).none { it.countsOn == d } &&
+                        data.missesOf(p.id).none { it.day == d } &&
                         !data.skipped(p.id, d)
                     if (owed) out += Pending(d, practiceId = p.id)
                 }
@@ -144,8 +142,8 @@ object DayClose {
                     val goal = Progress.chargedWeeklyTarget(data, p, ws)
                     if (goal <= 0) return@forEach
                     fun counts(day: LocalDate) = !day.isBefore(ws) && !day.isAfter(last) && !Respites.oldMinimum(data, p.id, day)
-                    val done = entries.count { it.practiceId == p.id && counts(it.countsOn) }
-                    val marked = misses.count { it.practiceId == p.id && counts(it.day) }
+                    val done = data.entriesOf(p.id).count { counts(it.countsOn) }
+                    val marked = data.missesOf(p.id).count { counts(it.day) }
                     repeat((goal - done - marked).coerceAtLeast(0)) { out += Pending(last, practiceId = p.id, closed = true) }
                 }
             }
@@ -153,7 +151,7 @@ object DayClose {
         data.liveTasks.filter { !it.isDone }.forEach { t ->
             val d = t.plannedDate ?: return@forEach
             if (d.isBefore(from) || d.isAfter(to) || !data.isCharged(t, d)) return@forEach
-            if (misses.none { it.taskId == t.id && it.day == d } && !data.skippedTask(t.id, d)) out += Pending(d, taskId = t.id)
+            if (data.missesOfTask(t.id).none { it.day == d } && !data.skippedTask(t.id, d)) out += Pending(d, taskId = t.id)
         }
         return out
     }
@@ -186,10 +184,10 @@ enum class Mark { Done, Missed, Neutral }
 /** Leitura do estado registrado de uma prática ou atividade num dia. */
 object Records {
     fun practice(data: MerakiData, practiceId: String, day: LocalDate): Mark? = when {
-        data.liveEntries.any { it.practiceId == practiceId && it.countsOn == day } -> Mark.Done
-        data.misses.any { it.deletedAt == null && it.practiceId == practiceId && it.day == day && it.resolvedOn == null && !it.dismissed } -> Mark.Missed
+        data.entriesOf(practiceId).any { it.countsOn == day } -> Mark.Done
+        data.missesOf(practiceId).any { it.day == day && it.resolvedOn == null && !it.dismissed } -> Mark.Missed
         data.skipped(practiceId, day) -> Mark.Neutral
-        data.misses.any { it.deletedAt == null && it.practiceId == practiceId && it.day == day && it.dismissed } -> Mark.Neutral
+        data.missesOf(practiceId).any { it.day == day && it.dismissed } -> Mark.Neutral
         else -> null
     }
 
@@ -198,9 +196,9 @@ object Records {
 
     fun task(data: MerakiData, task: Task, day: LocalDate): Mark? = when {
         task.isDone -> Mark.Done
-        data.misses.any { it.deletedAt == null && it.taskId == task.id && it.isOpen } -> Mark.Missed
+        data.missesOfTask(task.id).any { it.isOpen } -> Mark.Missed
         data.skippedTask(task.id, day) -> Mark.Neutral
-        data.misses.any { it.deletedAt == null && it.taskId == task.id && it.day == day && it.dismissed } -> Mark.Neutral
+        data.missesOfTask(task.id).any { it.day == day && it.dismissed } -> Mark.Neutral
         else -> null
     }
 }

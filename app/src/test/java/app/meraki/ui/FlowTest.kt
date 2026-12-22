@@ -369,7 +369,7 @@ class FlowTest {
         compose.onNodeWithContentDescription("Adicionar").performClick()
         compose.onNodeWithText("PRAZO").assertDoesNotExist()
         compose.onNode(hasSetTextAction() and hasText("O que precisa ser feito?")).performTextInput("Relatório")
-        compose.onNodeWithText("Mais opções: prazo e notas").performScrollTo().performClick()
+        compose.onNodeWithText("Mais opções: prazo, notas, checklist").performScrollTo().performClick()
         compose.onNodeWithText("PRAZO").assertExists()
         compose.onAllNodes(hasSetTextAction())[1].performTextInput("Levar os anexos")
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
@@ -385,5 +385,99 @@ class FlowTest {
         compose.onNodeWithText("Mais opções: abreviação e cor").assertExists()
         compose.onNodeWithText("Salvar").performScrollTo().performClick()
         assertEquals("YOGA", repo.data.value.livePractices.single().abbr)
+    }
+
+    /** Editar só o título não pode apagar o que os outros campos guardam. */
+    @Test fun editingTheTitleKeepsReminderSectionAndChecklist() {
+        val repo = start()
+        repo.saveProject(null) { it.copy(name = "Livro") }
+        val project = repo.data.value.liveProjects.single().id
+        repo.saveSection(project, null, "Rascunho")
+        val section = repo.data.value.project(project)!!.sections.single().id
+        val steps = listOf(app.meraki.core.model.ChecklistItem("Abrir", true), app.meraki.core.model.ChecklistItem("Fechar"))
+        repo.saveTask(null) { it.copy(title = "Capítulo", projectId = project, plannedDate = SampleData.today, startMinute = 600, remindBefore = 10, sectionId = section, checklist = steps) }
+        repo.savePractice(null) { it.copy(title = "Escrita", rhythm = app.meraki.core.model.Rhythm(app.meraki.core.model.RhythmKind.Weekdays, days = setOf(1, 2)), slots = listOf(app.meraki.core.model.Slot(2, 600, 60)), startDate = SampleData.today, remindBefore = 30, remindAt = 1200) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Capítulo").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Capítulo")).performTextReplacement("Capítulo 1")
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        compose.waitForIdle()
+        val t = repo.data.value.liveTasks.single()
+        assertEquals(listOf("Capítulo 1", 10, section, steps), listOf(t.title, t.remindBefore, t.sectionId, t.checklist))
+        val p = repo.data.value.livePractices.single()
+        repo.savePractice(p) { it.copy(title = "Escrever") }
+        assertEquals(30 to 1200, repo.data.value.livePractices.single().let { it.remindBefore to it.remindAt })
+        // outro projeto, outra etapa: a seção não acompanha
+        repo.saveProject(null) { it.copy(name = "Outro") }
+        val other = repo.data.value.liveProjects.first { it.name == "Outro" }.id
+        repo.saveTask(repo.data.value.liveTasks.single()) { it.copy(projectId = other) }
+        assertEquals(null, repo.data.value.liveTasks.single().sectionId)
+    }
+
+    @Test fun editingThePracticeFormKeepsItsReminders() {
+        val repo = start()
+        repo.savePractice(null) { it.copy(title = "Escrita", rhythm = app.meraki.core.model.Rhythm(app.meraki.core.model.RhythmKind.Weekdays, days = setOf(1, 2)), slots = listOf(app.meraki.core.model.Slot(2, 600, 60)), startDate = SampleData.today, remindBefore = 30, remindAt = 1200) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Escrita").performClick()
+        compose.waitForIdle()
+        if (compose.onAllNodes(hasSetTextAction() and hasText("Escrita")).fetchSemanticsNodes().isEmpty()) { compose.onNodeWithText("Editar", substring = true).performScrollTo().performClick(); compose.waitForIdle() }
+        compose.onNode(hasSetTextAction() and hasText("Escrita")).performTextReplacement("Escrever")
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        compose.waitForIdle()
+        val p = repo.data.value.livePractices.single()
+        assertEquals(listOf("Escrever", 30, 1200), listOf(p.title, p.remindBefore, p.remindAt))
+    }
+
+    @Test fun checklistFromTheForm() {
+        val repo = start()
+        repo.saveTask(null) { it.copy(title = "Mala", plannedDate = SampleData.today) }
+        compose.onNodeWithText("Mala").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Novo passo")).performScrollTo().performTextInput("Meias")
+        compose.onNodeWithContentDescription("Adicionar passo").performScrollTo().performClick()
+        // o segundo fica escrito sem tocar em adicionar, e entra do mesmo jeito
+        compose.onNode(hasSetTextAction() and hasText("Novo passo")).performScrollTo().performTextInput("Livro")
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("Meias", "Livro"), repo.data.value.liveTasks.single().checklist.map { it.text })
+        compose.onNodeWithText("0 de 2 passos", substring = true).assertExists()
+        // riscar um passo vale na hora
+        compose.onNodeWithText("Mala").performClick()
+        compose.onNodeWithContentDescription("Passo: Meias").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(true, false), repo.data.value.liveTasks.single().checklist.map { it.done })
+    }
+
+    @Test fun sectionsGroupTheProjectAndDeletingOneKeepsTheTasks() {
+        val repo = start()
+        repo.saveProject(null) { it.copy(name = "Livro") }
+        val project = repo.data.value.liveProjects.single().id
+        listOf("Pesquisa", "Rascunho").forEach { repo.saveSection(project, null, it) }
+        val (first, second) = repo.data.value.project(project)!!.sections
+        repo.saveTask(null) { it.copy(title = "Ler fontes", projectId = project, sectionId = first.id) }
+        repo.moveSection(project, second.id, -1)
+        assertEquals(listOf("Rascunho", "Pesquisa"), repo.data.value.project(project)!!.sections.map { it.name })
+        repo.moveSection(project, second.id, -1) // já é a primeira
+        assertEquals("Rascunho", repo.data.value.project(project)!!.sections.first().name)
+        repo.deleteSection(project, first.id)
+        assertEquals(null, repo.data.value.liveTasks.single().sectionId)
+        repo.undoDelete()
+        assertEquals(first.id, repo.data.value.liveTasks.single().sectionId)
+    }
+
+    @Test fun timelineShowsTheHoursAndKeepsTheRestInTheList() {
+        val repo = start()
+        repo.saveTask(null) { it.copy(title = "Reunião", plannedDate = SampleData.today, startMinute = 840, durationMinutes = 30) }
+        repo.saveTask(null) { it.copy(title = "Dentista", plannedDate = SampleData.today) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Linha do tempo").performClick()
+        compose.waitForIdle()
+        assertTrue(repo.data.value.settings.todayTimeline)
+        compose.onNodeWithText("14:00–14:30").assertExists()
+        compose.onNodeWithContentDescription("Agora, 10:00").assertExists()
+        compose.onAllNodesWithText("Reunião").assertCountEquals(1)
+        compose.onNodeWithText("Dentista").assertExists()
+        compose.onNodeWithContentDescription("Registrar Reunião").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Feito").performClick()
+        assertEquals(1, repo.data.value.liveEntries.size)
     }
 }

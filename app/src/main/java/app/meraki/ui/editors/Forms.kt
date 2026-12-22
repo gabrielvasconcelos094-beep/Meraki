@@ -32,7 +32,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 @Composable
-private fun FormButtons(saveEnabled: Boolean, onSave: () -> Unit, onDelete: (() -> Unit)?) {
+internal fun FormButtons(saveEnabled: Boolean, onSave: () -> Unit, onDelete: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (onDelete != null) {
             var confirm by remember { mutableStateOf(false) }
@@ -88,7 +88,7 @@ fun ProjectChooser(data: MerakiData, value: String?, onChange: (String?) -> Unit
 }
 
 @Composable
-fun TaskForm(data: MerakiData, initial: Task?, defaultProjectId: String?, defaultDate: LocalDate?, today: LocalDate, onSave: (Task) -> Unit, onDelete: (() -> Unit)?) {
+fun TaskForm(data: MerakiData, initial: Task?, defaultProjectId: String?, defaultDate: LocalDate?, today: LocalDate, onSave: (Task) -> Unit, onDelete: (() -> Unit)?, defaultSectionId: String? = null, onCheck: (List<ChecklistItem>) -> Unit = {}) {
     var title by rememberSaveable { mutableStateOf(initial?.title ?: "") }
     var notes by rememberSaveable { mutableStateOf(initial?.notes ?: "") }
     var projectId by rememberSaveable { mutableStateOf(initial?.projectId ?: defaultProjectId) }
@@ -96,25 +96,53 @@ fun TaskForm(data: MerakiData, initial: Task?, defaultProjectId: String?, defaul
     var deadline by rememberSaveable { mutableStateOf(initial?.deadline) }
     var start by rememberSaveable { mutableStateOf(initial?.startMinute) }
     var duration by rememberSaveable { mutableIntStateOf(initial?.durationMinutes ?: 60) }
-    TrackChanges("task", listOf(title, notes, projectId, planned, deadline, start, duration))
+    var sectionId by rememberSaveable { mutableStateOf(initial?.sectionId ?: defaultSectionId) }
+    var remind by rememberSaveable { mutableStateOf(initial?.remindBefore) }
+    var steps by rememberSaveable(stateSaver = jsonSaver<List<ChecklistItem>>()) { mutableStateOf(initial?.checklist ?: emptyList()) }
+    var newStep by rememberSaveable { mutableStateOf("") }
+    TrackChanges("task", listOf(title, notes, projectId, planned, deadline, start, duration, sectionId, remind, steps.map { it.text }, newStep))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(title, { title = it }, stringResource(R.string.task_title_hint), style = Meraki.type.reading)
         FieldLabel(stringResource(R.string.field_project))
-        ProjectChooser(data, projectId, { projectId = it }, stringResource(R.string.inbox_title))
+        ProjectChooser(data, projectId, { if (it != projectId) sectionId = null; projectId = it }, stringResource(R.string.inbox_title))
+        val sections = data.project(projectId)?.sections.orEmpty()
+        if (sections.isNotEmpty()) {
+            FieldLabel(stringResource(R.string.field_section))
+            ChipRow {
+                Chip(stringResource(R.string.section_none), sections.none { it.id == sectionId }, { sectionId = null })
+                sections.filter { it.completedOn == null || it.id == sectionId }.forEach { s -> Chip(s.name, sectionId == s.id, { sectionId = s.id }) }
+            }
+        }
         FieldLabel(stringResource(R.string.field_planned))
         DateChooser(planned, { planned = it }, today, stringResource(R.string.date_none))
         if (planned != null) {
             FieldLabel(stringResource(R.string.field_time))
             TimeChooser(start, duration, { start = it }, { duration = it })
+            if (start != null) {
+                FieldLabel(stringResource(R.string.field_reminder))
+                BeforeChooser(remind) { remind = it }
+            }
         }
-        MoreOptions(stringResource(R.string.more_task), startOpen = initial?.deadline != null || !initial?.notes.isNullOrBlank()) {
+        if (initial != null) {
+            FieldLabel(stringResource(R.string.field_checklist))
+            ChecklistEditor(steps, newStep, { newStep = it }, { steps = it }, { steps = it; onCheck(it) })
+        }
+        MoreOptions(stringResource(if (initial == null) R.string.more_task else R.string.more_task_edit), startOpen = initial?.deadline != null || !initial?.notes.isNullOrBlank()) {
             FieldLabel(stringResource(R.string.field_deadline))
             DateChooser(deadline, { deadline = it }, today, stringResource(R.string.deadline_none), quick = emptyList())
             FieldLabel(stringResource(R.string.field_notes))
             MerakiTextField(notes, { notes = it }, stringResource(R.string.notes_hint), minLines = 2)
+            if (initial == null) {
+                FieldLabel(stringResource(R.string.field_checklist))
+                ChecklistEditor(steps, newStep, { newStep = it }, { steps = it }, { steps = it })
+            }
         }
         FormButtons(title.isNotBlank(), {
-            onSave(Task(id = "", title = title.trim(), projectId = projectId, notes = notes.trim(), plannedDate = planned, deadline = deadline, startMinute = start.takeIf { planned != null }, durationMinutes = duration, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
+            onSave(Task(id = "", title = title.trim(), projectId = projectId, notes = notes.trim(), plannedDate = planned, deadline = deadline, startMinute = start.takeIf { planned != null }, durationMinutes = duration,
+                sectionId = sectionId, remindBefore = remind.takeIf { planned != null && start != null },
+                // um passo escrito e não adicionado entra também: ninguém perde o que digitou
+                checklist = (steps + ChecklistItem(newStep)).map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() },
+                createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         }, onDelete)
     }
 }
@@ -264,7 +292,9 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
     var areaId by rememberSaveable { mutableStateOf(initial?.areaId ?: data.project(defaultProjectId)?.areaId) }
     var abbr by rememberSaveable { mutableStateOf(initial?.abbr ?: "") }
     var slots by rememberSaveable(stateSaver = jsonSaver<List<Slot>>()) { mutableStateOf(initial?.slots ?: emptyList()) }
-    TrackChanges("practice", listOf(title, projectId, colorKey, kind, times, days.sorted(), paused, areaId, abbr, slots))
+    var remindBefore by rememberSaveable { mutableStateOf(initial?.remindBefore) }
+    var remindAt by rememberSaveable { mutableStateOf(initial?.remindAt) }
+    TrackChanges("practice", listOf(title, projectId, colorKey, kind, times, days.sorted(), paused, areaId, abbr, slots, remindBefore, remindAt))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(title, { title = it }, stringResource(R.string.practice_title_hint), style = Meraki.type.reading, singleLine = true)
         FieldLabel(stringResource(R.string.field_rhythm))
@@ -288,6 +318,14 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
             Text(stringResource(R.string.slots_need_days), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         } else {
             SlotsEditor(if (kind == RhythmKind.Daily) (1..7).toSet() else days, slots) { slots = it }
+        }
+        val used = when (kind) { RhythmKind.TimesPerWeek -> emptySet(); RhythmKind.Daily -> (1..7).toSet(); RhythmKind.Weekdays -> days }
+        val timed = used.count { d -> slots.any { it.day == d } }
+        FieldLabel(stringResource(R.string.field_reminder))
+        if (timed > 0) BeforeChooser(remindBefore) { remindBefore = it }
+        if (timed == 0 || timed < used.size) {
+            if (timed > 0) Text(stringResource(R.string.remind_untimed), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+            HourChooser(remindAt) { remindAt = it }
         }
         FieldLabel(stringResource(R.string.field_project))
         ProjectChooser(data, projectId, { projectId = it }, stringResource(R.string.project_none))
@@ -325,6 +363,7 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
                         RhythmKind.Daily -> slots
                         RhythmKind.Weekdays -> slots.filter { it.day in days }
                     },
+                    remindBefore = remindBefore.takeIf { timed > 0 }, remindAt = remindAt.takeIf { timed == 0 || timed < used.size },
                     createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH,
                 ),
             )

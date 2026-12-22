@@ -474,9 +474,9 @@ private fun TagManager(data: MerakiData, repo: MerakiRepository) {
                         Text(t.name, style = Meraki.type.body, color = Meraki.colors.ink)
                         Text(plural(R.plurals.settings_tags_count, uses, uses), style = Meraki.type.caption, color = Meraki.colors.ink3)
                     }
-                    IconTile(PixelIcons.Edit, stringResource(R.string.action_edit) + " " + t.name, { editing = t.id; name = t.name }, size = 36.dp, tint = Meraki.colors.ink2)
+                    IconTile(PixelIcons.Edit, stringResource(R.string.action_edit) + " " + t.name, { editing = t.id; name = t.name }, size = 40.dp, tint = Meraki.colors.ink2)
                     Spacer(Modifier.width(8.dp))
-                    IconTile(PixelIcons.Delete, stringResource(R.string.action_delete) + " " + t.name, { repo.deleteTag(t.id) }, size = 36.dp, tint = Meraki.colors.ink2)
+                    IconTile(PixelIcons.Delete, stringResource(R.string.action_delete) + " " + t.name, { repo.deleteTag(t.id) }, size = 40.dp, tint = Meraki.colors.ink2)
                 }
             }
         }

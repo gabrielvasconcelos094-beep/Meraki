@@ -38,7 +38,7 @@ import java.time.LocalDate
 /** O que está aberto na folha inferior. */
 @Serializable
 sealed interface Sheet {
-    @Serializable data class Capture(val tab: CaptureTab = CaptureTab.Task, val projectId: String? = null, @Serializable(LocalDateSerializer::class) val date: LocalDate? = null, val areaId: String? = null) : Sheet
+    @Serializable data class Capture(val tab: CaptureTab = CaptureTab.Task, val projectId: String? = null, @Serializable(LocalDateSerializer::class) val date: LocalDate? = null, val areaId: String? = null, val sectionId: String? = null) : Sheet
     @Serializable data class EditTask(val id: String) : Sheet
     @Serializable data class EditProject(val id: String) : Sheet
     @Serializable data class EditPractice(val id: String) : Sheet
@@ -52,6 +52,8 @@ sealed interface Sheet {
     @Serializable data class Plant(val areaId: String) : Sheet
     /** Uma meta de um projeto (nova, com [goalId] nulo). */
     @Serializable data class Goal(val projectId: String, val goalId: String? = null) : Sheet
+    /** Uma seção de um projeto (nova, com [sectionId] nulo). */
+    @Serializable data class Section(val projectId: String, val sectionId: String? = null) : Sheet
     @Serializable data object Guide : Sheet
     /** Como são calculadas as porcentagens (Ajustes › Sobre). */
     @Serializable data object Percent : Sheet
@@ -112,7 +114,10 @@ fun EditorSheet(
                     TaskForm(data, task, null, null, today, { v ->
                         repo.saveTask(task) { it.fromForm(v) }
                         onClose()
-                    }, { repo.deleteTask(task.id); onClose() })
+                    }, { repo.deleteTask(task.id); onClose() }, onCheck = { steps ->
+                        // riscar um passo já vale na hora, sem precisar salvar o resto
+                        repo.saveTask(task) { t -> if (t.checklist.map { it.text } == steps.map { it.text }) t.copy(checklist = steps) else t }
+                    })
                 }
                 is Sheet.EditProject -> data.liveProjects.firstOrNull { it.id == sheet.id }?.let { project ->
                     Heading(stringResource(R.string.sheet_edit_project))
@@ -156,6 +161,18 @@ fun EditorSheet(
                     Text(project.name, style = Meraki.type.support, color = Meraki.colors.ink2)
                     GoalForm(goal, today, { g -> repo.saveGoal(project.id, g); onClose() }, goal?.let { g -> { repo.deleteGoal(project.id, g.id); onClose() } }, data.settings.weekStartsOn)
                 }
+                is Sheet.Section -> data.project(sheet.projectId)?.let { project ->
+                    val section = project.sections.firstOrNull { it.id == sheet.sectionId }
+                    if (section == null && sheet.sectionId != null) return@let
+                    Heading(stringResource(if (section == null) R.string.sheet_new_section else R.string.sheet_edit_section))
+                    Text(project.name, style = Meraki.type.support, color = Meraki.colors.ink2)
+                    SectionForm(
+                        project, section, today,
+                        onSave = { name, done -> repo.saveSection(project.id, section?.id, name, done); onClose() },
+                        onMove = { by -> section?.let { repo.moveSection(project.id, it.id, by) } },
+                        onDelete = section?.let { s -> { repo.deleteSection(project.id, s.id); onClose() } },
+                    )
+                }
                 is Sheet.Plant -> data.area(sheet.areaId)?.let { area ->
                     PlantContent(area, data, today, repo, onClose, onEditArea = { onOpen(Sheet.Area(area.id)) })
                 }
@@ -171,6 +188,7 @@ fun EditorSheet(
 internal fun Task.fromForm(v: Task) = copy(
     title = v.title, projectId = v.projectId, notes = v.notes, plannedDate = v.plannedDate, deadline = v.deadline,
     startMinute = v.startMinute, durationMinutes = v.durationMinutes,
+    sectionId = v.sectionId, checklist = v.checklist, remindBefore = v.remindBefore,
 )
 
 internal fun Project.fromForm(v: Project) = copy(
@@ -180,7 +198,7 @@ internal fun Project.fromForm(v: Project) = copy(
 
 internal fun Practice.fromForm(v: Practice) = copy(
     title = v.title, projectId = v.projectId, colorKey = v.colorKey, rhythm = v.rhythm, paused = v.paused,
-    areaId = v.areaId, abbr = v.abbr, slots = v.slots,
+    areaId = v.areaId, abbr = v.abbr, slots = v.slots, remindBefore = v.remindBefore, remindAt = v.remindAt,
 )
 
 @Composable
@@ -215,7 +233,7 @@ private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiR
             TaskForm(data, null, sheet.projectId, sheet.date ?: today, today, { v ->
                 repo.saveTask(null) { it.fromForm(v) }
                 onClose()
-            }, null)
+            }, null, defaultSectionId = sheet.sectionId)
         }
         CaptureTab.Practice -> key("practice") {
             PracticeForm(data, null, sheet.projectId, { v ->

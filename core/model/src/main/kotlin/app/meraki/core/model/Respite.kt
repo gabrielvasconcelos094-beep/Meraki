@@ -136,7 +136,7 @@ object Respites {
     fun minimumStatus(data: MerakiData, p: Practice, day: LocalDate): MinimumStatus? {
         val r = covering(data, day) ?: return null
         val item = r.practices.firstOrNull { it.id == p.id && it.mode == RespiteMode.Minimum } ?: return null
-        val done = data.liveEntries.count { it.practiceId == p.id && !it.countsOn.isBefore(r.from) && !it.countsOn.isAfter(r.last) }
+        val done = data.entriesOf(p.id).count { !it.countsOn.isBefore(r.from) && !it.countsOn.isAfter(r.last) }
         val target = lightTarget(r, p, item.times)
         return MinimumStatus(min(done, target), target, r.last)
     }

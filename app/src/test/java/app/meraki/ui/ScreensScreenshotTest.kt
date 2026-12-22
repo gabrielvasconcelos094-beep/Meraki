@@ -177,6 +177,44 @@ class ScreensScreenshotTest {
     @Test fun newPracticeIllustrated() = capture(Destination.Today, dark = false, name = "registro", style = UiStyle.Illustrated) {
         compose.onAllNodesWithContentDescription("Registrar Leitura antes de dormir")[0].performClick()
     }
+    private val sectioned = SampleData.data.let { d ->
+        val sections = listOf(
+            app.meraki.core.model.Section("s1", "Qualificação"), app.meraki.core.model.Section("s2", "Escrita final"),
+            app.meraki.core.model.Section("s0", "Matrícula", completedOn = SampleData.today.minusDays(1)),
+        )
+        val steps = listOf("Ler o que já existe" to true, "Escrever o primeiro parágrafo" to true, "Pedir leitura" to false).map { app.meraki.core.model.ChecklistItem(it.first, it.second) }
+        d.copy(
+            settings = d.settings.copy(todayTimeline = true),
+            projects = d.projects.map { if (it.id == "tcc") it.copy(sections = sections) else it },
+            tasks = d.tasks.map { t ->
+                when (t.id) { "t1" -> t.copy(sectionId = "s1", checklist = steps, remindBefore = 10); "t4" -> t.copy(sectionId = "s2"); "t5" -> t.copy(sectionId = "s0"); else -> t }
+            },
+        )
+    }
+    private fun timeline(dark: Boolean, style: UiStyle) = capture(Destination.Today, dark, name = "linha-do-tempo", data = sectioned, style = style) { compose.onNodeWithText("Linha do tempo").performScrollTo() }
+    @Test fun timelineLight() = timeline(false, UiStyle.Illustrated)
+    @Test fun timelineDark() = timeline(true, UiStyle.Organic)
+    @Test fun timelinePixel() = timeline(false, UiStyle.Pixel)
+    private fun sections(dark: Boolean, style: UiStyle) = capture(Destination.Projects, dark, name = "projeto-secoes", data = sectioned, style = style) {
+        compose.onNodeWithText("Dissertação de mestrado", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Nova seção").performScrollTo()
+    }
+    @Test fun sectionsLight() = sections(false, UiStyle.Illustrated)
+    @Test fun sectionsDark() = sections(true, UiStyle.Organic)
+    @Test fun sectionsPixel() = sections(false, UiStyle.Pixel)
+    @Test fun checklistForm() = capture(Destination.Today, false, name = "checklist", data = sectioned, style = UiStyle.Illustrated) {
+        compose.onNodeWithText("Reescrever a introdução").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Salvar").performScrollTo()
+    }
+    @Test fun reminderForm() = capture(Destination.Today, true, name = "lembrete", data = sectioned) {
+        compose.onNodeWithText("Reescrever a introdução").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithText("LEMBRETE").performScrollTo()
+    }
+    @Test @Config(fontScale = 1.8f) fun timelineBigFont() = capture(Destination.Today, false, name = "letra-grande-linha", data = sectioned, style = UiStyle.Illustrated) { compose.onNodeWithText("Linha do tempo").performScrollTo() }
+    @Test @Config(fontScale = 1.8f) fun todayBigFont() = capture(Destination.Today, false, name = "letra-grande-hoje", style = UiStyle.Illustrated)
+    @Test @Config(fontScale = 1.8f) fun projectBigFont() = sections(false, UiStyle.Organic)
+
     @Test fun projectGoals() = capture(Destination.Projects, dark = false, name = "projeto-metas") {
         compose.onNodeWithText("Dissertação de mestrado", substring = true).performClick()
         compose.waitForIdle()

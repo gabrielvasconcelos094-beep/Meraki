@@ -322,7 +322,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
     val textColor = when { level == 0 -> if (selected) c.onBrand else c.ink; selected -> strong; level == 1 -> c.ink2 else -> c.ink3 }
     Row(
         modifier
-            .height(h)
+            .heightIn(min = h)
             .pixelPanel(fill, border, shadow, radius = radius, depth = if (level == 0 && Meraki.isPixel) 3.dp else 0.dp, borderWidth = if (level == 1 && selected) 2.dp else if (level == 0) 2.dp else 1.5.dp)
             .clip(panelShape(radius))
             .tapFeel(Role.RadioButton, true, onClick)
@@ -337,6 +337,17 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
         val style = if (level == 0) Meraki.type.label else Meraki.type.support
         Text(text, style = if (selected && level > 0) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else style, color = textColor)
     }
+}
+
+/**
+ * Limita o aumento da letra onde a largura é fixa (menu de baixo, sete dias lado a lado, grade de horas): acima disso as
+ * palavras se quebram ou se cortam. O resto da tela segue o tamanho escolhido no Android.
+ */
+@Composable
+fun CapFontScale(max: Float, content: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    if (d.fontScale <= max) content()
+    else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, max), content = content)
 }
 
 /**
@@ -426,6 +437,7 @@ fun MerakiTextField(
     singleLine: Boolean = false,
     minLines: Int = 1,
     number: Boolean = false,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions? = null,
 ) {
     val c = Meraki.colors
     BasicTextField(
@@ -438,7 +450,9 @@ fun MerakiTextField(
         keyboardOptions = KeyboardOptions(
             capitalization = if (number) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
             keyboardType = if (number) KeyboardType.Number else KeyboardType.Text,
+            imeAction = if (keyboardActions != null) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Unspecified,
         ),
+        keyboardActions = keyboardActions ?: androidx.compose.foundation.text.KeyboardActions.Default,
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Box(

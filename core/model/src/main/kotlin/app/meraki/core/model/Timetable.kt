@@ -54,7 +54,7 @@ object Timetable {
             val slot = p.slots.firstOrNull { it.day == day.dayOfWeek.value } ?: return@mapNotNull null
             TimeBlock(
                 day, slot.start, slot.minutes, Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), practiceId = p.id,
-                done = data.liveEntries.any { it.practiceId == p.id && it.countsOn == day }, optional = !data.isCharged(p, day),
+                done = data.entriesOf(p.id).any { it.countsOn == day }, optional = !data.isCharged(p, day),
             )
         }
         val tasks = data.liveTasks.filter { t ->
@@ -79,7 +79,7 @@ object Timetable {
             data.isRunning(p, day) && !day.isBefore(p.startDate) && p.rhythm.kind != RhythmKind.TimesPerWeek &&
                 p.rhythm.isScheduledOn(day) && p.slots.none { it.day == day.dayOfWeek.value }
         }.map { p ->
-            DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), data.liveEntries.any { it.practiceId == p.id && it.countsOn == day }, optional = !data.isCharged(p, day))
+            DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), data.entriesOf(p.id).any { it.countsOn == day }, optional = !data.isCharged(p, day))
         }
         val tasks = data.liveTasks.filter { it.startMinute == null && it.plannedDate == day }.map { t ->
             DayItem(Abbr.of(data, t), t.title, data.colorKeyOf(t), data.areaIdOf(t), t.doneAt != null, taskId = t.id, optional = Respites.tasksResting(data, t, day))
@@ -95,7 +95,7 @@ object Timetable {
         val free = if (!flexible) emptyList() else {
             val ws = data.weekStart(day)
             data.livePractices.filter { p -> data.isRunning(p, day) && !day.isBefore(p.startDate) && p.rhythm.kind == RhythmKind.TimesPerWeek }.mapNotNull { p ->
-                val week = data.liveEntries.filter { it.practiceId == p.id && !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(ws.plusDays(6)) }
+                val week = data.entriesOf(p.id).filter { !it.countsOn.isBefore(ws) && !it.countsOn.isAfter(ws.plusDays(6)) }
                 val doneToday = week.any { it.countsOn == day }
                 if (!doneToday && week.size >= p.rhythm.timesPerWeek) null
                 else DayItem(Abbr.of(data, p), p.title, data.colorKeyOf(p), data.areaIdOf(p), doneToday, optional = !data.isCharged(p, day))
@@ -137,21 +137,23 @@ data class Schedule(val blocks: List<ScheduleBlock>, val untimed: List<ScheduleI
         }
 
         /** Blocos de um dia que se cruzam ficam lado a lado: cada um com sua faixa e o total de faixas. */
-        fun lanes(day: List<ScheduleBlock>): List<Triple<ScheduleBlock, Int, Int>> {
-            val out = mutableListOf<Triple<ScheduleBlock, Int, Int>>()
-            var cluster = mutableListOf<Pair<ScheduleBlock, Int>>()
+        fun lanes(day: List<ScheduleBlock>): List<Triple<ScheduleBlock, Int, Int>> = lanes(day, { it.start }, { it.end })
+
+        fun <T> lanes(day: List<T>, start: (T) -> Int, end: (T) -> Int): List<Triple<T, Int, Int>> {
+            val out = mutableListOf<Triple<T, Int, Int>>()
+            var cluster = mutableListOf<Pair<T, Int>>()
             var clusterEnd = -1
             fun flush() {
                 val n = (cluster.maxOfOrNull { it.second } ?: -1) + 1
                 cluster.forEach { (b, l) -> out += Triple(b, l, n) }
                 cluster = mutableListOf()
             }
-            for (b in day.sortedBy { it.start }) {
-                if (b.start >= clusterEnd) { flush(); clusterEnd = b.end }
-                val used = cluster.filter { it.first.end > b.start }.map { it.second }.toSet()
+            for (b in day.sortedBy(start)) {
+                if (start(b) >= clusterEnd) { flush(); clusterEnd = end(b) }
+                val used = cluster.filter { end(it.first) > start(b) }.map { it.second }.toSet()
                 val lane = generateSequence(0) { it + 1 }.first { it !in used }
                 cluster += b to lane
-                clusterEnd = maxOf(clusterEnd, b.end)
+                clusterEnd = maxOf(clusterEnd, end(b))
             }
             flush()
             return out

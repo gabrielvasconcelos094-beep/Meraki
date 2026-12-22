@@ -49,6 +49,7 @@ object SampleData {
             entry(++n, EntryKind.Note, today.minusDays(1), "Primeira vez tocando a peça inteira sem parar.", "piano"),
         )
         MerakiData(
+            settings = Settings(lastBackupOn = today.minusDays(3)),
             areas = listOf(area("a1", "Estudos", "lavanda", 0, "ipe_amarelo"), area("a2", "Saúde", "salvia", 1, "laranjeira"), area("a3", "Música", "rosa", 2, "girassol")),
             projects = listOf(
                 project("tcc", "Dissertação de mestrado", "a1", "lavanda").copy(

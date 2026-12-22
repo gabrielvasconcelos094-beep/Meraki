@@ -240,11 +240,19 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - Terceiro estilo de aparência (D-042): paleta, contornos de tinta e cena do jardim em luz dourada. Capturas `*-ilustrado-*`.
 
+### 0.12.0 — Dados mais seguros, lembretes, seções e linha do tempo (D-061 a D-065 🟡)
+
+- ✅ Cópias automáticas no aparelho, recuperação de arquivo ilegível, aviso de gravação que falha e lembrete de backup.
+- ✅ Desfazer exclusões; formulários que não perdem o que foi escrito; Diário completo e paginado.
+- ✅ Lembretes por atividade e por prática, com "Feito" na notificação.
+- ✅ Seções nos projetos e checklist nas atividades (esquema 10).
+- ✅ Linha do tempo no Hoje; valor exato nas metas com número; letra grande e botões maiores.
+- ✅ Velocidade com anos de uso: as contas do jardim com três anos de registros intensos caíram de cerca de 5 s para menos de 0,1 s, sem mudar nenhum resultado (`SpeedTest`).
+
 ## Próximos passos
 
 - Uso real e ajustes a partir da experiência do usuário.
-- Lembretes, seções dentro de projetos.
-- Lembrete periódico de backup.
+- Aprovação das decisões ainda 🟡 (D-055 a D-065).
 
 ## Plano original (referência)
 

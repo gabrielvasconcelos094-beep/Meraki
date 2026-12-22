@@ -15,6 +15,7 @@ import app.meraki.core.model.Task
 import app.meraki.core.model.Goal
 import app.meraki.core.model.Mark
 import app.meraki.core.model.Records
+import app.meraki.core.model.Section
 import app.meraki.core.model.Skip
 import app.meraki.core.model.Tag
 import app.meraki.core.model.DayClose
@@ -228,10 +229,39 @@ class MerakiRepository(
 
     fun saveTask(task: Task?, build: (Task) -> Task) = edit { d, now ->
         if (task == null) {
-            d.copy(tasks = d.tasks + build(Task(id = newId(), title = "", createdAt = now, updatedAt = now)))
+            d.copy(tasks = d.tasks + inOwnSection(d, build(Task(id = newId(), title = "", createdAt = now, updatedAt = now))))
         } else {
-            d.copy(tasks = d.tasks.replace({ it.id == task.id }) { build(it).copy(updatedAt = now) })
+            d.copy(tasks = d.tasks.replace({ it.id == task.id }) { inOwnSection(d, build(it)).copy(updatedAt = now) })
         }
+    }
+
+    /** Uma seção é de um projeto só: quem muda de projeto sai dela. */
+    private fun inOwnSection(d: MerakiData, t: Task): Task =
+        if (t.sectionId == null || d.project(t.projectId)?.sections?.any { it.id == t.sectionId } == true) t else t.copy(sectionId = null)
+
+    // Seções (D-064)
+
+    private fun editSections(projectId: String, change: (List<Section>) -> List<Section>) = edit { d, now ->
+        d.copy(projects = d.projects.replace({ it.id == projectId }) { it.copy(sections = change(it.sections), updatedAt = now) })
+    }
+
+    /** Cria (sem id, no fim da lista) ou altera uma seção. */
+    fun saveSection(projectId: String, id: String?, name: String, completedOn: LocalDate? = null) = editSections(projectId) { list ->
+        if (id == null) list + Section(newId(), name) else list.replace({ it.id == id }) { it.copy(name = name, completedOn = completedOn) }
+    }
+
+    fun moveSection(projectId: String, id: String, by: Int) = editSections(projectId) { list ->
+        val i = list.indexOfFirst { it.id == id }
+        val to = i + by
+        if (i < 0 || to !in list.indices) list else list.toMutableList().apply { add(to, removeAt(i)) }
+    }
+
+    /** A seção sai; as atividades dela continuam no projeto. */
+    fun deleteSection(projectId: String, id: String) = deleting(Deleted.Section) { d, now ->
+        d.copy(
+            projects = d.projects.replace({ it.id == projectId }) { p -> p.copy(sections = p.sections.filter { it.id != id }, updatedAt = now) },
+            tasks = d.tasks.replace({ it.sectionId == id }) { it.copy(sectionId = null, updatedAt = now) },
+        )
     }
 
     /** A atividade sai, com suas faltas abertas e dias neutros (senão ficariam órfãos na reposição). */

@@ -18,6 +18,8 @@ import java.time.ZoneOffset
  * - 8 → 9: o mínimo da semana (D-057) só conta semanas a partir da atual, então nenhuma planta muda de saúde ao atualizar;
  *   um pousio em curso ou marcado passa às regras novas (D-055: tudo opcional); quem vem de antes dos estilos visuais
  *   continua no orgânico, que era o padrão de então (D-058).
+ * - 9 → 10: nada a converter; seções, checklist e lembretes nascem vazios. O número sobe para uma versão anterior recusar o
+ *   backup em vez de abri-lo e perder esses campos.
  * - 6 → 7: o foco padrão passa de 25 a 30 min; quem ainda estava nos 25 do padrão antigo vai para 30 (o 25 continua à escolha).
  */
 object Migrations {

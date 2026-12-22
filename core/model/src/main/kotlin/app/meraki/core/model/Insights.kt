@@ -86,8 +86,8 @@ object Schedules {
      * pertence ao horário de antes: a mudança só vale a partir de amanhã (nunca reescreve um dia já decidido).
      */
     fun effectiveFrom(data: MerakiData, practiceId: String, today: LocalDate): LocalDate {
-        val decided = data.liveEntries.any { it.practiceId == practiceId && it.countsOn == today } ||
-            data.misses.any { it.deletedAt == null && it.practiceId == practiceId && it.day == today }
+        val decided = data.entriesOf(practiceId).any { it.countsOn == today } ||
+            data.missesOf(practiceId).any { it.day == today }
         return if (decided) today.plusDays(1) else today
     }
 
@@ -129,7 +129,7 @@ object Insights {
         val out = mutableListOf<Occurrence>()
         val tagsOf = { m: Miss? -> m?.tagIds.orEmpty() }
         for (p in data.livePractices) {
-            val entries = data.liveEntries.filter { it.practiceId == p.id }
+            val entries = data.entriesOf(p.id)
             val sessionDays = entries.map { it.countsOn }.toSet()
             val history = Schedules.records(data, p.id)
             var d = maxOf(from, p.startDate)
@@ -139,7 +139,7 @@ object Insights {
                 if (data.weekStart(d) != week) { week = data.weekStart(d); rhythm = data.asOf(p, week, today).rhythm }
                 if (rhythm.kind != RhythmKind.TimesPerWeek && rhythm.isScheduledOn(d) && data.isCharged(p, d)) {
                     val has = d in sessionDays
-                    val dismissed = data.misses.any { it.deletedAt == null && it.dismissed && it.practiceId == p.id && it.day == d }
+                    val dismissed = data.missesOf(p.id).any { it.dismissed && it.day == d }
                     if (has || !(data.skipped(p.id, d) || dismissed)) {
                         val miss = data.misses.lastOrNull { it.deletedAt == null && !it.dismissed && it.practiceId == p.id && it.day == d }
                         val weekClosed = data.weekEnd(d).isBefore(today)

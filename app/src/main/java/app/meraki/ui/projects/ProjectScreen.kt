@@ -31,7 +31,9 @@ interface ProjectActions {
     fun markPractice(id: String, day: LocalDate)
     fun openPractice(id: String)
     fun openEntry(id: String)
-    fun addTask(projectId: String?)
+    fun addTask(projectId: String?, sectionId: String? = null)
+    fun openSection(projectId: String, sectionId: String?)
+    fun finishSection(projectId: String, section: Section, today: LocalDate)
     fun addPractice(projectId: String)
     fun addNote(projectId: String)
     fun openGoal(projectId: String, goalId: String?)
@@ -108,14 +110,19 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
 
         SectionLabel(stringResource(R.string.today_tasks), icon = PixelIcons.Check)
         SectionHelp(stringResource(R.string.section_tasks_help))
+        val sections = project?.sections.orEmpty()
+        val sectionIds = sections.map { it.id }.toSet()
+        val loose = pending.filter { it.sectionId !in sectionIds }
         SurfaceCard {
-            pending.forEachIndexed { i, t ->
+            loose.forEachIndexed { i, t ->
                 if (i > 0) Divider()
                 TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showProject = false, showPlanned = true)
             }
-            if (pending.isNotEmpty()) Divider()
+            if (loose.isNotEmpty()) Divider()
             AddRow(stringResource(R.string.action_add_task)) { actions.addTask(projectId) }
         }
+        sections.forEach { s -> key(s.id) { SectionBlock(project!!, s, tasks, data, today, actions) } }
+        if (project != null) PillButton(stringResource(R.string.section_new), { actions.openSection(project.id, null) }, primary = false, icon = PixelIcons.Add)
         if (pending.isEmpty() && project == null) {
             Text(stringResource(R.string.inbox_empty), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         }
@@ -146,6 +153,40 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
                 val found = remember(search, query) { search.find(query) }
                 if (found.isEmpty()) Text(stringResource(R.string.search_nothing), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
                 DiaryDays(found, data, today, showProject = false, onOpen = actions::openEntry)
+            }
+        }
+    }
+}
+
+/** Uma seção do projeto com as atividades dela. Concluída, fica recolhida, e um toque a abre. */
+@Composable
+private fun SectionBlock(project: Project, section: Section, tasks: List<Task>, data: MerakiData, today: LocalDate, actions: ProjectActions) {
+    val mine = tasks.filter { it.sectionId == section.id }
+    val open = mine.filter { !it.isDone }.sortedWith(compareBy(nullsLast()) { it.plannedDate ?: it.deadline })
+    val finished = section.completedOn != null
+    var expanded by rememberSaveable(finished) { mutableStateOf(!finished) }
+    SurfaceCard {
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable { expanded = !expanded }) {
+                Text(section.name, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                val count = if (mine.isEmpty()) stringResource(R.string.section_empty) else stringResource(R.string.section_count, mine.size - open.size, mine.size)
+                Text(section.completedOn?.let { stringResource(R.string.section_finished, it.relative(today)) + " · " + count } ?: count, style = Meraki.type.support, color = Meraki.colors.ink2)
+            }
+            Spacer(Modifier.width(8.dp))
+            if (!finished && mine.isNotEmpty() && open.isEmpty()) {
+                Chip(stringResource(R.string.section_finish), false, { actions.finishSection(project.id, section, today) })
+                Spacer(Modifier.width(8.dp))
+            }
+            IconTile(PixelIcons.Edit, stringResource(R.string.a11y_section_edit, section.name), { actions.openSection(project.id, section.id) }, size = 40.dp, tint = Meraki.colors.ink2)
+        }
+        if (expanded) {
+            open.forEach { t ->
+                Divider()
+                TaskRow(t, data, today, { actions.markTask(t.id) }, { actions.openTask(t.id) }, showProject = false, showPlanned = true)
+            }
+            if (!finished) {
+                Divider()
+                AddRow(stringResource(R.string.action_add_task)) { actions.addTask(project.id, section.id) }
             }
         }
     }
@@ -216,22 +257,29 @@ private fun GoalCard(project: Project, goal: Goal, today: LocalDate, actions: Pr
                 Text(goalPeriodText(goal, today).uppercase(PtBr), style = pixelLabel(0.75f), color = Meraki.colors.accent, modifier = Modifier.weight(1f))
                 Text(statusText, style = Meraki.type.caption, color = statusColor)
                 Spacer(Modifier.width(6.dp))
-                IconTile(PixelIcons.Edit, stringResource(R.string.sheet_edit_goal), { actions.openGoal(project.id, goal.id) }, size = 30.dp, tint = Meraki.colors.ink2)
+                IconTile(PixelIcons.Edit, stringResource(R.string.sheet_edit_goal), { actions.openGoal(project.id, goal.id) }, size = 40.dp, tint = Meraki.colors.ink2)
             }
             if (goal.text.isNotBlank()) Text(goal.text, style = Meraki.type.reading, color = Meraki.colors.ink)
             val target = goal.target
             if (goal.kind == GoalKind.Quantitative && target != null && target > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(PixelIcons.Previous, stringResource(R.string.a11y_goal_minus), { change { it.copy(current = (it.current - 1).coerceAtLeast(0), achievedOn = null) } }, size = 34.dp, tint = Meraki.colors.ink2)
+                    IconTile(PixelIcons.Previous, stringResource(R.string.a11y_goal_minus), { change { it.withCurrent(it.current - 1, today) } }, size = 40.dp, tint = Meraki.colors.ink2)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.goal_progress, goal.current, target, goal.unit) + " · " + ((goal.progress ?: 0.0) * 100).toInt() + "%", style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                        // de um em um serve para 3 capítulos, não para a página 312: tocar no número abre o valor exato
+                        var typing by rememberSaveable { mutableStateOf(false) }
+                        Text(
+                            stringResource(R.string.goal_progress, goal.current, target, goal.unit) + " · " + ((goal.progress ?: 0.0) * 100).toInt() + "%",
+                            style = Meraki.type.bodyStrong, color = Meraki.colors.ink, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                            modifier = Modifier.clickable(onClickLabel = stringResource(R.string.goal_type_value)) { typing = true }.padding(vertical = 8.dp),
+                        )
+                        if (typing) GoalValueDialog(goal, { n -> change { it.withCurrent(n, today) }; typing = false }) { typing = false }
                         ProgressBar(goal.progress?.toFloat() ?: 0f, ProjectPalette.byKey(project.colorKey), segments = target.coerceIn(4, 20))
                     }
                     Spacer(Modifier.width(10.dp))
                     IconTile(PixelIcons.Add, stringResource(R.string.a11y_goal_plus), {
-                        change { g -> val n = g.current + 1; val t = g.target; g.copy(current = n, achievedOn = if (t != null && n >= t) (g.achievedOn ?: today) else g.achievedOn) }
-                    }, size = 34.dp, tint = Meraki.colors.ink2)
+                        change { it.withCurrent(it.current + 1, today) }
+                    }, size = 40.dp, tint = Meraki.colors.ink2)
                 }
             }
             ChipRow {
@@ -240,6 +288,25 @@ private fun GoalCard(project: Project, goal: Goal, today: LocalDate, actions: Pr
             }
         }
     }
+}
+
+/** O valor exato de uma meta numérica: a página em que se está, os quilômetros já corridos. */
+@Composable
+private fun GoalValueDialog(goal: Goal, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Meraki.colors.surface,
+        title = { Text(stringResource(R.string.goal_type_value), style = Meraki.type.title, color = Meraki.colors.ink) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.goal_progress, goal.current, goal.target ?: 0, goal.unit), style = Meraki.type.support, color = Meraki.colors.ink2)
+                MerakiTextField(text, { v -> text = v.filter { it.isDigit() }.take(6) }, goal.current.toString(), singleLine = true, number = true)
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { text.toIntOrNull()?.let(onSave) ?: onDismiss() }) { Text(stringResource(R.string.action_save), color = Meraki.colors.ink) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = Meraki.colors.ink2) } },
+    )
 }
 
 @Composable

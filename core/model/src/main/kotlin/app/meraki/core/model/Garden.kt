@@ -264,7 +264,7 @@ object GardenBuilder {
             if (running.isNotEmpty()) resting = true
         }
         if (resting) return null
-        return data.liveEntries.none { e -> !e.day.isBefore(weekStart) && !e.day.isAfter(end) && areaOfEntry(data, e) == areaId }
+        return (0L..6L).none { d -> data.entriesOn(weekStart.plusDays(d)).any { areaOfEntry(data, it) == areaId } }
     }
 
     private fun startedOn(p: Project): LocalDate = p.createdAt.atZone(java.time.ZoneOffset.UTC).toLocalDate()

@@ -77,3 +77,21 @@ class ProjectAbbreviationMigrationTest {
         assertEquals(ThemeMode.System, Settings().themeMode)
     }
 }
+
+class SchemaTenTest {
+    @Test fun nineToTenChangesNothingElse() {
+        val t0 = java.time.Instant.parse("2026-10-01T12:00:00Z"); val day = LocalDate.of(2026, 12, 7)
+        val old = MerakiData(
+            schemaVersion = 9, closedThrough = day, careLimitSince = LocalDate.of(2026, 11, 2),
+            areas = listOf(Area("a", "Música", "rosa", plantedOn = day.minusWeeks(8), createdAt = t0, updatedAt = t0)),
+            projects = listOf(Project(id = "j", name = "Recital", areaId = "a", colorKey = "rosa", createdAt = t0, updatedAt = t0)),
+            practices = listOf(Practice(id = "p", title = "Piano", projectId = "j", colorKey = "rosa", abbr = "PIA", startDate = day.minusWeeks(8), createdAt = t0, updatedAt = t0)),
+            tasks = listOf(Task(id = "t", title = "Afinar", projectId = "j", createdAt = t0, updatedAt = t0)),
+            misses = (1L..6L).map { Miss("m$it", day.minusWeeks(it), practiceId = "p", expiredOn = day.minusWeeks(it), createdAt = t0, updatedAt = t0) },
+            scheduleHistory = listOf(ScheduleRecord("p-h1", "p", day.minusWeeks(8), rhythm = Rhythm(), createdAt = t0)),
+        )
+        val up = Migrations.upgrade(old)
+        assertEquals(old.copy(schemaVersion = MerakiData.SCHEMA_VERSION), up)
+        assertEquals(GardenBuilder.build(old, day.plusDays(1)), GardenBuilder.build(up, day.plusDays(1)))
+    }
+}

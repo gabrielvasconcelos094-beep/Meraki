@@ -83,6 +83,7 @@ fun TaskRow(
                 task.startMinute?.let { add(it.hhmm() + "–" + (it + task.durationMinutes).hhmm()) }
                 if (showProject && project != null) add(project.name)
                 if (showPlanned && task.plannedDate != null && !task.isDone) add(task.plannedDate!!.relative(today))
+                if (task.checklist.isNotEmpty()) add(stringResource(R.string.task_steps, task.checklist.count { it.done }, task.checklist.size))
                 if (task.deadline != null && !task.isDone) add(stringResource(R.string.task_deadline_short, task.deadline!!.relative(today)))
                 if (missed) add(stringResource(R.string.miss_in_makeup))
                 if (mark == Mark.Neutral) add(stringResource(R.string.mark_neutral_short))
@@ -94,7 +95,7 @@ fun TaskRow(
                         Spacer(Modifier.width(6.dp))
                     }
                     val overdue = task.deadline?.isBefore(today) == true && !task.isDone
-                    Text(parts.joinToString(" · "), style = Meraki.type.support, color = if (overdue) Color.Overdue else Meraki.colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(parts.joinToString(" · "), style = Meraki.type.support, color = if (overdue) Color.Overdue else Meraki.colors.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -140,7 +141,7 @@ fun weekMarks(data: MerakiData, practice: Practice, day: LocalDate, today: Local
     return when (p.rhythm.kind) {
         RhythmKind.TimesPerWeek -> {
             val normal = p.rhythm.timesPerWeek.coerceIn(1, 7)
-            val sessions = data.liveEntries.count { e -> e.practiceId == p.id && e.countsOn in days }
+            val sessions = data.entriesOf(p.id).count { e -> e.countsOn in days }
             // no pousio a meta encolhe, mas o que foi feito continua aparecendo
             val target = if (data.respites.isEmpty()) normal else maxOf(minOf(normal, Progress.chargedWeeklyTarget(data, p, start)), minOf(normal, sessions))
             val done = sessions.coerceAtMost(target)
@@ -163,9 +164,9 @@ fun PracticeRow(
 ) {
     val color = data.colorOf(practice)
     val mark = Records.practice(data, practice.id, day)
-    val sessions = Constancy.sessionsInWeek(practice.id, data.liveEntries, day, data.settings.weekStartsOn)
+    val sessions = Constancy.sessionsInWeek(practice.id, data.entriesOf(practice.id), day, data.settings.weekStartsOn)
     val expected = practice.rhythm.expectedPerWeek
-    val doneToday = data.liveEntries.any { it.practiceId == practice.id && it.countsOn == day }
+    val doneToday = data.entriesOf(practice.id).any { it.countsOn == day }
     val areaId = data.areaIdOf(practice)
     val plant = remember(data, day, areaId) { areaId?.let { data.areaPlants(day)[it] } }
     val slot = practice.slots.firstOrNull { it.day == day.dayOfWeek.value }

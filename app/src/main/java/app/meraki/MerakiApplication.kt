@@ -3,6 +3,7 @@ package app.meraki
 import android.app.Application
 import app.meraki.data.MerakiRepository
 import app.meraki.data.MerakiStore
+import app.meraki.remind.ReminderScheduler
 import app.meraki.widget.TodayWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -26,6 +27,7 @@ class MerakiApplication : Application() {
         scope.launch {
             repository.data.debounce(600).collect { data ->
                 app.meraki.designsystem.ProjectPalette.style = data.settings.style.toUiStyle()
+                runCatching { ReminderScheduler.refresh(this@MerakiApplication, data) }
                 runCatching { TodayWidget.updateAll(this@MerakiApplication, data, repository.today()) }
             }
         }

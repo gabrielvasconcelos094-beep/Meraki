@@ -56,6 +56,8 @@ data class Project(
      * quando o projeto se encerra: as semanas anteriores continuam nas estatísticas.
      */
     val dormantSpans: List<DaySpan> = emptyList(),
+    /** Seções, na ordem em que aparecem (D-064). */
+    val sections: List<Section> = emptyList(),
 ) {
     val isOpen: Boolean get() = state == ProjectState.Active || state == ProjectState.Planned || state == ProjectState.Paused
 
@@ -68,6 +70,14 @@ data class Project(
      */
     fun dormantOn(day: LocalDate): Boolean = if (dormantSpans.isEmpty()) isDormant else dormantSpans.any { it.covers(day) }
 }
+
+/** Seção: uma etapa de um projeto, na ordem da lista. Só organiza; a conclusão é marcada pela pessoa. */
+@Serializable
+data class Section(val id: String, val name: String, val completedOn: LocalDate? = null)
+
+/** Um passo simples de uma atividade. */
+@Serializable
+data class ChecklistItem(val text: String, val done: Boolean = false)
 
 /** Intervalo de dias: de [from] a [to], inclusive; sem [to], segue em aberto. */
 @Serializable
@@ -141,6 +151,13 @@ data class Goal(
         else -> GoalStatus.NotAchieved
     }
 
+    /** Quanto já foi, por valor: chegar ao alvo alcança a meta, voltar para baixo dele a reabre. */
+    fun withCurrent(value: Int, today: LocalDate): Goal {
+        val n = value.coerceAtLeast(0)
+        val reached = target != null && n >= target
+        return copy(current = n, achievedOn = if (reached) achievedOn ?: today else if (n < current) null else achievedOn)
+    }
+
     /** Meta atual (em andamento ou atrasada), e não histórico. */
     fun isCurrent(today: LocalDate): Boolean = status(today).let { it == GoalStatus.InProgress || it == GoalStatus.Late }
 
@@ -173,6 +190,11 @@ data class Task(
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
+    /** Seção do projeto; some quando a atividade muda de projeto. */
+    val sectionId: String? = null,
+    val checklist: List<ChecklistItem> = emptyList(),
+    /** Lembrar tantos minutos antes do horário (0 = na hora); nulo = sem lembrete (D-063). */
+    val remindBefore: Int? = null,
 ) {
     val isDone: Boolean get() = doneAt != null
 }
@@ -232,6 +254,10 @@ data class Practice(
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
+    /** Nos dias com horário: lembrar tantos minutos antes (0 = na hora); nulo = sem lembrete (D-063). */
+    val remindBefore: Int? = null,
+    /** Nos dias sem horário: lembrar a esta hora, em minutos desde a meia-noite; nulo = sem lembrete. */
+    val remindAt: Int? = null,
 )
 
 @Serializable
@@ -396,6 +422,8 @@ data class Settings(
     val backupEveryDays: Int = 30,
     /** "Agora não": o lembrete só volta a partir deste dia. */
     val backupSnoozedUntil: LocalDate? = null,
+    /** Hoje como linha do tempo, e não como lista (D-065). */
+    val todayTimeline: Boolean = false,
 )
 
 /**
@@ -467,19 +495,44 @@ data class MerakiData(
      */
     val careLimitSince: LocalDate? = null,
 ) {
-    val liveAreas get() = areas.filter { it.deletedAt == null }.sortedBy { it.order }
-    val liveProjects get() = projects.filter { it.deletedAt == null }
-    val liveTasks get() = tasks.filter { it.deletedAt == null }
-    val livePractices get() = practices.filter { it.deletedAt == null }
-    val liveEntries get() = entries.filter { it.deletedAt == null }
-    val openMisses get() = misses.filter { it.isOpen }
-    val liveSkips get() = skips.filter { it.deletedAt == null }
-    val liveTags get() = tags.filter { it.deletedAt == null }.sortedBy { it.name.lowercase() }
+    // Os dados não mudam depois de criados (cada edição faz uma cópia): o que se deriva deles é calculado uma vez, na
+    // primeira leitura, e não a cada consulta. Com anos de registros é a diferença entre segundos e milésimos.
+    val liveAreas by derived { areas.filter { it.deletedAt == null }.sortedBy { it.order } }
+    val liveProjects by derived { projects.filter { it.deletedAt == null } }
+    val liveTasks by derived { tasks.filter { it.deletedAt == null } }
+    val livePractices by derived { practices.filter { it.deletedAt == null } }
+    val liveEntries by derived { entries.filter { it.deletedAt == null } }
+    val openMisses by derived { misses.filter { it.isOpen } }
+    val liveSkips by derived { skips.filter { it.deletedAt == null } }
+    val liveTags by derived { tags.filter { it.deletedAt == null }.sortedBy { it.name.lowercase() } }
 
-    fun project(id: String?): Project? = id?.let { pid -> projects.firstOrNull { it.id == pid && it.deletedAt == null } }
-    fun area(id: String?): Area? = id?.let { aid -> areas.firstOrNull { it.id == aid && it.deletedAt == null } }
-    fun practice(id: String?): Practice? = id?.let { pid -> practices.firstOrNull { it.id == pid && it.deletedAt == null } }
-    fun task(id: String?): Task? = id?.let { tid -> tasks.firstOrNull { it.id == tid && it.deletedAt == null } }
+    private val areaById by derived { liveAreas.index { it.id } }
+    private val projectById by derived { liveProjects.index { it.id } }
+    private val practiceById by derived { livePractices.index { it.id } }
+    private val taskById by derived { liveTasks.index { it.id } }
+    private val entriesByPractice by derived { liveEntries.filter { it.practiceId != null }.groupBy { it.practiceId!! } }
+    private val entriesByDay by derived { liveEntries.groupBy { it.day } }
+    private val missesByPractice by derived { misses.filter { it.deletedAt == null && it.practiceId != null }.groupBy { it.practiceId!! } }
+    private val missesByTask by derived { misses.filter { it.deletedAt == null && it.taskId != null }.groupBy { it.taskId!! } }
+    private val skipsByPractice by derived { liveSkips.filter { it.practiceId != null }.groupBy({ it.practiceId!! }, { it.day }) }
+    private val skipsByTask by derived { liveSkips.filter { it.taskId != null }.groupBy({ it.taskId!! }, { it.day }) }
+    private val weekItems by derived { java.util.concurrent.ConcurrentHashMap<Pair<LocalDate, LocalDate>, List<WeekItem>>() }
+
+    /** Os registros de uma prática, na ordem em que foram gravados. */
+    fun entriesOf(practiceId: String): List<Entry> = entriesByPractice[practiceId].orEmpty()
+    fun entriesOn(day: LocalDate): List<Entry> = entriesByDay[day].orEmpty()
+    /** As faltas (não apagadas) de uma prática ou de uma atividade. */
+    fun missesOf(practiceId: String): List<Miss> = missesByPractice[practiceId].orEmpty()
+    fun missesOfTask(taskId: String): List<Miss> = missesByTask[taskId].orEmpty()
+
+    /** Os compromissos de uma semana vistos num dia: a mesma conta serve a todas as áreas. */
+    internal fun weekItems(weekStart: LocalDate, today: LocalDate, compute: () -> List<WeekItem>): List<WeekItem> =
+        weekItems.getOrPut(weekStart to today, compute)
+
+    fun project(id: String?): Project? = id?.let { projectById[it] }
+    fun area(id: String?): Area? = id?.let { areaById[it] }
+    fun practice(id: String?): Practice? = id?.let { practiceById[it] }
+    fun task(id: String?): Task? = id?.let { taskById[it] }
 
     /**
      * A cor de uma prática, a mesma em todo lugar (app, quadro semanal, PDF, widget): a do projeto,
@@ -559,11 +612,11 @@ data class MerakiData(
         return copy(careLimitHistory = if (chosen == now) kept else kept + CareLimitChange(from, chosen))
     }
 
-    fun skipped(practiceId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.practiceId == practiceId && it.day == day }
-    fun skippedTask(taskId: String, day: LocalDate): Boolean = skips.any { it.deletedAt == null && it.taskId == taskId && it.day == day }
+    fun skipped(practiceId: String, day: LocalDate): Boolean = skipsByPractice[practiceId]?.contains(day) == true
+    fun skippedTask(taskId: String, day: LocalDate): Boolean = skipsByTask[taskId]?.contains(day) == true
 
     companion object {
-        const val SCHEMA_VERSION = 9
+        const val SCHEMA_VERSION = 10
         /** Padrão e mais exigente (D-034): três semanas sem cuidado matam a planta. */
         const val MIN_TOLERANCE = 3
         const val MAX_TOLERANCE = 5
@@ -574,3 +627,9 @@ data class MerakiData(
         const val NEUTRAL_COLOR = "neutro"
     }
 }
+
+/** Calculado na primeira leitura; duas linhas ao mesmo tempo podem calcular as duas, com o mesmo resultado, sem trava. */
+private fun <T> derived(compute: () -> T): Lazy<T> = lazy(LazyThreadSafetyMode.PUBLICATION, compute)
+
+/** Por id; com ids repetidos (não deveria haver) vale o primeiro, como numa busca. */
+private fun <T> List<T>.index(id: (T) -> String): Map<String, T> = LinkedHashMap<String, T>(size * 2).also { m -> forEach { m.putIfAbsent(id(it), it) } }

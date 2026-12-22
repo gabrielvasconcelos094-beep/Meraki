@@ -191,7 +191,7 @@ private fun SessionPanel(
         ColorSwatch(data.colorOf(p), 12.dp)
         Spacer(Modifier.width(8.dp))
         Text(p.title + " · " + weekdayFull(ref.day), style = Meraki.type.bodyStrong, color = Meraki.colors.ink, maxLines = 2, modifier = Modifier.weight(1f))
-        IconTile(PixelIcons.Close, stringResource(R.string.action_close), onClose, size = 36.dp, tint = Meraki.colors.ink2)
+        IconTile(PixelIcons.Close, stringResource(R.string.action_close), onClose, size = 40.dp, tint = Meraki.colors.ink2)
     }
     if (slot != null) TimeRangeChips(slot.start, slot.minutes, onTime)
     else Chip(stringResource(R.string.time_pick), false, { picking = true })

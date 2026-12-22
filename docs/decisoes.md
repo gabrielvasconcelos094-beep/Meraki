@@ -508,3 +508,41 @@ Pedido: deixar o app mais intuitivo, sem retirar nem empobrecer funções. Só m
 - **Formulários:** primeiro o essencial; prazo e notas (atividade), abreviação e cor (prática), estado, descrição e prazo (projeto novo) ficam em "Mais opções", que diz o que há dentro e já vem aberto quando algum desses campos tem algo escrito.
 - **Não mudou:** a barra de baixo, o botão "+", o registro em três estados e as regras do jardim.
 - **Garantia:** `FlowTest.everySettingIsStillThereUnderItsSubject` abre cada assunto dos Ajustes e confere os controles da tela única de antes.
+
+## D-061 · Cópias no aparelho, recuperação e lembrete de backup 🟡 (proposta)
+
+- **Problema:** com o arquivo de dados estragado, o app abria vazio e a gravação seguinte passava por cima dele. Uma gravação que falhava não dizia nada.
+- **Cópias automáticas:** uma por dia (as 7 últimas) e uma recente, dentro do próprio aparelho (`noBackupFilesDir`). Ajustes › Backup lista e restaura.
+- **Arquivo ilegível** nunca é apagado: é posto de lado, o app abre a cópia mais nova que consegue ler e avisa de quando ela é.
+- **Gravação que falha** é repetida, e uma barra avisa enquanto não dá certo. Restaurar um backup só acontece se a cópia de segurança do que havia antes puder ser feita.
+- **Não substitui o backup:** as cópias se perdem junto com o aparelho ou ao desinstalar. Por isso o Hoje lembra de guardar um arquivo a cada 30 dias (ajustável ou desligado; "Lembrar em 7 dias" adia).
+
+## D-062 · Desfazer exclusões e rascunhos que não se perdem 🟡 (proposta)
+
+- Excluir qualquer coisa mostra "Desfazer" por alguns segundos. Uma nova mudança encerra essa chance, para nunca desfazer algo por engano.
+- O que está escrito num formulário sobrevive a girar o aparelho, trocar de app e trocar de aba na folha "+". Fechar com algo não salvo pergunta antes.
+- O Diário mostra e procura em todos os registros (antes parava nos mais recentes), 20 dias de cada vez.
+
+## D-063 · Lembretes 🟡 (escopo da seção 8 do domínio; detalhes propostos)
+
+- **Desligados por padrão**, escolhidos item a item. Atividade com data e hora, e prática nos dias com horário: na hora, 10, 30 ou 60 minutos antes. Prática em dias sem horário, ou "N× por semana": a uma hora escolhida.
+- **Não toca** para o que já foi marcado (feito, não feito ou "hoje não"), pausado, encerrado ou em pousio, nem quando a meta da semana já foi cumprida.
+- **Texto neutro:** o nome e a hora. "Feito", na notificação, faz o mesmo registro do app.
+- **Atraso:** com o aparelho desligado na hora marcada, ainda toca se for ligado em até uma hora.
+- **Permissões:** a de notificar é pedida ao escolher o primeiro lembrete. Nova: `RECEIVE_BOOT_COMPLETED`, para remarcar o próximo depois de reiniciar. Continua sem internet.
+- Existe um só alarme por vez, o do próximo lembrete; nada sobre eles é gravado nos dados.
+
+## D-064 · Seções e checklist 🟡 (escopo da seção 8 do domínio; detalhes propostos)
+
+- **Seção** é uma etapa ordenada de um projeto, para agrupar atividades. Não tem planta, prazo nem peso em porcentagem.
+- Mostra quantas atividades já foram feitas. Com todas feitas, o app sugere "Concluir", mas quem conclui é a pessoa. Concluída, fica recolhida.
+- Excluir a seção mantém as atividades no projeto. Mudar a atividade de projeto a tira da seção.
+- **Checklist:** passos simples de uma atividade, um nível. Riscar todos não conclui a atividade.
+- **Esquema 10:** nada a converter. O número sobe para que versões anteriores recusem o backup novo em vez de abri-lo e perder esses campos.
+
+## D-065 · Linha do tempo no Hoje 🟡 (escopo da seção 8 do domínio; detalhes propostos)
+
+- Segunda vista do Hoje, ao lado da lista, que continua sendo o padrão. O app lembra a escolha.
+- Mostra o que tem horário, com a duração e uma linha em "agora". O que não tem hora continua nas listas de baixo.
+- Metas com número aceitam o valor exato (a página em que se está), além do + e do −.
+- Com letra grande no Android, o menu, os sete dias e a grade de horas têm um limite de aumento, porque a largura deles é fixa. O resto acompanha.

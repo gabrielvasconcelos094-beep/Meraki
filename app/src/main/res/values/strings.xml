@@ -954,7 +954,8 @@
     <string name="week_details_show">Ver detalhes</string>
     <string name="week_details_hide">Esconder detalhes</string>
     <string name="more_options">Mais opções: %1$s</string>
-    <string name="more_task">prazo e notas</string>
+    <string name="more_task">prazo, notas, checklist</string>
+    <string name="more_task_edit">prazo e notas</string>
     <string name="more_practice">abreviação e cor</string>
     <string name="more_practice_project">abreviação</string>
     <string name="more_project">estado, descrição e prazo</string>
@@ -981,7 +982,7 @@
 
     <!-- Cópias e lembrete de backup (D-061) -->
     <string name="backup_last">Último backup: %1$s</string>
-    <string name="backup_never">Nenhum backup guardado ainda</string>
+    <string name="backup_never">Sem registro de backup</string>
     <string name="backup_remind">Lembrar de guardar um backup</string>
     <string name="backup_every_14">A cada 2 semanas</string>
     <string name="backup_every_30">Todo mês</string>
@@ -989,7 +990,7 @@
     <string name="backup_every_0">Nunca</string>
     <string name="backup_due_title">Hora de guardar um backup</string>
     <string name="backup_due_since">O último foi %1$s. Se o aparelho se perder, só o backup traz tudo de volta.</string>
-    <string name="backup_due_never">Você ainda não guardou nenhum. Se o aparelho se perder, só o backup traz tudo de volta.</string>
+    <string name="backup_due_never">Não há registro de nenhum. Se o aparelho se perder, só o backup traz tudo de volta.</string>
     <string name="backup_due_do">Guardar backup</string>
     <string name="backup_due_later">Lembrar em 7 dias</string>
     <string name="copies_title">Cópias automáticas</string>
@@ -1004,4 +1005,50 @@
         <item quantity="many">Mostrar mais antigos (%d registros)</item>
         <item quantity="other">Mostrar mais antigos (%d registros)</item>
     </plurals>
+
+    <!-- Lembretes (D-063) -->
+    <string name="field_reminder">Lembrete</string>
+    <string name="remind_channel">Lembretes</string>
+    <string name="remind_none">Sem lembrete</string>
+    <string name="remind_on_time">Na hora</string>
+    <string name="remind_before">%1$s antes</string>
+    <string name="remind_at">Às %1$s</string>
+    <string name="remind_untimed">Nos dias sem horário:</string>
+    <string name="remind_at_time">Às %1$s</string>
+    <string name="remind_today">Ainda sem registro hoje</string>
+    <string name="remind_silenced">As notificações do Meraki estão desligadas: o lembrete não vai aparecer.</string>
+    <string name="remind_allow">Ligar nas configurações do Android</string>
+
+    <!-- Seções e checklist (D-064) -->
+    <string name="field_section">Seção</string>
+    <string name="section_none">Sem seção</string>
+    <string name="section_new">Nova seção</string>
+    <string name="sheet_new_section">Nova seção</string>
+    <string name="sheet_edit_section">Editar seção</string>
+    <string name="section_help">Uma seção é uma etapa do projeto, para agrupar atividades. Excluí-la não apaga as atividades.</string>
+    <string name="section_name_hint">Nome da seção</string>
+    <string name="section_open">Em aberto</string>
+    <string name="section_done">Concluída</string>
+    <string name="section_place">Posição %1$d de %2$d</string>
+    <string name="section_up">Subir</string>
+    <string name="section_down">Descer</string>
+    <string name="section_empty">Nenhuma atividade ainda</string>
+    <string name="section_count">Feitas: %1$d de %2$d</string>
+    <string name="section_finished">Concluída %1$s</string>
+    <string name="section_finish">Concluir</string>
+    <string name="a11y_section_edit">Editar a seção %1$s</string>
+    <string name="field_checklist">Checklist</string>
+    <string name="checklist_step">Passo</string>
+    <string name="checklist_new">Novo passo</string>
+    <string name="checklist_add">Adicionar passo</string>
+    <string name="a11y_step">Passo: %1$s</string>
+    <string name="a11y_step_remove">Tirar o passo %1$s</string>
+    <string name="task_steps">%1$d de %2$d passos</string>
+    <string name="goal_type_value">Quanto já foi?</string>
+
+    <!-- Linha do tempo (D-065) -->
+    <string name="today_view_list">Lista</string>
+    <string name="today_view_timeline">Linha do tempo</string>
+    <string name="timeline_empty">Nada com horário neste dia. O que não tem hora continua abaixo.</string>
+    <string name="timeline_now">Agora, %1$s</string>
 </resources>

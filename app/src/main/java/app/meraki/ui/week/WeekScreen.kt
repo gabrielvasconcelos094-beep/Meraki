@@ -65,9 +65,9 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
                 Text(stringResource(R.string.week_label).uppercase(PtBr), style = PixelLabel, color = Meraki.colors.accent)
                 Text(weekRange(weekStart), style = Meraki.type.title, color = Meraki.colors.ink)
             }
-            IconTile(PixelIcons.Previous, stringResource(R.string.a11y_previous_week), { onWeek(weekStart.minusWeeks(1)) }, size = 38.dp, tint = Meraki.colors.ink2)
+            IconTile(PixelIcons.Previous, stringResource(R.string.a11y_previous_week), { onWeek(weekStart.minusWeeks(1)) }, size = 40.dp, tint = Meraki.colors.ink2)
             Spacer(Modifier.width(8.dp))
-            IconTile(PixelIcons.Next, stringResource(R.string.a11y_next_week), { onWeek(weekStart.plusWeeks(1)) }, size = 38.dp, tint = Meraki.colors.ink2)
+            IconTile(PixelIcons.Next, stringResource(R.string.a11y_next_week), { onWeek(weekStart.plusWeeks(1)) }, size = 40.dp, tint = Meraki.colors.ink2)
         }
         WeekScore(data, summary, today)
         ScheduleLink(actions::openSchedule)
@@ -291,7 +291,7 @@ private fun HabitCard(p: Practice, data: MerakiData, weekStart: LocalDate, today
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (i in 0L..6L) {
                 val day = weekStart.plusDays(i)
-                val count = if (p.rhythm.kind == RhythmKind.TimesPerWeek) data.liveEntries.count { it.practiceId == p.id && it.countsOn == day } else 0
+                val count = if (p.rhythm.kind == RhythmKind.TimesPerWeek) data.entriesOf(p.id).count { it.countsOn == day } else 0
                 DayCircle(day, Week.mark(data, p, day, today), color, day == today, count, readOnly) { actions.markPractice(p.id, day) }
             }
         }

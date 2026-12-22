@@ -118,9 +118,9 @@ private fun AreaHeader(name: String, colorKey: String, onEdit: () -> Unit, onAdd
             Text(name, style = Meraki.type.title.copy(fontSize = Meraki.type.title.fontSize * 0.9f), color = Meraki.colors.navContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } }
         Spacer(Modifier.width(10.dp))
-        IconTile(PixelIcons.Edit, stringResource(R.string.sheet_edit_area), onEdit, size = 38.dp, tint = Meraki.colors.ink2)
+        IconTile(PixelIcons.Edit, stringResource(R.string.sheet_edit_area), onEdit, size = 40.dp, tint = Meraki.colors.ink2)
         Spacer(Modifier.width(8.dp))
-        IconTile(PixelIcons.Add, stringResource(R.string.action_new_project_in, name), onAdd, size = 38.dp, background = Meraki.colors.brand, tint = Meraki.colors.onBrand)
+        IconTile(PixelIcons.Add, stringResource(R.string.action_new_project_in, name), onAdd, size = 40.dp, background = Meraki.colors.brand, tint = Meraki.colors.onBrand)
     }
 }
 
