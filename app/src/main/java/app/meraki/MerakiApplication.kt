@@ -8,6 +8,7 @@ import app.meraki.widget.TodayWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
@@ -16,10 +17,17 @@ class MerakiApplication : Application() {
     lateinit var repository: MerakiRepository
         private set
 
+    private val scope = CoroutineScope(SupervisorJob())
+
+    /** Só os testes chamam isto (num aparelho o processo some inteiro): sem isto, o app de um teste mexeria no do seguinte. */
+    override fun onTerminate() {
+        scope.cancel()
+        super.onTerminate()
+    }
+
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
-        val scope = CoroutineScope(SupervisorJob())
         repository = MerakiRepository(MerakiStore(filesDir, copies = java.io.File(noBackupFilesDir, "copias")), scope)
         app.meraki.designsystem.ProjectPalette.style = repository.data.value.settings.style.toUiStyle()
         repository.closeDays()
