@@ -66,6 +66,9 @@ fun ScheduleScreen(
     var selected by remember { mutableStateOf<SessionRef?>(null) }
     var undo by remember { mutableStateOf<Undo?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    // no formulário a prática pode mudar de outro jeito: desfazer depois disso apagaria o que se escreveu lá
+    val open: (String) -> Unit = { undo = null; onOpenPractice(it) }
 
     /** Grava uma vez só, sobre a prática como ela está agora, e guarda como era para desfazer. */
     fun edit(id: String, now: SessionRef, change: (Practice) -> Practice?) {
@@ -117,7 +120,8 @@ fun ScheduleScreen(
                     data, schedule, night, scroll, selected,
                     onSelect = { selected = it; notice = null },
                     onEdit = { from, to, change -> edit(from.practiceId, to, change) },
-                    onRefused = { p, day -> notice = ctx.getString(R.string.schedule_refused, p.title, weekdayFull(day)) },
+                    onDragging = { dragging = it },
+                    onRefused = { p, day -> selected = null; notice = ctx.getString(R.string.schedule_refused, p.title, weekdayFull(day)) },
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -130,7 +134,7 @@ fun ScheduleScreen(
                 SurfaceCard {
                     withDays.forEachIndexed { i, p ->
                         if (i > 0) Divider()
-                        ScheduleRow(p, data, slotsText(p), onOpenPractice)
+                        ScheduleRow(p, data, slotsText(p), open)
                     }
                 }
                 Text(stringResource(R.string.schedule_edit_hint), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
@@ -140,7 +144,7 @@ fun ScheduleScreen(
                 SurfaceCard {
                     flexible.forEachIndexed { i, p ->
                         if (i > 0) Divider()
-                        ScheduleRow(p, data, stringResource(R.string.schedule_times_week, p.rhythm.timesPerWeek), onOpenPractice)
+                        ScheduleRow(p, data, stringResource(R.string.schedule_times_week, p.rhythm.timesPerWeek), open)
                     }
                 }
                 Text(stringResource(R.string.schedule_flexible_help), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
@@ -149,7 +153,7 @@ fun ScheduleScreen(
 
         val ref = selected
         val practice = ref?.let { data.practice(it.practiceId) }?.takeIf { p -> ref.day in p.rhythm.weekdaysSet() }
-        if (!printed && (practice != null || notice != null)) {
+        if (!printed && !dragging && (practice != null || notice != null)) {
             Column(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Spacing.screen).fillMaxWidth().panel(radius = 20.dp).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -166,7 +170,7 @@ fun ScheduleScreen(
                         undo = null
                         selected = null
                     },
-                    onOpen = { undo = null; onOpenPractice(practice.id) },
+                    onOpen = { open(practice.id) },
                     onClose = { selected = null; notice = null },
                 ) else PillButton(stringResource(R.string.action_ok), { notice = null }, primary = false)
             }

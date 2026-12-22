@@ -80,10 +80,13 @@ private data class Metrics(val left: Float, val colW: Float, val stripTop: Float
 private enum class Act { Move, Resize }
 
 /** Um arraste em curso. [grab] é a distância, em minutos, entre o dedo e o que ele segura (início ou término). */
-private data class Drag(val ref: SessionRef, val act: Act, val grab: Float, val finger: Offset, val day: Int, val start: Int, val minutes: Int, val moved: Boolean = false, val fromStrip: Boolean = false, val onGrid: Boolean = true)
+private data class Drag(val ref: SessionRef, val act: Act, val grab: Float, val finger: Offset, val day: Int, val start: Int, val minutes: Int, val from: Int = start, val moved: Boolean = false, val fromStrip: Boolean = false, val onGrid: Boolean = true)
 
 /** O que está desenhado e pode ser tocado. */
-private data class Piece(val ref: SessionRef, val rect: Rect, val start: Int?, val minutes: Int, val abbr: String, val title: String)
+private data class Piece(val ref: SessionRef, val rect: Rect, val start: Int?, val minutes: Int, val abbr: String, val title: String) {
+    /** O que atravessa a meia-noite termina fora da grade: esse término se muda no relógio. */
+    val hasHandle: Boolean get() = start != null && start + minutes <= 24 * 60
+}
 
 /**
  * O cronograma como um planner: segurar e arrastar um bloco muda a hora (de 15 em 15 min) ou o dia;
@@ -100,6 +103,7 @@ fun ScheduleGrid(
     onSelect: (SessionRef?) -> Unit,
     onEdit: (SessionRef, SessionRef, (Practice) -> Practice?) -> Unit,
     onRefused: (Practice, Int) -> Unit,
+    onDragging: (Boolean) -> Unit,
 ) {
     val blocks = schedule.blocks
     val firstHour = if (showNight) 0 else (blocks.minOfOrNull { it.start / 60 } ?: 6).coerceAtMost(6)
@@ -162,9 +166,11 @@ fun ScheduleGrid(
             val x = g.x(d.day)
             val day = if (finger.x < x - slack || finger.x > x + g.colW + slack) g.day(finger.x) else d.day
             val daily = currentData.practice(d.ref.practiceId)?.rhythm?.kind == RhythmKind.Daily
+            // de lado, sem subir nem descer, a hora fica como estava (06:40 não vira 06:45)
+            val sideways = !d.fromStrip && abs(g.minute(finger.y) - d.grab - d.from) < ScheduleEdit.STEP / 2f
             return d.copy(
                 finger = finger, moved = true, day = if (daily) d.ref.day else day,
-                start = target.coerceIn(g.firstHour * 60, 24 * 60 - ScheduleEdit.STEP),
+                start = if (sideways) d.from else target.coerceIn(g.firstHour * 60, 24 * 60 - ScheduleEdit.STEP),
                 onGrid = !d.fromStrip || finger.y >= g.gridTop,
             )
         }
@@ -185,6 +191,9 @@ fun ScheduleGrid(
             if (!ScheduleEdit.canMove(p, d.ref.day, d.day)) { refused(p, d.day); return }
             edit(d.ref, SessionRef(d.ref.practiceId, d.day)) { ScheduleEdit.move(it, d.ref.day, d.day, d.start) }
         }
+
+        val dragging by remember { derivedStateOf { drag?.moved == true } }
+        LaunchedEffect(dragging) { onDragging(dragging) }
 
         // Perto das bordas da tela, a grade rola sozinha enquanto o dedo segura o bloco.
         val screenH = LocalWindowInfo.current.containerSize.height
@@ -208,8 +217,9 @@ fun ScheduleGrid(
         }
 
         // O painel do bloco escolhido abre embaixo: a grade sobe o que for preciso para o bloco não ficar atrás dele.
-        LaunchedEffect(selected) {
-            val piece = currentPieces.firstOrNull { it.ref == selected } ?: return@LaunchedEffect
+        val chosen = pieces.firstOrNull { it.ref == selected }
+        LaunchedEffect(selected, chosen?.rect?.bottom) {
+            val piece = chosen ?: return@LaunchedEffect
             val hidden = gridY + piece.rect.bottom - (screenH - with(density) { PANEL_SPACE.toPx() })
             if (hidden > 0) scroll.animateScrollBy(hidden)
         }
@@ -253,7 +263,7 @@ fun ScheduleGrid(
             }
         }
         // alça do término, no bloco selecionado
-        val handleOf = pieces.firstOrNull { it.ref == selected && it.start != null }?.takeIf { drag == null }
+        val handleOf = pieces.firstOrNull { it.ref == selected && it.hasHandle }?.takeIf { drag == null }
         if (handleOf != null) {
             Box(
                 Modifier.offset(x = with(density) { handleOf.rect.center.x.toDp() } - 15.dp, y = with(density) { handleOf.rect.bottom.toDp() } - 5.dp)
@@ -313,8 +323,11 @@ fun ScheduleGrid(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val at = down.position
-                    val held = currentPieces.firstOrNull { it.ref == currentSelected && it.start != null }?.takeIf { s ->
-                        abs(at.x - s.rect.center.x) < maxOf(s.rect.width / 2, handleReach) && at.y > s.rect.bottom - handleReach / 3 && at.y < s.rect.bottom + handleReach
+                    // a alça alcança um pouco além do que se vê, mas nunca toma o toque de um bloco vizinho
+                    val held = currentPieces.firstOrNull { it.ref == currentSelected && it.hasHandle }?.takeIf { s ->
+                        val near = abs(at.x - s.rect.center.x) < maxOf(s.rect.width / 2, handleReach) && at.y > s.rect.bottom - handleReach / 3 && at.y < s.rect.bottom + handleReach
+                        val onHandle = abs(at.x - s.rect.center.x) < 15.dp.toPx() && abs(at.y - s.rect.bottom) < 8.dp.toPx()
+                        onHandle || near && currentPieces.none { it.ref != s.ref && it.rect.contains(at) }
                     }
                     val from: Offset
                     if (held != null) {

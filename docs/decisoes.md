@@ -497,6 +497,7 @@ Pedido: além de escolher a hora no relógio, ajeitar o cronograma arrastando os
 - **Trocar de dia** muda também o ritmo da prática (de seg/qua para ter/qua). Um dia em que ela já existe é recusado, com aviso; prática de "todo dia" só sobe e desce.
 - **Só práticas**, como na folha: atividades têm data, não se repetem toda semana. Práticas "N× por semana" ficam na lista de baixo, porque pôr na grade mudaria o tipo de ritmo delas. O que tem dia mas não tem hora aparece numa faixa e pode ser arrastado para a grade.
 - **Histórico (D-038):** cada soltura é uma mudança de horário igual à do formulário, com as mesmas regras para o dia já decidido. Desfazer no mesmo dia não deixa rastro no Balanço.
+- **No meio da semana:** a sessão já feita num dia que foi trocado continua contando. Levar um bloco para um dia da semana que já passou faz esse dia contar como não feito nesta semana, como já acontecia pelo formulário.
 
 ## D-060 · Telas mais intuitivas, sem tirar nada 🟡 (pedido do usuário; organização proposta)
 

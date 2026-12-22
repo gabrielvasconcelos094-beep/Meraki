@@ -95,7 +95,7 @@ class ScheduleDragTest {
 
         drag(center(monday), dx = 1 * column)
         assertEquals(setOf(2, 3), repo.of("run").rhythm.days)
-        assertEquals(60, repo.slot("run", 2)!!.minutes)
+        assertEquals(Slot(2, 400, 60), repo.slot("run", 2)) // de lado, a hora não se arredonda
         assertEquals(null, repo.slot("run", 1))
     }
 
@@ -137,6 +137,70 @@ class ScheduleDragTest {
         }
         compose.waitForIdle()
         assertEquals(Slot(3, 540, 90), repo.slot("run", 3))
+    }
+
+    @Test fun theHandleNeverTakesTheBlockRightBelow() {
+        val next = practice("next", "Banho", Rhythm(RhythmKind.Weekdays, days = setOf(3)), Slot(3, 600, 30))
+        val repo = start(run, next)
+        grid.performTouchInput { click(center("Corrida, quarta, 09:00–10:00")) }
+        grid.performTouchInput { click(center("Banho, quarta, 10:00–10:30")) }
+        compose.onNodeWithText("Banho · quarta").assertExists()
+        grid.performTouchInput { click(center("Corrida, quarta, 09:00–10:00")) }
+        drag(center("Banho, quarta, 10:00–10:30"), dy = 2 * hour)
+        assertEquals(Slot(3, 540, 60), repo.slot("run", 3))
+        assertEquals(Slot(3, 720, 30), repo.slot("next", 3))
+    }
+
+    @Test fun thePanelLeavesTheWayDuringADragAndNeverCoversTheDroppedBlock() {
+        val repo = start(run)
+        drag(center("Corrida, quarta, 09:00–10:00"), dy = hour)
+        compose.onNodeWithText("Desfazer").assertExists()
+        val at = center("Corrida, quarta, 10:00–11:00")
+        val low = 891 * 3f - 330f - grid.fetchSemanticsNode().positionInRoot.y // onde o painel estava, antes da borda
+        grid.performTouchInput {
+            down(at); advanceEventTime(700)
+            repeat(10) { moveBy(Offset(0f, (low - at.y) / 10)); advanceEventTime(16) }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Desfazer").assertDoesNotExist()
+        grid.performTouchInput { up() }
+        compose.waitForIdle()
+        val s = repo.slot("run", 3)!!
+        assertTrue(s.start > 720)
+        val block = compose.onNodeWithContentDescription("Corrida, quarta", substring = true).fetchSemanticsNode()
+        val panel = compose.onNodeWithText("Corrida · quarta").fetchSemanticsNode()
+        assertTrue(block.positionInRoot.y + block.size.height < panel.positionInRoot.y)
+    }
+
+    @Test fun aBlockAcrossMidnightIsNotCutByTheHandle() {
+        val late = practice("late", "Astronomia", Rhythm(RhythmKind.Weekdays, days = setOf(3)), Slot(3, 1410, 60))
+        val repo = start(late)
+        val name = "Astronomia, quarta, 23:30–00:30"
+        compose.onNodeWithContentDescription(name).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        val c = center(name)
+        grid.performTouchInput { down(Offset(c.x, c.y + 30f)); repeat(5) { moveBy(Offset(0f, 8f)); advanceEventTime(16) }; up() }
+        compose.waitForIdle()
+        assertEquals(Slot(3, 1410, 60), repo.slot("late", 3))
+    }
+
+    /** Hoje é terça: o que acontece com a semana quando o dia trocado já passou. */
+    @Test fun movingADayMidWeek() {
+        val repo = start(run)
+        repo.markPractice("run", SampleData.today.minusDays(1), Mark.Done)
+        fun week() = Progress.week(repo.data.value, repo.data.value.weekStart(SampleData.today), SampleData.today).practices!!.let { "${it.done.toInt()}/${it.due.toInt()}/${it.target.toInt()}" } + " faltas " + repo.data.value.openMisses.size
+        val seen = mutableListOf(week())
+        repo.savePractice(repo.of("run")) { ScheduleEdit.move(it, 1, 5, 400)!! }
+        repo.closeDays(); seen += week()
+        repo.savePractice(repo.of("run")) { it.copy(rhythm = run.rhythm, slots = run.slots) }
+        repo.markPractice("run", SampleData.today.minusDays(1), null)
+        repo.savePractice(repo.of("run")) { it.copy(rhythm = it.rhythm.copy(days = setOf(3)), slots = it.slots.filter { s -> s.day == 3 }) }
+        repo.closeDays(); seen += week()
+        repo.savePractice(repo.of("run")) { ScheduleEdit.move(it, 3, 1, 540)!! }
+        repo.closeDays(); seen += week()
+        // feito/devido/previsto: a segunda feita e levada para sexta continua contando;
+        // a quarta levada para a segunda que já passou passa a ser devida, como pelo formulário
+        assertEquals(listOf("1/1/2 faltas 0", "1/1/2 faltas 0", "0/0/1 faltas 0", "0/1/1 faltas 0"), seen)
     }
 
     @Test fun anUntimedPracticeIsDraggedIntoTheGrid() {
