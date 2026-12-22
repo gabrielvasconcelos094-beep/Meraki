@@ -59,13 +59,21 @@ private fun rememberNotificationAsk(): () -> Unit {
     return { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ReminderScheduler.canNotify(ctx)) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
 }
 
-/** Com as notificações desligadas o lembrete não aparece: dizer isso aqui, com o caminho para ligar. */
+/** Com as notificações desligadas o lembrete não aparece, e sem alarme exato ele atrasa: dizer isso aqui, com o caminho para mudar. */
 @Composable
 private fun SilencedHint() {
     val ctx = LocalContext.current
     var can by remember { mutableStateOf(ReminderScheduler.canNotify(ctx)) }
-    LifecycleResumeEffect(Unit) { can = ReminderScheduler.canNotify(ctx); onPauseOrDispose { } }
-    if (can) return
+    var exact by remember { mutableStateOf(ReminderScheduler.canBeExact(ctx)) }
+    LifecycleResumeEffect(Unit) { can = ReminderScheduler.canNotify(ctx); exact = ReminderScheduler.canBeExact(ctx); onPauseOrDispose { } }
+    if (can && exact) return
+    if (can) {
+        Text(stringResource(R.string.remind_inexact), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+        TextLink(stringResource(R.string.remind_exact_allow)) {
+            runCatching { ctx.startActivity(Intent(SystemSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        return
+    }
     Text(stringResource(R.string.remind_silenced), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
     TextLink(stringResource(R.string.remind_allow)) {
         runCatching { ctx.startActivity(Intent(SystemSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SystemSettings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

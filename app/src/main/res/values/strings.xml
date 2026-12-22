@@ -1017,6 +1017,10 @@
     <string name="remind_at_time">Às %1$s</string>
     <string name="remind_today">Ainda sem registro hoje</string>
     <string name="remind_silenced">As notificações do Meraki estão desligadas: o lembrete não vai aparecer.</string>
+    <string name="remind_done">Feito</string>
+    <string name="remind_refused">Não foi registrado: esta semana já terminou, e semanas encerradas não mudam.</string>
+    <string name="remind_inexact">Sem a permissão de alarme exato, o Android pode atrasar o lembrete alguns minutos.</string>
+    <string name="remind_exact_allow">Permitir hora exata</string>
     <string name="remind_allow">Ligar nas configurações do Android</string>
 
     <!-- Seções e checklist (D-064) -->

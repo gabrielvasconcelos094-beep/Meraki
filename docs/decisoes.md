@@ -528,6 +528,9 @@ Pedido: deixar o app mais intuitivo, sem retirar nem empobrecer funções. Só m
 - **Desligados por padrão**, escolhidos item a item. Atividade com data e hora, e prática nos dias com horário: na hora, 10, 30 ou 60 minutos antes. Prática em dias sem horário, ou "N× por semana": a uma hora escolhida.
 - **Não toca** para o que já foi marcado (feito, não feito ou "hoje não"), pausado, encerrado ou em pousio, nem quando a meta da semana já foi cumprida.
 - **Texto neutro:** o nome e a hora. "Feito", na notificação, faz o mesmo registro do app.
+- **Depois da meia-noite**, "Feito" ainda registra no dia do lembrete, no lugar da falta que o app criou sozinho; o que a pessoa marcou não é trocado. Se a semana já terminou, uma prática não se remarca (D-032), e o aviso diz isso.
+- **Hora exata:** no Android 14 a permissão de alarme exato vem desligada em instalações novas, e o lembrete pode atrasar alguns minutos. O formulário avisa e leva à configuração.
+- **Arrastar para a grade** uma prática que só tinha lembrete a uma hora escolhida o mantém, na hora nova.
 - **Atraso:** com o aparelho desligado na hora marcada, ainda toca se for ligado em até uma hora.
 - **Permissões:** a de notificar é pedida ao escolher o primeiro lembrete. Nova: `RECEIVE_BOOT_COMPLETED`, para remarcar o próximo depois de reiniciar. Continua sem internet.
 - Existe um só alarme por vez, o do próximo lembrete; nada sobre eles é gravado nos dados.

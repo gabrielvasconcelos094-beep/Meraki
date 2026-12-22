@@ -167,7 +167,7 @@ fun ScheduleScreen(
                     onFirstTime = { s -> edit(practice.id, ref) { ScheduleEdit.move(it, ref.day, ref.day, s) } },
                     onAllDays = { edit(practice.id, ref) { ScheduleEdit.useOnAllDays(it, ref.day) } },
                     onUndo = {
-                        undo?.let { u -> onEdit(u.before.id) { it.copy(rhythm = u.before.rhythm, slots = u.before.slots) } }
+                        undo?.let { u -> onEdit(u.before.id) { it.copy(rhythm = u.before.rhythm, slots = u.before.slots, remindBefore = u.before.remindBefore) } }
                         undo = null
                         selected = null
                     },

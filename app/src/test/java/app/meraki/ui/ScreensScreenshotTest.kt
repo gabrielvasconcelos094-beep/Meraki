@@ -211,6 +211,26 @@ class ScreensScreenshotTest {
         compose.onNodeWithText("Reescrever a introdução").performScrollTo().performClick(); compose.waitForIdle()
         compose.onNodeWithText("LEMBRETE").performScrollTo()
     }
+    @Test fun reminderInPractice() = capture(Destination.Today, false, name = "lembrete-pratica", style = UiStyle.Illustrated, data = SampleData.data.let { d -> d.copy(practices = d.practices.map { if (it.id == "piano") it.copy(remindBefore = 30) else it }) }) {
+        compose.onAllNodesWithText("Piano")[0].performClick(); compose.waitForIdle()
+        if (compose.onAllNodesWithText("LEMBRETE").fetchSemanticsNodes().isEmpty()) { compose.onNodeWithText("Editar", substring = true).performScrollTo().performClick(); compose.waitForIdle() }
+        compose.onNodeWithText("LEMBRETE").performScrollTo()
+    }
+    @Test fun sectionForm() = capture(Destination.Projects, true, name = "secao", data = sectioned) {
+        compose.onNodeWithText("Dissertação de mestrado", substring = true).performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Editar a seção Qualificação").performScrollTo().performClick()
+    }
+    @Test fun undoBar() = capture(Destination.Today, false, name = "desfazer", data = sectioned, style = UiStyle.Illustrated) {
+        compose.onNodeWithText("Reescrever a introdução").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Excluir").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Confirmar exclusão").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Desfazer").assertExists()
+    }
+    @Test fun backupPage() = capture(Destination.Today, false, name = "ajustes-backup", style = UiStyle.Illustrated) {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Backup").performScrollTo().performClick()
+    }
     @Test @Config(fontScale = 1.8f) fun timelineBigFont() = capture(Destination.Today, false, name = "letra-grande-linha", data = sectioned, style = UiStyle.Illustrated) { compose.onNodeWithText("Linha do tempo").performScrollTo() }
     @Test @Config(fontScale = 1.8f) fun todayBigFont() = capture(Destination.Today, false, name = "letra-grande-hoje", style = UiStyle.Illustrated)
     @Test @Config(fontScale = 1.8f) fun projectBigFont() = sections(false, UiStyle.Organic)

@@ -480,4 +480,26 @@ class FlowTest {
         compose.onNodeWithContentDescription("Feito").performClick()
         assertEquals(1, repo.data.value.liveEntries.size)
     }
+
+    /** Trocar de vista não pode esconder nada: o que a lista mostra está na grade ou nas listas de baixo dela. */
+    @Test fun timelineHidesNothingTheListShows() {
+        val repo = start()
+        val model = SampleData.data
+        val paused = model.liveProjects.first { it.id == "tcc" }.copy(state = app.meraki.core.model.ProjectState.Paused, dormantSpans = listOf(app.meraki.core.model.DaySpan(SampleData.today.minusDays(2))))
+        val variants = listOf(
+            model,
+            model.copy(projects = model.projects.map { if (it.id == "tcc") paused else it }),
+            model.copy(respites = listOf(app.meraki.core.model.Respites.create(model, app.meraki.core.model.RespitePlan(), "r", SampleData.today, 7, SampleData.now))),
+        )
+        val titles = (model.liveTasks.map { it.title } + model.livePractices.map { it.title }).distinct()
+        fun shown() = titles.filter { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithContentDescription("Registrar $it").fetchSemanticsNodes().isNotEmpty() }.toSet()
+        for (v in variants) for (day in listOf("8 de dezembro", "7 de dezembro", "10 de dezembro")) {
+            repo.replaceAll(v); compose.waitForIdle()
+            if (day != "8 de dezembro") compose.onAllNodesWithContentDescription(day, substring = true).onFirst().performClick()
+            compose.waitForIdle()
+            repo.updateSettings { it.copy(todayTimeline = false) }; compose.waitForIdle(); val list = shown()
+            repo.updateSettings { it.copy(todayTimeline = true) }; compose.waitForIdle(); val grid = shown()
+            assertEquals(day, emptySet<String>(), list - grid)
+        }
+    }
 }

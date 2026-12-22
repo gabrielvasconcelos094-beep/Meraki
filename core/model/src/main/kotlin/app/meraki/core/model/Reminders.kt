@@ -18,9 +18,12 @@ object Reminders {
     val BEFORE = listOf(0, 10, 30, 60)
 
     /** Os lembretes de um dia que ainda fazem sentido, na ordem em que tocam. */
-    fun on(data: MerakiData, day: LocalDate): List<Reminder> {
+    fun on(data: MerakiData, day: LocalDate): List<Reminder> = on(data, day, orAutoMissed = false)
+
+    private fun on(data: MerakiData, day: LocalDate, orAutoMissed: Boolean): List<Reminder> {
+        fun decided(mark: Mark?, misses: List<Miss>) = mark != null && !(orAutoMissed && mark == Mark.Missed && misses.any { it.day == day && it.auto && it.isOpen })
         val practices = data.livePractices.filter { it.remindBefore != null || it.remindAt != null }.mapNotNull { p ->
-            if (day.isBefore(p.startDate) || !p.rhythm.isScheduledOn(day) || !data.isCharged(p, day) || Records.practice(data, p.id, day) != null) return@mapNotNull null
+            if (day.isBefore(p.startDate) || !p.rhythm.isScheduledOn(day) || !data.isCharged(p, day) || decided(Records.practice(data, p.id, day), data.missesOf(p.id))) return@mapNotNull null
             val weekly = p.rhythm.kind == RhythmKind.TimesPerWeek
             if (weekly && Constancy.sessionsInWeek(p.id, data.entriesOf(p.id), day, data.settings.weekStartsOn) >= p.rhythm.expectedPerWeek) return@mapNotNull null
             val slot = if (weekly) null else p.slots.firstOrNull { it.day == day.dayOfWeek.value }
@@ -28,7 +31,7 @@ object Reminders {
             at?.let { Reminder(day, it, p.title, slot?.start, practiceId = p.id) }
         }
         val tasks = data.liveTasks.filter { it.remindBefore != null && it.startMinute != null && it.plannedDate == day }.mapNotNull { t ->
-            if (!data.isCharged(t, day) || Records.task(data, t, day) != null) null
+            if (!data.isCharged(t, day) || decided(Records.task(data, t, day), data.missesOfTask(t.id))) null
             else Reminder(day, moment(data, day, t.startMinute!!).minusMinutes(t.remindBefore!!.toLong()), t.title, t.startMinute, taskId = t.id)
         }
         return (practices + tasks).sortedBy { it.at }
@@ -50,10 +53,14 @@ object Reminders {
             .filter { it.at.isAfter(after) && !it.at.isAfter(until) }.sortedBy { it.at }.toList()
     }
 
-    /** Ainda faz sentido? A atividade continua por fazer, e o item não foi pausado nem marcado. */
-    fun stillDue(data: MerakiData, key: String): Boolean {
+    /**
+     * O aviso já mostrado ainda serve? Sim, enquanto a pessoa não marcou o item. A falta que o app cria sozinho ao virar o
+     * dia não conta como marca: quem leu às 22h e toca em "Feito" à 0h10 ainda registra o dia de ontem. Uma prática de
+     * semana encerrada não se remarca (D-032).
+     */
+    fun isOpen(data: MerakiData, key: String, today: LocalDate): Boolean {
         val day = runCatching { LocalDate.parse(key.substringAfterLast('@')) }.getOrNull() ?: return false
-        return on(data, day).any { it.key == key }
+        return on(data, day, orAutoMissed = true).any { it.key == key && (it.taskId != null || !day.isBefore(data.weekStart(today))) }
     }
 
     /** O momento de [minute] no dia lógico [day]: com o dia virando às 4h, a 1h de segunda acontece na madrugada de terça. */

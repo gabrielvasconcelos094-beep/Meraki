@@ -194,7 +194,9 @@ object ScheduleEdit {
         val moved = Slot(to, start.coerceIn(0, DAY - STEP), slot?.minutes ?: defaultMinutes(p))
         if (moved == slot) return p
         val rhythm = if (from == to) p.rhythm else p.rhythm.copy(days = p.rhythm.days - from + to)
-        return p.copy(rhythm = rhythm, slots = p.slots.filter { it.day != from && it.day != to } + moved)
+        // sem hora, o lembrete era a uma hora escolhida; com hora, passa a ser na hora dela (senão sumiria em silêncio)
+        val before = p.remindBefore ?: if (slot == null && p.remindAt != null) 0 else null
+        return p.copy(rhythm = rhythm, slots = p.slots.filter { it.day != from && it.day != to } + moved, remindBefore = before)
     }
 
     /** Muda o início e a duração exatos da sessão de um dia. */

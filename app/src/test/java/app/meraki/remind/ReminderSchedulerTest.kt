@@ -105,4 +105,50 @@ class ReminderReceiverTest {
         ReminderReceiver().onReceive(app, done)
         assertEquals(1, repo.data.value.liveEntries.size)
     }
+
+    // Depois da meia-noite: o app já criou a falta automática de ontem quando o toque chega.
+    @get:org.junit.Rule val folder = org.junit.rules.TemporaryFolder()
+    private val zone = ZoneId.of("America/Sao_Paulo")
+    private val tuesday = LocalDate.of(2026, 12, 8)
+
+    private fun late(day: LocalDate, tapped: LocalDate, setup: (app.meraki.data.MerakiRepository) -> Unit): Pair<app.meraki.data.MerakiRepository, () -> Unit> {
+        var clock = day.atTime(22, 0).atZone(zone).toInstant()
+        val ctx = RuntimeEnvironment.getApplication()
+        val un = kotlinx.coroutines.Dispatchers.Unconfined
+        val repo = app.meraki.data.MerakiRepository(app.meraki.data.MerakiStore(folder.newFolder()), kotlinx.coroutines.CoroutineScope(un), clock = { clock }, zone = { zone }, io = un)
+        setup(repo); repo.closeDays()
+        clock = tapped.atTime(0, 10).atZone(zone).toInstant()
+        repo.closeDays()
+        val p = repo.data.value.livePractices.firstOrNull()?.id; val t = repo.data.value.liveTasks.firstOrNull()?.id
+        val intent = Intent().putExtra(ReminderReceiver.KEY, "${p ?: t}@$day").putExtra(ReminderReceiver.PRACTICE, p).putExtra(ReminderReceiver.TASK, t).putExtra(ReminderReceiver.DAY, day.toString())
+        return repo to { ReminderReceiver().done(ctx, repo, intent) }
+    }
+    private fun reading(r: app.meraki.data.MerakiRepository, day: LocalDate) =
+        r.savePractice(null) { it.copy(title = "Leitura", startDate = day, rhythm = Rhythm(RhythmKind.Daily), slots = (1..7).map { d -> Slot(d, 1320, 30) }, remindBefore = 0) }
+
+    @Test fun doneAfterMidnightReplacesTheAutomaticMiss() {
+        val (repo, tap) = late(tuesday, tuesday.plusDays(1)) { reading(it, tuesday) }
+        assertTrue(repo.data.value.openMisses.single().auto)
+        tap(); tap()
+        assertEquals(tuesday, repo.data.value.liveEntries.single().countsOn)
+        assertTrue(repo.data.value.openMisses.isEmpty())
+    }
+
+    @Test fun taskDoneAfterMidnightIsDone() {
+        val (repo, tap) = late(tuesday, tuesday.plusDays(1)) { r -> r.saveTask(null) { it.copy(title = "Enviar", plannedDate = tuesday, startMinute = 1320, remindBefore = 0) } }
+        tap(); tap()
+        assertTrue(repo.data.value.liveTasks.single().isDone)
+        assertEquals(1, repo.data.value.liveEntries.size)
+        assertTrue(repo.data.value.openMisses.isEmpty())
+    }
+
+    @Test fun afterTheWeekTurnsThePersonIsTold() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val sunday = LocalDate.of(2026, 12, 13)
+        val (repo, tap) = late(sunday, sunday.plusDays(1)) { reading(it, sunday) }
+        tap()
+        assertTrue(repo.data.value.liveEntries.isEmpty())
+        val notice = shadowOf(RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)).allNotifications.single()
+        assertTrue(shadowOf(notice).contentText.toString().startsWith("Não foi registrado"))
+    }
 }

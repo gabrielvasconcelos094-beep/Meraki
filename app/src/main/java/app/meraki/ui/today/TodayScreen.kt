@@ -28,7 +28,7 @@ import app.meraki.ui.art.areaPlants
 import app.meraki.ui.art.look
 import app.meraki.core.model.MakeUp
 import app.meraki.core.model.RespiteMode
-import app.meraki.core.model.RhythmKind
+import app.meraki.core.model.Timetable
 import app.meraki.core.model.Respites
 import app.meraki.ui.rows.MakeUpRow
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,7 +61,7 @@ interface TodayActions {
 }
 
 @Composable
-fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit, actions: TodayActions, nowMinute: Int = 10) {
+fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelect: (LocalDate) -> Unit, actions: TodayActions, nowMinute: Int = 10 * 60) {
     val isToday = selected == today
     val tasks = data.liveTasks
     val planned = tasks.filter { it.plannedDate == selected }.sortedWith(compareBy({ it.isDone }, { it.startMinute ?: Int.MAX_VALUE }, { it.createdAt }))
@@ -144,8 +144,10 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
             }
             if (timeline) CapFontScale(1.3f) { TodayTimeline(data, selected, today, nowMinute, actions) }
         }
-        val listed = if (timeline) practices.filter { p -> p.rhythm.kind == RhythmKind.TimesPerWeek || p.slots.none { it.day == selected.dayOfWeek.value } } else practices
-        val listedTasks = if (timeline) planned.filter { it.startMinute == null } else planned
+        // sai da lista só o que a grade de fato mostra: assim nada some das duas
+        val blocks = if (timeline) Timetable.day(data, selected) else emptyList()
+        val listed = practices.filter { p -> blocks.none { it.practiceId == p.id } }
+        val listedTasks = planned.filter { t -> blocks.none { it.taskId == t.id } }
 
         if (listed.isNotEmpty()) {
             SectionLabel(stringResource(R.string.today_practices), icon = PixelIcons.Flower)
