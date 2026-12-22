@@ -23,7 +23,7 @@ android {
         minSdk = 31
         targetSdk = 37
         versionCode = commitCount
-        versionName = "0.10.0"
+        versionName = "0.11.0"
     }
 
     signingConfigs {

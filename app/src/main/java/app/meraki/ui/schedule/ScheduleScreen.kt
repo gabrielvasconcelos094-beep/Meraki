@@ -4,8 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
@@ -21,20 +23,27 @@ import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Practice
 import app.meraki.core.model.RhythmKind
 import app.meraki.core.model.Schedule
+import app.meraki.core.model.ScheduleEdit
 import app.meraki.core.model.weekdaysSet
 import app.meraki.designsystem.Meraki
 import app.meraki.designsystem.PixelIcons
 import app.meraki.designsystem.PixelLabel
+import app.meraki.designsystem.Spacing
 import app.meraki.export.WeekPdf
+import app.meraki.ui.editors.TimeDialog
+import app.meraki.ui.editors.TimeRangeChips
 import app.meraki.ui.common.*
 import app.meraki.ui.rows.colorOf
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 
+/** A última mudança feita na grade, para desfazer: como a prática estava antes. */
+private data class Undo(val before: Practice, val now: SessionRef)
+
 /**
- * O cronograma semanal: o que a pessoa costuma fazer em cada dia, nos seus horários.
- * A prévia é o próprio PDF desenhado; abaixo, as práticas que o compõem, para ajustar.
+ * O cronograma semanal: o que a pessoa costuma fazer em cada dia, nos seus horários. Duas vistas da
+ * mesma coisa: a grade em que se arrasta (D-059) e a folha como sai impressa.
  */
 @Composable
 fun ScheduleScreen(
@@ -44,59 +53,149 @@ fun ScheduleScreen(
     onExport: () -> Unit,
     onOpenPractice: (String) -> Unit,
     onAddPractice: () -> Unit,
+    onEdit: (id: String, change: (Practice) -> Practice?) -> Unit,
 ) {
     val ctx = LocalContext.current
-    val preview = remember(data, today) { runCatching { WeekPdf.bitmap(ctx, data, today, 1.5f).asImageBitmap() }.getOrNull() }
     val schedule = remember(data) { Schedule.of(data) }
     val practices = data.livePractices.filter { data.isActive(it) }
     val withDays = practices.filter { it.rhythm.kind != RhythmKind.TimesPerWeek }
     val flexible = schedule.flexible
+    val scroll = rememberScrollState()
+    var printed by rememberSaveable { mutableStateOf(false) }
+    var night by rememberSaveable { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<SessionRef?>(null) }
+    var undo by remember { mutableStateOf<Undo?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
 
-    ScreenColumn {
-        TopBar(onBack, stringResource(R.string.action_back))
-        ScreenTitle(stringResource(R.string.schedule_title))
-        Text(stringResource(R.string.pdf_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+    /** Grava uma vez só, sobre a prática como ela está agora, e guarda como era para desfazer. */
+    fun edit(id: String, now: SessionRef, change: (Practice) -> Practice?) {
+        val before = data.practice(id) ?: return
+        selected = now
+        notice = null
+        val after = change(before)
+        if (after == null || after == before) return
+        undo = Undo(before, now)
+        onEdit(id, change)
+    }
 
-        if (preview != null) {
-            Image(
-                preview,
-                contentDescription = stringResource(R.string.schedule_preview),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(WeekPdf.W / WeekPdf.H)
-                    .pixelPanel(Meraki.colors.surface, if (Meraki.isPixel) Meraki.colors.ink else Meraki.colors.line, Meraki.colors.shadow, radius = 6.dp, depth = 4.dp, borderWidth = 2.dp)
-                    .padding(2.dp),
-                contentScale = ContentScale.Fit,
-                filterQuality = FilterQuality.Medium,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(stringResource(R.string.pdf_export), onExport, Modifier.weight(1f), icon = PixelIcons.Print)
-            PillButton(stringResource(R.string.schedule_add), onAddPractice, Modifier.weight(1f), primary = false, icon = PixelIcons.Add)
-        }
+    BackHandler(enabled = selected != null) { selected = null }
 
-        SectionLabel(stringResource(R.string.schedule_fixed), icon = PixelIcons.Timer)
-        if (withDays.isEmpty()) {
-            EmptyCard(stringResource(R.string.schedule_empty_title), stringResource(R.string.schedule_empty_body))
-        } else {
-            SurfaceCard {
-                withDays.forEachIndexed { i, p ->
-                    if (i > 0) Divider()
-                    ScheduleRow(p, data, slotsText(p), onOpenPractice)
-                }
+    Box(Modifier.fillMaxSize()) {
+        ScreenColumn(bottomSpace = if (selected != null && !printed) PANEL_SPACE else 48.dp, scroll = scroll) {
+            TopBar(onBack, stringResource(R.string.action_back))
+            ScreenTitle(stringResource(R.string.schedule_title))
+            WrapChips {
+                Chip(stringResource(R.string.schedule_view_adjust), !printed, { printed = false })
+                Chip(stringResource(R.string.schedule_view_printed), printed, { printed = true; selected = null })
             }
-            Text(stringResource(R.string.schedule_edit_hint), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
-        }
-        if (flexible.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.schedule_flexible), icon = PixelIcons.Flower)
-            SurfaceCard {
-                flexible.forEachIndexed { i, p ->
-                    if (i > 0) Divider()
-                    ScheduleRow(p, data, stringResource(R.string.schedule_times_week, p.rhythm.timesPerWeek), onOpenPractice)
+
+            if (printed) {
+                Text(stringResource(R.string.pdf_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                val preview = remember(data, today) { runCatching { WeekPdf.bitmap(ctx, data, today, 1.5f).asImageBitmap() }.getOrNull() }
+                if (preview != null) {
+                    Image(
+                        preview,
+                        contentDescription = stringResource(R.string.schedule_preview),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(WeekPdf.W / WeekPdf.H)
+                            .pixelPanel(Meraki.colors.surface, if (Meraki.isPixel) Meraki.colors.ink else Meraki.colors.line, Meraki.colors.shadow, radius = 6.dp, depth = 4.dp, borderWidth = 2.dp)
+                            .padding(2.dp),
+                        contentScale = ContentScale.Fit,
+                        filterQuality = FilterQuality.Medium,
+                    )
                 }
+            } else if (withDays.isEmpty()) {
+                EmptyCard(stringResource(R.string.schedule_empty_title), stringResource(R.string.schedule_empty_body))
+            } else {
+                Text(stringResource(R.string.schedule_drag_help), style = Meraki.type.support, color = Meraki.colors.ink2)
+                if (schedule.untimed.isNotEmpty()) Text(stringResource(R.string.schedule_untimed_help), style = Meraki.type.support, color = Meraki.colors.ink2)
+                if (night || schedule.blocks.none { it.start < 60 }) {
+                    TextLink(stringResource(if (night) R.string.schedule_night_hide else R.string.schedule_night_show)) { night = !night }
+                }
+                ScheduleGrid(
+                    data, schedule, night, scroll, selected,
+                    onSelect = { selected = it; notice = null },
+                    onEdit = { from, to, change -> edit(from.practiceId, to, change) },
+                    onRefused = { p, day -> notice = ctx.getString(R.string.schedule_refused, p.title, weekdayFull(day)) },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton(stringResource(R.string.pdf_export), onExport, Modifier.weight(1f), icon = PixelIcons.Print)
+                PillButton(stringResource(R.string.schedule_add), onAddPractice, Modifier.weight(1f), primary = false, icon = PixelIcons.Add)
+            }
+
+            if (withDays.isNotEmpty()) {
+                SectionLabel(stringResource(R.string.schedule_fixed), icon = PixelIcons.Timer)
+                SurfaceCard {
+                    withDays.forEachIndexed { i, p ->
+                        if (i > 0) Divider()
+                        ScheduleRow(p, data, slotsText(p), onOpenPractice)
+                    }
+                }
+                Text(stringResource(R.string.schedule_edit_hint), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
+            }
+            if (flexible.isNotEmpty()) {
+                SectionLabel(stringResource(R.string.schedule_flexible), icon = PixelIcons.Flower)
+                SurfaceCard {
+                    flexible.forEachIndexed { i, p ->
+                        if (i > 0) Divider()
+                        ScheduleRow(p, data, stringResource(R.string.schedule_times_week, p.rhythm.timesPerWeek), onOpenPractice)
+                    }
+                }
+                Text(stringResource(R.string.schedule_flexible_help), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 4.dp))
+            }
+        }
+
+        val ref = selected
+        val practice = ref?.let { data.practice(it.practiceId) }?.takeIf { p -> ref.day in p.rhythm.weekdaysSet() }
+        if (!printed && (practice != null || notice != null)) {
+            Column(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Spacing.screen).fillMaxWidth().panel(radius = 20.dp).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                notice?.let { Text(it, style = Meraki.type.support, color = Meraki.colors.ink) }
+                if (practice != null) SessionPanel(
+                    practice, ref, data,
+                    canUndo = undo?.now == ref,
+                    onTime = { s, m -> edit(practice.id, ref) { ScheduleEdit.setTime(it, ref.day, s, m) } },
+                    onFirstTime = { s -> edit(practice.id, ref) { ScheduleEdit.move(it, ref.day, ref.day, s) } },
+                    onAllDays = { edit(practice.id, ref) { ScheduleEdit.useOnAllDays(it, ref.day) } },
+                    onUndo = {
+                        undo?.let { u -> onEdit(u.before.id) { it.copy(rhythm = u.before.rhythm, slots = u.before.slots) } }
+                        undo = null
+                        selected = null
+                    },
+                    onOpen = { undo = null; onOpenPractice(practice.id) },
+                    onClose = { selected = null; notice = null },
+                ) else PillButton(stringResource(R.string.action_ok), { notice = null }, primary = false)
             }
         }
     }
+}
+
+/** O bloco escolhido: a hora exata, os outros dias e desfazer. É também o caminho de quem não arrasta. */
+@Composable
+private fun SessionPanel(
+    p: Practice, ref: SessionRef, data: MerakiData, canUndo: Boolean,
+    onTime: (Int, Int) -> Unit, onFirstTime: (Int) -> Unit, onAllDays: () -> Unit, onUndo: () -> Unit, onOpen: () -> Unit, onClose: () -> Unit,
+) {
+    val slot = p.slots.firstOrNull { it.day == ref.day }
+    var picking by remember(ref) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ColorSwatch(data.colorOf(p), 12.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(p.title + " · " + weekdayFull(ref.day), style = Meraki.type.bodyStrong, color = Meraki.colors.ink, maxLines = 2, modifier = Modifier.weight(1f))
+        IconTile(PixelIcons.Close, stringResource(R.string.action_close), onClose, size = 36.dp, tint = Meraki.colors.ink2)
+    }
+    if (slot != null) TimeRangeChips(slot.start, slot.minutes, onTime)
+    else Chip(stringResource(R.string.time_pick), false, { picking = true })
+    WrapChips {
+        if (canUndo) Chip(stringResource(R.string.action_undo), false, onUndo, level = 1)
+        if (ScheduleEdit.differsOnOtherDays(p, ref.day)) Chip(stringResource(R.string.schedule_all_days), false, onAllDays, level = 1)
+        Chip(stringResource(R.string.schedule_open_practice), false, onOpen, level = 1)
+    }
+    if (picking) TimeDialog(9 * 60, { onFirstTime(it); picking = false }, { picking = false })
 }
 
 @Composable

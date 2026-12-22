@@ -135,6 +135,27 @@ data class Schedule(val blocks: List<ScheduleBlock>, val untimed: List<ScheduleI
             val flexible = practices.filter { it.rhythm.kind == RhythmKind.TimesPerWeek }
             return Schedule(blocks, untimed, flexible)
         }
+
+        /** Blocos de um dia que se cruzam ficam lado a lado: cada um com sua faixa e o total de faixas. */
+        fun lanes(day: List<ScheduleBlock>): List<Triple<ScheduleBlock, Int, Int>> {
+            val out = mutableListOf<Triple<ScheduleBlock, Int, Int>>()
+            var cluster = mutableListOf<Pair<ScheduleBlock, Int>>()
+            var clusterEnd = -1
+            fun flush() {
+                val n = (cluster.maxOfOrNull { it.second } ?: -1) + 1
+                cluster.forEach { (b, l) -> out += Triple(b, l, n) }
+                cluster = mutableListOf()
+            }
+            for (b in day.sortedBy { it.start }) {
+                if (b.start >= clusterEnd) { flush(); clusterEnd = b.end }
+                val used = cluster.filter { it.first.end > b.start }.map { it.second }.toSet()
+                val lane = generateSequence(0) { it + 1 }.first { it !in used }
+                cluster += b to lane
+                clusterEnd = maxOf(clusterEnd, b.end)
+            }
+            flush()
+            return out
+        }
     }
 }
 
@@ -145,3 +166,58 @@ fun Rhythm.weekdaysSet(): Set<Int> = when (kind) {
     RhythmKind.TimesPerWeek -> emptySet()
 }
 
+
+/**
+ * Mudanças feitas arrastando no cronograma (D-059). Funções puras: devolvem a prática mudada, a mesma
+ * se nada mudou, ou nulo quando a mudança não é possível.
+ */
+object ScheduleEdit {
+    /** Passo do arraste, em minutos. Horários exatos continuam no relógio. */
+    const val STEP = 15
+    private const val DAY = 24 * 60
+
+    fun snap(minute: Int): Int = Math.floorDiv(minute + STEP / 2, STEP) * STEP
+
+    /** Se a sessão de [from] pode ir para [to]: "todo dia" não troca de dia, e um dia só tem uma sessão. */
+    fun canMove(p: Practice, from: Int, to: Int): Boolean = when {
+        from !in p.rhythm.weekdaysSet() -> false
+        from == to -> true
+        else -> p.rhythm.kind == RhythmKind.Weekdays && to !in p.rhythm.days
+    }
+
+    /** Leva a sessão de [from] para [to], começando em [start]. A duração fica; sem horário ainda, vale a de outro dia ou 1 h. */
+    fun move(p: Practice, from: Int, to: Int, start: Int): Practice? {
+        if (!canMove(p, from, to)) return null
+        val slot = p.slots.firstOrNull { it.day == from }
+        val moved = Slot(to, start.coerceIn(0, DAY - STEP), slot?.minutes ?: defaultMinutes(p))
+        if (moved == slot) return p
+        val rhythm = if (from == to) p.rhythm else p.rhythm.copy(days = p.rhythm.days - from + to)
+        return p.copy(rhythm = rhythm, slots = p.slots.filter { it.day != from && it.day != to } + moved)
+    }
+
+    /** Muda o início e a duração exatos da sessão de um dia. */
+    fun setTime(p: Practice, day: Int, start: Int, minutes: Int): Practice? {
+        if (p.slots.none { it.day == day } || minutes <= 0) return null
+        return p.copy(slots = p.slots.map { if (it.day == day) it.copy(start = start, minutes = minutes) else it })
+    }
+
+    /** Puxa o término até [end] (no mesmo dia, com ao menos um passo de duração). */
+    fun resize(p: Practice, day: Int, end: Int): Practice? {
+        val slot = p.slots.firstOrNull { it.day == day } ?: return null
+        return setTime(p, day, slot.start, (end.coerceAtMost(DAY) - slot.start).coerceAtLeast(STEP))
+    }
+
+    /** O horário de [day] vale para todos os dias da prática. */
+    fun useOnAllDays(p: Practice, day: Int): Practice? {
+        val slot = p.slots.firstOrNull { it.day == day } ?: return null
+        return p.copy(slots = p.rhythm.weekdaysSet().sorted().map { slot.copy(day = it) })
+    }
+
+    /** Se algum outro dia da prática tem horário diferente do de [day]. */
+    fun differsOnOtherDays(p: Practice, day: Int): Boolean {
+        val slot = p.slots.firstOrNull { it.day == day } ?: return false
+        return p.rhythm.weekdaysSet().any { d -> p.slots.firstOrNull { it.day == d } != slot.copy(day = d) }
+    }
+
+    fun defaultMinutes(p: Practice): Int = p.slots.firstOrNull()?.minutes ?: 60
+}

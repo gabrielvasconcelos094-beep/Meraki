@@ -120,7 +120,7 @@ class FlowTest {
         // Rolar só até o botão aparecer o deixa sob a barra flutuante: aciona pelo semântico.
         compose.onNodeWithText("Ver cronograma semanal").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.onNodeWithText("Cronograma semanal").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Prévia do cronograma semanal").assertExists()
+        compose.onNodeWithTag("schedule-grid").assertExists()
         compose.onNodeWithText("seg, qua 07:00–08:00").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Exportar PDF").assertIsDisplayed()
     }

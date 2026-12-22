@@ -187,6 +187,12 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                 onExport = exportPdf,
                 onOpenPractice = { sheet = Sheet.EditPractice(it) },
                 onAddPractice = { sheet = Sheet.Capture(CaptureTab.Practice) },
+                onEdit = { id, change ->
+                    // sobre a prática como está agora; só dias e horários mudam
+                    repo.data.value.practice(id)?.let { p ->
+                        change(p)?.takeIf { it != p }?.let { n -> repo.savePractice(p) { it.copy(rhythm = n.rhythm, slots = n.slots) } }
+                    }
+                },
             )
             route == ROUTE_FOCUS -> FocusScreen(data, repo, today, onBack = { route = ROUTE_TABS }, onDone = { route = ROUTE_TABS })
             route == ROUTE_INBOX -> ProjectScreen(data, null, today, projectActions)

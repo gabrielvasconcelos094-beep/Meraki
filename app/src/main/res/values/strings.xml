@@ -910,4 +910,21 @@
     <string name="tolerance_5">Paciente · 5</string>
     <string name="tolerance_now">Valendo agora: %1$d semanas. Uma mudança só vale a partir da semana seguinte.</string>
     <string name="tolerance_pending">Vale a partir de %1$s. Até lá, continuam %2$d semanas. Nenhuma planta muda agora.</string>
+
+    <!-- Cronograma arrastável (D-059) -->
+    <string name="action_undo">Desfazer</string>
+    <string name="action_close">Fechar</string>
+    <string name="schedule_view_adjust">Ajustar horários</string>
+    <string name="schedule_view_printed">Como sai impresso</string>
+    <string name="schedule_drag_help">Segure um bloco e arraste para mudar a hora ou o dia. Toque nele para acertar o minuto exato ou o término.</string>
+    <string name="schedule_untimed_help">O que está em “sem hora” também pode ser arrastado para a grade.</string>
+    <string name="schedule_night_show">Mostrar a madrugada</string>
+    <string name="schedule_night_hide">Esconder a madrugada</string>
+    <string name="schedule_drop_hint">Solte num horário</string>
+    <string name="schedule_day_taken">%1$s já tem</string>
+    <string name="schedule_refused">%1$s já tem um horário em outro bloco de %2$s. Nada mudou.</string>
+    <string name="schedule_all_days">Usar nos outros dias</string>
+    <string name="schedule_open_practice">Editar prática</string>
+    <string name="schedule_block_a11y">%1$s, %2$s, %3$s</string>
+    <string name="schedule_flexible_help">Para pôr na grade, troque o ritmo da prática para dias da semana ou todo dia.</string>
 </resources>

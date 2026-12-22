@@ -103,9 +103,13 @@ object Schedules {
         val mine = history.filter { it.practiceId == practice.id }.sortedBy { it.from }
         val last = mine.lastOrNull()
         val norm = { s: List<Slot> -> s.sortedBy { it.day } }
+        fun same(r: ScheduleRecord) = norm(r.slots) == norm(practice.slots) && (r.rhythm == null || r.rhythm == practice.rhythm)
+        val before = mine.getOrNull(mine.size - 2)
         return when {
             last == null -> history + ScheduleRecord(newId(), practice.id, day, practice.slots, practice.rhythm, now)
-            norm(last.slots) == norm(practice.slots) && (last.rhythm == null || last.rhythm == practice.rhythm) -> history
+            same(last) -> history
+            // desfeita no mesmo dia: a mudança não chegou a valer, então some (senão o Balanço diria que o horário mudou)
+            last.from == day && before != null && same(before) -> history.filter { it.id != last.id }
             last.from == day -> history.map { if (it.id == last.id) it.copy(slots = practice.slots, rhythm = practice.rhythm, createdAt = now) else it }
             else -> history + ScheduleRecord(newId(), practice.id, day, practice.slots, practice.rhythm, now)
         }

@@ -130,12 +130,12 @@ fun Modifier.panel(background: Color = Meraki.colors.surface, radius: Dp = 16.dp
 
 /** Coluna rolável padrão das telas, com margens e espaço livre para a barra flutuante. */
 @Composable
-fun ScreenColumn(bottomSpace: Dp = 130.dp, content: @Composable ColumnScope.() -> Unit) {
+fun ScreenColumn(bottomSpace: Dp = 130.dp, scroll: androidx.compose.foundation.ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = Spacing.screen)
             .padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -260,6 +260,15 @@ fun Modifier.tapFeel(role: Role, enabled: Boolean = true, onClick: () -> Unit): 
 }
 
 fun darken(c: Color, t: Float = 0.22f): Color = Color(mix(c.px(), 0xFF1E1410.toInt(), t))
+
+/** Uma ação secundária em texto, no meio do conteúdo. */
+@Composable
+fun TextLink(text: String, onClick: () -> Unit) {
+    Text(
+        text, style = Meraki.type.label, color = Meraki.colors.brand,
+        modifier = Modifier.clip(panelShape(8.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
+    )
+}
 
 /** Linha de ação discreta dentro de cartões ("Adicionar atividade"). */
 @Composable

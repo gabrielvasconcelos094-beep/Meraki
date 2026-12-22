@@ -14,7 +14,6 @@ import app.meraki.R
 import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Abbr
 import app.meraki.core.model.Schedule
-import app.meraki.core.model.ScheduleBlock
 import app.meraki.designsystem.NeutralColor
 import app.meraki.designsystem.PixelCanvas
 import app.meraki.designsystem.ProjectColor
@@ -197,7 +196,7 @@ object WeekPdf {
         // blocos
         for (d in 0..6) {
             val x0 = left + d * colW
-            lanes(blocks.filter { it.weekday == wd(d) }).forEach { (b, lane, lanesCount) ->
+            Schedule.lanes(blocks.filter { it.weekday == wd(d) }).forEach { (b, lane, lanesCount) ->
                 val w = (colW - 6f) / lanesCount
                 val r = RectF(x0 + 3f + lane * w, y(b.start) + 1.5f, x0 + 3f + (lane + 1) * w - 2f, y(b.end) - 1.5f)
                 if (r.height() < 9f) r.bottom = r.top + 9f
@@ -263,27 +262,6 @@ object WeekPdf {
     }
 
     private fun legendHeight(n: Int): Float = when { n == 0 -> 12f; n <= 5 -> 24f; n <= 10 -> 42f; n <= 15 -> 60f; else -> 78f }
-
-    /** Distribui blocos sobrepostos em colunas lado a lado. */
-    private fun lanes(day: List<ScheduleBlock>): List<Triple<ScheduleBlock, Int, Int>> {
-        val out = mutableListOf<Triple<ScheduleBlock, Int, Int>>()
-        var cluster = mutableListOf<Pair<ScheduleBlock, Int>>()
-        var clusterEnd = -1
-        fun flush() {
-            val n = (cluster.maxOfOrNull { it.second } ?: -1) + 1
-            cluster.forEach { (b, l) -> out += Triple(b, l, n) }
-            cluster = mutableListOf()
-        }
-        for (b in day.sortedBy { it.start }) {
-            if (b.start >= clusterEnd) { flush(); clusterEnd = b.end }
-            val used = cluster.filter { it.first.end > b.start }.map { it.second }.toSet()
-            val lane = generateSequence(0) { it + 1 }.first { it !in used }
-            cluster += b to lane
-            clusterEnd = maxOf(clusterEnd, b.end)
-        }
-        flush()
-        return out
-    }
 
     private fun fit(p: Paint, s: String, width: Float, max: Float, min: Float): Float {
         var size = max

@@ -485,3 +485,15 @@ Pedido: uma semana, uma vez por mês; duas semanas seguidas, uma vez por ano; na
 
 - Vale para quem instala agora. Quem já usa o app continua com o estilo que tem, e backups anteriores aos estilos (esquema 2) continuam no Orgânico.
 - Os três estilos seguem em Ajustes › Aparência, com o Jardim ilustrado primeiro.
+
+## D-059 · Arrastar no cronograma 🟡 (pedido do usuário; detalhes propostos)
+
+Pedido: além de escolher a hora no relógio, ajeitar o cronograma arrastando os blocos, como nos planners.
+
+- **Onde:** Cronograma semanal, vista "Ajustar horários": a mesma grade da folha impressa (abreviações, cores, primeiro dia da semana), grande o bastante para o dedo. A folha e o PDF continuam em "Como sai impresso".
+- **Gesto:** segurar e arrastar muda a hora, de 15 em 15 minutos, ou o dia. Deslizar sem segurar continua rolando a tela, e segurar sem mover não muda nada. Perto das bordas a grade rola sozinha.
+- **Toque:** escolhe o bloco e abre um painel com início e término exatos, "Editar prática", "Usar nos outros dias" e "Desfazer". A alça embaixo do bloco escolhido muda o término.
+- **Vale para o dia arrastado.** Os outros dias da prática só mudam com "Usar nos outros dias".
+- **Trocar de dia** muda também o ritmo da prática (de seg/qua para ter/qua). Um dia em que ela já existe é recusado, com aviso; prática de "todo dia" só sobe e desce.
+- **Só práticas**, como na folha: atividades têm data, não se repetem toda semana. Práticas "N× por semana" ficam na lista de baixo, porque pôr na grade mudaria o tipo de ritmo delas. O que tem dia mas não tem hora aparece numa faixa e pode ser arrastado para a grade.
+- **Histórico (D-038):** cada soltura é uma mudança de horário igual à do formulário, com as mesmas regras para o dia já decidido. Desfazer no mesmo dia não deixa rastro no Balanço.

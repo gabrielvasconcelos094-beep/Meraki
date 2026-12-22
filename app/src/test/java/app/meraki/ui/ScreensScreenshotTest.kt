@@ -3,6 +3,8 @@ package app.meraki.ui
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
@@ -72,7 +74,28 @@ class ScreensScreenshotTest {
         compose.onNodeWithText("Em pousio até", substring = true).performClick()
     }
 
-    @Test fun scheduleLight() = capture(Destination.Week, dark = false, open = OpenRequest("schedule", 1), name = "cronograma")
+    private fun schedule(name: String, dark: Boolean, style: UiStyle, then: (() -> Unit)? = null) =
+        capture(Destination.Week, dark = dark, open = OpenRequest("schedule", 1), name = name, style = style, then = then)
+    /** Segura a corrida de segunda e a leva, sem soltar, três horas abaixo e um dia ao lado. */
+    private fun holdBlock() {
+        val grid = compose.onNodeWithTag("schedule-grid")
+        val g = grid.fetchSemanticsNode().positionInRoot
+        val n = compose.onNodeWithContentDescription("Corrida, segunda", substring = true).fetchSemanticsNode()
+        grid.performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(n.positionInRoot.x + n.size.width / 2f - g.x, n.positionInRoot.y + n.size.height / 2f - g.y))
+            advanceEventTime(700)
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(14f, 43f)); advanceEventTime(16) }
+        }
+    }
+    @Test fun scheduleLight() = schedule("cronograma", dark = false, UiStyle.Organic)
+    @Test fun scheduleIllustrated() = schedule("cronograma", dark = false, UiStyle.Illustrated)
+    @Test fun schedulePixel() = schedule("cronograma", dark = false, UiStyle.Pixel)
+    @Test fun scheduleHeldIllustrated() = schedule("cronograma-arrastando", dark = false, UiStyle.Illustrated, ::holdBlock)
+    @Test fun scheduleHeldPixel() = schedule("cronograma-arrastando", dark = false, UiStyle.Pixel, ::holdBlock)
+    @Test fun scheduleChosenDark() = schedule("cronograma-escolhido", dark = true, UiStyle.Illustrated) {
+        compose.onNodeWithContentDescription("Piano, terça", substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }
+    @Test fun schedulePrinted() = schedule("cronograma-impresso", dark = false, UiStyle.Illustrated) { compose.onNodeWithText("Como sai impresso").performClick() }
     @Test fun weekLight() = capture(Destination.Week, dark = false, name = "semana")
     @Test fun weekDark() = capture(Destination.Week, dark = true, name = "semana")
     @Test fun focusLight() = capture(Destination.Today, dark = false, open = OpenRequest("focus", 1), name = "foco")
