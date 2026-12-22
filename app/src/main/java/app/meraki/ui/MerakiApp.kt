@@ -52,6 +52,7 @@ import app.meraki.ui.projects.ProjectActions
 import app.meraki.ui.projects.ProjectScreen
 import app.meraki.ui.projects.ProjectsScreen
 import app.meraki.ui.schedule.ScheduleScreen
+import app.meraki.ui.settings.SettingsPage
 import app.meraki.ui.settings.SettingsScreen
 import app.meraki.ui.today.TodayActions
 import app.meraki.ui.today.TodayScreen
@@ -60,6 +61,7 @@ import java.time.LocalDate
 /** Telas fora das abas, guardadas como texto para sobreviver à rotação. */
 private const val ROUTE_TABS = "tabs"
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_SETTINGS_PAGE = "settings:"
 private const val ROUTE_INBOX = "inbox"
 private const val ROUTE_SCHEDULE = "schedule"
 private const val ROUTE_PROJECT = "project:"
@@ -134,7 +136,18 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     val describe: (String?) -> Unit = { id -> if (id != null && repo.data.value.settings.askOnDone) sheet = Sheet.Describe(id) }
     val exportPdf: () -> Unit = { pdfLauncher.launch(pdfFileName) }
 
-    BackHandler(enabled = route != ROUTE_TABS) { route = ROUTE_TABS }
+    // Voltar desfaz um passo: da página para o índice dos Ajustes, do cronograma para a tela que o abriu.
+    var scheduleFrom by rememberSaveable { mutableStateOf(ROUTE_TABS) }
+    val openSchedule: () -> Unit = { scheduleFrom = route; route = ROUTE_SCHEDULE }
+    val back: () -> Unit = {
+        route = when {
+            route.startsWith(ROUTE_SETTINGS_PAGE) -> ROUTE_SETTINGS
+            route == ROUTE_SCHEDULE -> scheduleFrom
+            else -> ROUTE_TABS
+        }
+        scheduleFrom = ROUTE_TABS
+    }
+    BackHandler(enabled = route != ROUTE_TABS) { back() }
     BackHandler(enabled = route == ROUTE_TABS && tab != Destination.Today) { tab = Destination.Today }
 
     val todayActions = object : TodayActions {
@@ -157,7 +170,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
         override fun openTask(id: String) { sheet = Sheet.EditTask(id) }
         override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
         override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
-        override fun openSchedule() { route = ROUTE_SCHEDULE }
+        override fun openSchedule() = openSchedule()
         override fun toggleMakeUpDay(day: Int) = repo.updateSettings { s ->
             s.copy(makeUpDays = if (day in s.makeUpDays) s.makeUpDays - day else s.makeUpDays + day)
         }
@@ -180,10 +193,16 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
 
     Box(Modifier.fillMaxSize().background(Meraki.colors.ground)) {
         when {
-            route == ROUTE_SETTINGS -> SettingsScreen(data, repo, onOpenSchedule = { route = ROUTE_SCHEDULE }, onOpenGuide = { sheet = Sheet.Guide }, onOpenPercent = { sheet = Sheet.Percent }, onOpenRespite = { sheet = Sheet.Respite }, today = today) { route = ROUTE_TABS }
+            route == ROUTE_SETTINGS || route.startsWith(ROUTE_SETTINGS_PAGE) -> SettingsScreen(
+                data, repo,
+                page = SettingsPage.entries.firstOrNull { ROUTE_SETTINGS_PAGE + it.name == route },
+                onPage = { route = ROUTE_SETTINGS_PAGE + it.name },
+                onOpenSchedule = openSchedule, onOpenGuide = { sheet = Sheet.Guide }, onOpenPercent = { sheet = Sheet.Percent }, onOpenRespite = { sheet = Sheet.Respite },
+                today = today, onBack = back,
+            )
             route == ROUTE_SCHEDULE -> ScheduleScreen(
                 data, today,
-                onBack = { route = ROUTE_TABS },
+                onBack = back,
                 onExport = exportPdf,
                 onOpenPractice = { sheet = Sheet.EditPractice(it) },
                 onAddPractice = { sheet = Sheet.Capture(CaptureTab.Practice) },

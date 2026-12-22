@@ -311,15 +311,15 @@
     <string name="miss_sheet_title">Reposição</string>
     <string name="miss_sheet_body">Não foi feito em %1$s. Agora: %2$s. Dá para repor até %3$s, fim da semana.</string>
     <string name="miss_choose_day">Repor em qual dia?</string>
-    <string name="miss_star_help">★ = dia de reposição (escolha os dias na aba Semana ou em Ajustes).</string>
+    <string name="miss_star_help">★ = dia de reposição (escolha os dias em Semana › Reposições).</string>
     <string name="makeup_choose_days">Dias da semana para repor</string>
     <string name="makeup_nothing">Nenhuma falta para repor. Marque "não fiz" tocando duas vezes num dia da prática.</string>
     <string name="miss_do_now">Repor agora</string>
     <string name="entry_make_up">reposição de %1$s</string>
 
     <string name="garden_how_area">Cada área tem uma planta. Ela fica mais cuidada quanto mais você faz nos projetos e práticas dessa área, semana após semana.</string>
-    <string name="garden_how_week">A barra é a semana da área até hoje: o feito sobre o que já era devido (o que ainda vem na semana não conta). Com %1$d%% da semana inteira feita aparece um beija-flor; com %2$d%%, chove flor. Dá para mudar em Ajustes.</string>
-    <string name="garden_how_sick">A planta olha cada semana encerrada da área. Com menos de %1$d%% do previsto ela adoece; com menos de 50%% ela piora a cada semana e, depois de %2$d seguidas, morre. Entre um e outro, adoece mas não passa disso. Cada semana bem cuidada recupera um pouco. O mínimo se escolhe em Ajustes.</string>
+    <string name="garden_how_week">A barra é a semana da área até hoje: o feito sobre o que já era devido (o que ainda vem na semana não conta). Com %1$d%% da semana inteira feita aparece um beija-flor; com %2$d%%, chove flor. Dá para mudar em Ajustes › Jardim e recompensas.</string>
+    <string name="garden_how_sick">A planta olha cada semana encerrada da área. Com menos de %1$d%% do previsto ela adoece; com menos de 50%% ela piora a cada semana e, depois de %2$d seguidas, morre. Entre um e outro, adoece mas não passa disso. Cada semana bem cuidada recupera um pouco. O mínimo se escolhe em Ajustes › Jardim e recompensas.</string>
     <string name="garden_how_dead">Planta morta pode ser replantada: começa de novo, como semente, e as semanas antigas deixam de pesar.</string>
     <string name="garden_sentence_empty">Crie uma área para plantar a primeira muda.</string>
     <string name="garden_sentence_sick">Alguma planta precisa de atenção. Veja a reposição.</string>
@@ -540,7 +540,6 @@
     <string name="settings_makeup_title">Dias de reposição</string>
     <string name="settings_makeup_body">Escolha os dias da semana reservados para repor o que ficou para trás.</string>
     <string name="settings_makeup_none">Nenhum dia marcado: cada falta pode ser reposta até o fim da semana.</string>
-    <string name="settings_habits_title">Diário e provocações</string>
     <string name="settings_ask_on_done">Perguntar o que fiz ao concluir</string>
     <string name="settings_ask_on_done_body">Abre uma caixinha para descrever, como num diário. Dá para pular.</string>
     <string name="settings_teasing">Provocações</string>
@@ -583,7 +582,7 @@
     <string name="theme_system">Automático</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Escuro</string>
-    <string name="settings_style_title">Aparência</string>
+    <string name="settings_style_title">Estilo</string>
     <string name="settings_style_body">O estilo muda só a aparência; os dados continuam os mesmos.</string>
     <string name="style_organic">Orgânico</string>
     <string name="style_organic_body">Minimalista, tons naturais, plantas ilustradas.</string>
@@ -617,7 +616,7 @@
         <item quantity="one">+%1$d atividade sem data concluída nesta semana (fica fora do plano).</item>
         <item quantity="other">+%1$d atividades sem data concluídas nesta semana (ficam fora do plano).</item>
     </plurals>
-    <string name="week_how">O número é o feito sobre o que já era devido até hoje (hoje inteiro conta). Cada sessão e cada atividade pesa uma; o que ainda vem na semana não entra. Veja em Ajustes › Sobre.</string>
+    <string name="week_how">O número é o feito sobre o que já era devido até hoje (hoje inteiro conta). Cada sessão e cada atividade pesa uma; o que ainda vem na semana não entra. Veja mais em Ajustes › Ajuda e sobre.</string>
     <string name="habit_stats_none">Nada previsto nesta semana · constância %1$s</string>
     <plurals name="habit_lost">
         <item quantity="one">%1$d perdida</item>
@@ -927,4 +926,36 @@
     <string name="schedule_open_practice">Editar prática</string>
     <string name="schedule_block_a11y">%1$s, %2$s, %3$s</string>
     <string name="schedule_flexible_help">Para pôr na grade, troque o ritmo da prática para dias da semana ou todo dia.</string>
+
+    <!-- Organização das telas (D-060) -->
+    <string name="settings_page_look">Aparência</string>
+    <string name="settings_page_garden">Jardim e recompensas</string>
+    <string name="settings_page_week">Dia e semana</string>
+    <string name="settings_page_records">Diário e marcadores</string>
+    <string name="settings_page_focus">Foco</string>
+    <string name="settings_page_help">Ajuda e sobre</string>
+    <string name="settings_ask_title">Ao concluir</string>
+    <string name="settings_now_theme_auto">tema automático</string>
+    <string name="settings_now_theme_light">tema claro</string>
+    <string name="settings_now_theme_dark">tema escuro</string>
+    <string name="settings_now_garden">Mínimo de %1$d%% na semana · %2$d semanas até morrer</string>
+    <string name="settings_now_midnight">Vira à meia-noite</string>
+    <string name="settings_now_hour">Vira às %1$d h</string>
+    <string name="settings_now_week">%1$s · semana começa em %2$s</string>
+    <string name="settings_now_schedule">Arraste os blocos ou exporte em PDF</string>
+    <plurals name="settings_now_tags">
+        <item quantity="one">%1$d marcador</item>
+        <item quantity="other">%1$d marcadores</item>
+    </plurals>
+    <string name="settings_now_break">Pausa de %1$d min</string>
+    <string name="settings_now_silence">silencia as notificações</string>
+    <string name="settings_now_ask">Pergunta ao concluir</string>
+    <string name="settings_now_backup">Exportar ou restaurar seus dados</string>
+    <string name="week_details_show">Ver detalhes</string>
+    <string name="week_details_hide">Esconder detalhes</string>
+    <string name="more_options">Mais opções: %1$s</string>
+    <string name="more_task">prazo e notas</string>
+    <string name="more_practice">abreviação e cor</string>
+    <string name="more_practice_project">abreviação</string>
+    <string name="more_project">estado, descrição e prazo</string>
 </resources>

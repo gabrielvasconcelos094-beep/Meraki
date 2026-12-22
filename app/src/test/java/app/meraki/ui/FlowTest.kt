@@ -270,8 +270,10 @@ class FlowTest {
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
         compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Jardim e recompensas").performScrollTo().performClick()
         compose.onNodeWithText("Paciente · 5").performScrollTo().performClick()
         assertEquals(5, repo.data.value.pendingTolerance(SampleData.today)!!.weeks)
+        compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNodeWithText("Entrar em pousio").performScrollTo().performClick()
         compose.onNodeWithText("Começar pousio").performScrollTo().performClick()
         compose.waitForIdle()
@@ -288,6 +290,7 @@ class FlowTest {
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
         compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Jardim e recompensas").performScrollTo().performClick()
         compose.onNodeWithText("Valendo agora: 80%", substring = true).assertExists()
         // o primeiro "60%" da tela é o do mínimo da planta; o segundo, o do fantasma
         compose.onAllNodesWithText("60%")[0].performScrollTo().performClick()
@@ -324,6 +327,7 @@ class FlowTest {
         val repo = MerakiRepository(store, CoroutineScope(Dispatchers.Unconfined), clock = { SampleData.now }, zone = { SampleData.zone }, io = Dispatchers.Unconfined)
         show { MerakiTheme(darkTheme = false) { MerakiApp(repo, fixedToday = SampleData.today, initial = Destination.Today) } }
         compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Aparência").performScrollTo().performClick()
         assertEquals(app.meraki.core.model.ThemeMode.System, repo.data.value.settings.themeMode)
         compose.onNodeWithText("Escuro").performScrollTo()
         compose.waitForIdle()
@@ -332,5 +336,54 @@ class FlowTest {
         assertEquals(app.meraki.core.model.ThemeMode.Dark, repo.data.value.settings.themeMode)
         compose.onNodeWithText("Claro").performScrollTo().performClick()
         assertEquals(app.meraki.core.model.ThemeMode.Light, repo.data.value.settings.themeMode)
+    }
+
+    /** Nada se perdeu na arrumação (D-060): cada assunto dos Ajustes abre e tem tudo o que tinha na tela única. */
+    @Test fun everySettingIsStillThereUnderItsSubject() {
+        val repo = start()
+        repo.createTag("Cansaço")
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        mapOf(
+            "Aparência" to listOf("Automático", "Claro", "Escuro", "Jardim ilustrado", "Orgânico", "Pixel", "Widget", "170%"),
+            "Jardim e recompensas" to listOf("Mínimo da semana para não adoecer", "Semanas até morrer", "Chuva de flores", "Beija-flor", "Fantasma", "Provocações"),
+            "Dia e semana" to listOf("Virada do dia", "Meia-noite", "6 h", "A semana começa em", "Domingo", "Dias de reposição", "qua"),
+            "Diário e marcadores" to listOf("Perguntar o que fiz ao concluir", "Marcadores de obstáculo", "Cansaço"),
+            "Foco" to listOf("PAUSA DEPOIS DO FOCO", "15 min", "Silenciar notificações"),
+            "Backup" to listOf("Exportar", "Restaurar"),
+            "Ajuda e sobre" to listOf("Como o Meraki se organiza", "Como são calculadas as porcentagens", "Sobre", "Versão"),
+        ).forEach { (page, controls) ->
+            compose.onNodeWithText(page).performScrollTo().performClick()
+            controls.forEach { c -> assertTrue("$page › $c", compose.onAllNodesWithText(c, substring = true).fetchSemanticsNodes().isNotEmpty()) }
+            compose.onNodeWithContentDescription("Voltar").performClick()
+        }
+        // o cronograma volta para os Ajustes, de onde foi aberto
+        compose.onNodeWithText("Cronograma semanal").performScrollTo().performClick()
+        compose.onNodeWithText("Exportar PDF").assertExists()
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("Entrar em pousio").assertExists()
+    }
+
+    /** Os campos opcionais ficam recolhidos ao criar e já vêm abertos quando têm algo escrito. */
+    @Test fun optionalFieldsAreFoldedButNeverHideWhatWasWritten() {
+        val repo = start()
+        compose.onNodeWithContentDescription("Adicionar").performClick()
+        compose.onNodeWithText("PRAZO").assertDoesNotExist()
+        compose.onNode(hasSetTextAction() and hasText("O que precisa ser feito?")).performTextInput("Relatório")
+        compose.onNodeWithText("Mais opções: prazo e notas").performScrollTo().performClick()
+        compose.onNodeWithText("PRAZO").assertExists()
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("Levar os anexos")
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        assertEquals("Levar os anexos", repo.data.value.liveTasks.single().notes)
+        compose.onNodeWithText("Relatório").performClick()
+        compose.onNodeWithText("Levar os anexos").assertExists()
+
+        // a prática guarda cor e abreviação mesmo sem abrir as opções
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Adicionar").performClick()
+        compose.onNodeWithText("Prática").performClick()
+        compose.onNode(hasSetTextAction() and hasText("O que você quer cultivar?")).performTextInput("Yoga")
+        compose.onNodeWithText("Mais opções: abreviação e cor").assertExists()
+        compose.onNodeWithText("Salvar").performScrollTo().performClick()
+        assertEquals("YOGA", repo.data.value.livePractices.single().abbr)
     }
 }

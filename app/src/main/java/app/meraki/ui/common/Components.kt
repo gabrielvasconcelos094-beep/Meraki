@@ -316,6 +316,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             .clip(panelShape(radius))
             .tapFeel(Role.RadioButton, true, onClick)
             .padding(horizontal = if (level == 0) 14.dp else 12.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {

@@ -154,12 +154,24 @@ class ScreensScreenshotTest {
     @Test fun settingsIllustrated() = capture(Destination.Today, dark = false, name = "ajustes", style = UiStyle.Illustrated) {
         compose.onNodeWithContentDescription("Ajustes").performClick()
     }
+    @Test fun settingsPixel() = capture(Destination.Today, dark = false, name = "ajustes", style = UiStyle.Pixel) {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+    }
+    @Test fun settingsLook() = capture(Destination.Today, dark = false, name = "ajustes-aparencia", style = UiStyle.Illustrated) {
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Aparência").performClick()
+    }
+    @Test fun newPracticeForm() = capture(Destination.Week, dark = false, name = "nova-pratica", style = UiStyle.Illustrated) {
+        compose.onNodeWithContentDescription("Adicionar").performClick()
+    }
     @Test fun rewardsIllustrated() = capture(Destination.Today, dark = false, name = "recompensas", style = UiStyle.Illustrated) {
         compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Jardim e recompensas").performScrollTo().performClick()
         compose.onNodeWithText("A chuva fica sempre acima", substring = true).performScrollTo()
     }
     @Test fun rewardsIllustratedDark() = capture(Destination.Today, dark = true, name = "recompensas", style = UiStyle.Illustrated) {
         compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Jardim e recompensas").performScrollTo().performClick()
         compose.onNodeWithText("A chuva fica sempre acima", substring = true).performScrollTo()
     }
     @Test fun newPracticeIllustrated() = capture(Destination.Today, dark = false, name = "registro", style = UiStyle.Illustrated) {
@@ -172,6 +184,7 @@ class ScreensScreenshotTest {
     }
     @Test fun percentHelp() = capture(Destination.Today, dark = false, name = "porcentagens") {
         compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Ajuda e sobre").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Como são calculadas as porcentagens").performScrollTo().performClick()
         compose.waitForIdle()
@@ -188,6 +201,7 @@ class ScreensScreenshotTest {
     }
     @Test fun guide() = capture(Destination.Today, dark = false, name = "guia") {
         compose.onNodeWithContentDescription("Ajustes").performClick()
+        compose.onNodeWithText("Ajuda e sobre").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("Como o Meraki se organiza").let { it[it.fetchSemanticsNodes().size - 1] }.performScrollTo().performClick()
         compose.waitForIdle()

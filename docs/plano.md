@@ -116,6 +116,12 @@ Análise em `docs/analise-0.6.md`; decisões D-028 a D-035 (aprovadas).
 
 - D-036 a D-040 aprovadas. D-041: projetos usam o nome completo; abreviação só em práticas e atividades (migração 5 → 6 preserva o que já aparecia).
 
+### 0.11.0 — Cronograma arrastável e telas mais intuitivas (D-059 e D-060 🟡)
+
+- Cronograma: grade em que se arrastam os blocos (hora, dia e término), com desfazer; a folha impressa continua na outra vista. Regras em `ScheduleEdit` (`:core:model`), gesto em `ui/schedule/ScheduleGrid`, testado em `ScheduleDragTest`.
+- Ajustes em índice com páginas, Semana com o cronograma e as quatro abas à vista, formulários com o opcional recolhido.
+- Falta experimentar o arraste num celular de verdade.
+
 ### 0.10.0 — Pousio de uma ou duas semanas, limites configuráveis e Jardim ilustrado como padrão (D-055 a D-058 🟡)
 
 - **Pousio:** 7 ou 14 dias, tudo opcional e à vista; `isRunning` diz o que aparece, `isCharged` o que é cobrado.

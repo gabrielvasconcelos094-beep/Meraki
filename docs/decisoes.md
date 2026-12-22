@@ -497,3 +497,13 @@ Pedido: além de escolher a hora no relógio, ajeitar o cronograma arrastando os
 - **Trocar de dia** muda também o ritmo da prática (de seg/qua para ter/qua). Um dia em que ela já existe é recusado, com aviso; prática de "todo dia" só sobe e desce.
 - **Só práticas**, como na folha: atividades têm data, não se repetem toda semana. Práticas "N× por semana" ficam na lista de baixo, porque pôr na grade mudaria o tipo de ritmo delas. O que tem dia mas não tem hora aparece numa faixa e pode ser arrastado para a grade.
 - **Histórico (D-038):** cada soltura é uma mudança de horário igual à do formulário, com as mesmas regras para o dia já decidido. Desfazer no mesmo dia não deixa rastro no Balanço.
+
+## D-060 · Telas mais intuitivas, sem tirar nada 🟡 (pedido do usuário; organização proposta)
+
+Pedido: deixar o app mais intuitivo, sem retirar nem empobrecer funções. Só mudou **onde** as coisas ficam; regras, dados e opções são os mesmos.
+
+- **Ajustes** virou um índice curto, que mostra em cada linha o que está valendo: Aparência (estilo, tema, widget), Jardim e recompensas (mínimo, semanas até morrer, recompensas, provocações), Pousio, Dia e semana (virada, começo, reposição), Cronograma, Diário e marcadores, Foco, Backup, Ajuda e sobre. Voltar desfaz um passo de cada vez.
+- **Semana:** o cronograma, que ficava no fim da página, vem logo depois do placar. As quatro abas ficam à vista (o Balanço saía da tela). O detalhe do placar fica em "Ver detalhes".
+- **Formulários:** primeiro o essencial; prazo e notas (atividade), abreviação e cor (prática), estado, descrição e prazo (projeto novo) ficam em "Mais opções", que diz o que há dentro e já vem aberto quando algum desses campos tem algo escrito.
+- **Não mudou:** a barra de baixo, o botão "+", o registro em três estados e as regras do jardim.
+- **Garantia:** `FlowTest.everySettingIsStillThereUnderItsSubject` abre cada assunto dos Ajustes e confere os controles da tela única de antes.

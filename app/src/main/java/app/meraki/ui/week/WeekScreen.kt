@@ -70,15 +70,19 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
             IconTile(PixelIcons.Next, stringResource(R.string.a11y_next_week), { onWeek(weekStart.plusWeeks(1)) }, size = 38.dp, tint = Meraki.colors.ink2)
         }
         WeekScore(data, summary, today)
+        ScheduleLink(actions::openSchedule)
 
         // Abas para não rolar sem fim: o plano da semana fica como padrão.
         var tab by rememberSaveable { mutableStateOf(0) }
-        ChipRow {
-            Chip(stringResource(R.string.week_tab_practices), tab == 0, { tab = 0 })
-            val pending = tasks.count { !it.isDone }
-            Chip(stringResource(R.string.week_tab_tasks) + if (pending > 0) " ($pending)" else "", tab == 3, { tab = 3 })
-            Chip(stringResource(R.string.week_tab_makeup) + if (misses.isNotEmpty()) " (${misses.size})" else "", tab == 1, { tab = 1 })
-            Chip(stringResource(R.string.week_tab_review), tab == 2, { tab = 2 })
+        // as quatro sempre à vista: numa fileira só, o Balanço ficava escondido fora da tela
+        val pending = tasks.count { !it.isDone }
+        listOf(
+            listOf(0 to stringResource(R.string.week_tab_practices), 3 to stringResource(R.string.week_tab_tasks) + if (pending > 0) " ($pending)" else ""),
+            listOf(1 to stringResource(R.string.week_tab_makeup) + if (misses.isNotEmpty()) " (${misses.size})" else "", 2 to stringResource(R.string.week_tab_review)),
+        ).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (i, label) -> Chip(label, tab == i, { tab = i }, Modifier.weight(1f)) }
+            }
         }
         when (tab) {
             0 -> {
@@ -128,7 +132,22 @@ fun WeekScreen(data: MerakiData, today: LocalDate, weekStart: LocalDate, onWeek:
             }
             else -> Balanco(data, weekStart, today) { Review(data, summary, weekStart, today) }
         }
-        PillButton(stringResource(R.string.schedule_open), actions::openSchedule, primary = false, icon = PixelIcons.Print)
+    }
+}
+
+/** O caminho para o cronograma, à vista logo no começo da Semana. */
+@Composable
+private fun ScheduleLink(onClick: () -> Unit) {
+    SurfaceCard(padding = PaddingValues(0.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixelIcon(PixelIcons.Calendar, Meraki.colors.accent, size = 22.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.schedule_open), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                Text(stringResource(R.string.settings_now_schedule), style = Meraki.type.support, color = Meraki.colors.ink2)
+            }
+            PixelIcon(PixelIcons.Next, Meraki.colors.ink3, size = 16.dp)
+        }
     }
 }
 
@@ -161,6 +180,7 @@ private fun makeUpDaysText(s: Settings): String =
 private fun WeekScore(data: MerakiData, week: WeekProgress, today: LocalDate) {
     val plan = week.plan
     val mood = Progress.mood(data, week, today)
+    var details by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().panel().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -192,6 +212,8 @@ private fun WeekScore(data: MerakiData, week: WeekProgress, today: LocalDate) {
         if (plan != null) {
             ShareBar(plan.ratio ?: 0.0, 0.0)
             Text(scoreLine(plan, week.weekStart.plusDays(6)), style = Meraki.type.support, color = Meraki.colors.ink2)
+        }
+        if (plan != null && details) {
             Divider()
             week.practices?.let { s ->
                 IndicatorLine(stringResource(R.string.week_practices_label), plural(R.plurals.week_practices_value, s.due.n, s.done.n, s.due.n, s.target.n), s)
@@ -201,7 +223,8 @@ private fun WeekScore(data: MerakiData, week: WeekProgress, today: LocalDate) {
             }
             if (week.extraTasks > 0) Text(plural(R.plurals.week_extra_tasks, week.extraTasks, week.extraTasks), style = Meraki.type.caption, color = Meraki.colors.ink2)
         }
-        Text(stringResource(R.string.week_how), style = Meraki.type.caption, color = Meraki.colors.ink3)
+        if (details) Text(stringResource(R.string.week_how), style = Meraki.type.caption, color = Meraki.colors.ink3)
+        TextLink(stringResource(if (details) R.string.week_details_hide else R.string.week_details_show)) { details = !details }
     }
 }
 

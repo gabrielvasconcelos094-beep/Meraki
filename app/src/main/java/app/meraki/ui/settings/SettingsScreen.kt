@@ -37,6 +37,7 @@ import app.meraki.data.BackupFile
 import app.meraki.data.BackupResult
 import app.meraki.data.MerakiRepository
 import app.meraki.designsystem.Meraki
+import app.meraki.designsystem.PixelIconData
 import app.meraki.designsystem.PixelIcons
 import app.meraki.ui.common.*
 import app.meraki.ui.focus.ToggleRow
@@ -47,8 +48,81 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+/** Os assuntos dos Ajustes, um por página (D-060). */
+enum class SettingsPage(val title: Int) {
+    Look(R.string.settings_page_look),
+    Garden(R.string.settings_page_garden),
+    Week(R.string.settings_page_week),
+    Records(R.string.settings_page_records),
+    Focus(R.string.settings_page_focus),
+    Backup(R.string.backup_title),
+    Help(R.string.settings_page_help),
+}
+
+/** O índice dos Ajustes: cada assunto com o que está valendo agora, para achar sem procurar. */
 @Composable
-fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () -> Unit = {}, onOpenGuide: () -> Unit = {}, onOpenPercent: () -> Unit = {}, onOpenRespite: () -> Unit = {}, today: LocalDate = LocalDate.now(), onBack: () -> Unit) {
+private fun SettingsIndex(data: MerakiData, today: LocalDate, onPage: (SettingsPage) -> Unit, onOpenRespite: () -> Unit, onOpenSchedule: () -> Unit, onBack: () -> Unit) {
+    val st = data.settings
+    val week = data.weekStart(today)
+    @Composable
+    fun Page(icon: PixelIconData, page: SettingsPage, now: String) = SettingsRow(icon, stringResource(page.title), now) { onPage(page) }
+    ScreenColumn(bottomSpace = 48.dp) {
+        TopBar(onBack, stringResource(R.string.action_back))
+        ScreenTitle(stringResource(R.string.settings_title))
+        SurfaceCard {
+            Page(
+                PixelIcons.Flower, SettingsPage.Look,
+                stringResource(when (st.style) { VisualStyle.Illustrated -> R.string.style_illustrated; VisualStyle.Organic -> R.string.style_organic; VisualStyle.Pixel -> R.string.style_pixel }) + " · " +
+                    stringResource(when (st.themeMode) { ThemeMode.System -> R.string.settings_now_theme_auto; ThemeMode.Light -> R.string.settings_now_theme_light; ThemeMode.Dark -> R.string.settings_now_theme_dark }),
+            )
+            Divider()
+            Page(PixelIcons.Garden, SettingsPage.Garden, stringResource(R.string.settings_now_garden, data.careLimit(week), data.toleranceWeeks(week)))
+            Divider()
+            SettingsRow(PixelIcons.Pause, stringResource(R.string.respite_title), respiteStatus(data, today) ?: stringResource(R.string.respite_open), onOpenRespite)
+        }
+        SurfaceCard {
+            Page(
+                PixelIcons.Week, SettingsPage.Week,
+                stringResource(
+                    R.string.settings_now_week,
+                    if (st.dayStartHour == 0) stringResource(R.string.settings_now_midnight) else stringResource(R.string.settings_now_hour, st.dayStartHour),
+                    LocalDate.of(2026, 1, 4).plusDays(st.weekStartsOn.toLong()).weekdayName(),
+                ),
+            )
+            Divider()
+            SettingsRow(PixelIcons.Calendar, stringResource(R.string.pdf_title), stringResource(R.string.settings_now_schedule), onOpenSchedule)
+            Divider()
+            Page(PixelIcons.Journal, SettingsPage.Records, (if (st.askOnDone) stringResource(R.string.settings_now_ask) + " · " else "") + plural(R.plurals.settings_now_tags, data.liveTags.size, data.liveTags.size))
+            Divider()
+            Page(PixelIcons.Timer, SettingsPage.Focus, stringResource(R.string.settings_now_break, st.breakMinutes) + (if (st.silenceOnFocus) " · " + stringResource(R.string.settings_now_silence) else ""))
+        }
+        SurfaceCard {
+            Page(PixelIcons.Inbox, SettingsPage.Backup, stringResource(R.string.settings_now_backup))
+            Divider()
+            Page(PixelIcons.Projects, SettingsPage.Help, stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(icon: PixelIconData, title: String, now: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelIcon(icon, Meraki.colors.accent, size = 22.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+            if (now != null) Text(now, style = Meraki.type.support, color = Meraki.colors.ink2)
+        }
+        Spacer(Modifier.width(8.dp))
+        PixelIcon(PixelIcons.Next, Meraki.colors.ink3, size = 16.dp)
+    }
+}
+
+@Composable
+fun SettingsScreen(data: MerakiData, repo: MerakiRepository, page: SettingsPage?, onPage: (SettingsPage) -> Unit, onOpenSchedule: () -> Unit = {}, onOpenGuide: () -> Unit = {}, onOpenPercent: () -> Unit = {}, onOpenRespite: () -> Unit = {}, today: LocalDate = LocalDate.now(), onBack: () -> Unit) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<BackupFile?>(null) }
@@ -78,194 +152,191 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, onOpenSchedule: () 
         }
     }
 
-    ScreenColumn(bottomSpace = 48.dp) {
-        TopBar(onBack, stringResource(R.string.action_back))
-        ScreenTitle(stringResource(R.string.settings_title))
+    if (page == null) {
+        SettingsIndex(data, today, onPage, onOpenRespite, onOpenSchedule, onBack)
+    } else key(page) {
+        ScreenColumn(bottomSpace = 48.dp) {
+            TopBar(onBack, stringResource(R.string.action_back))
+            ScreenTitle(stringResource(page.title))
+            val st = data.settings
+            when (page) {
+                SettingsPage.Look -> {
+                        SectionLabel(stringResource(R.string.settings_style_title), icon = PixelIcons.Flower)
+                        SurfaceCard(padding = PaddingValues(vertical = 6.dp)) {
+                            Text(stringResource(R.string.settings_style_body), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+                            StyleOption(stringResource(R.string.style_illustrated), stringResource(R.string.style_illustrated_body), st.style == VisualStyle.Illustrated, true) {
+                                repo.updateSettings { it.copy(style = VisualStyle.Illustrated) }
+                            }
+                            Divider()
+                            StyleOption(stringResource(R.string.style_organic), stringResource(R.string.style_organic_body), st.style == VisualStyle.Organic, true) {
+                                repo.updateSettings { it.copy(style = VisualStyle.Organic) }
+                            }
+                            Divider()
+                            StyleOption(stringResource(R.string.style_pixel), stringResource(R.string.style_pixel_body), st.style == VisualStyle.Pixel, true) {
+                                repo.updateSettings { it.copy(style = VisualStyle.Pixel) }
+                            }
+                        }
 
-        val st = data.settings
-        SectionLabel(stringResource(R.string.respite_title), icon = PixelIcons.Pause)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(respiteStatus(data, today) ?: stringResource(R.string.respite_intro), style = Meraki.type.support, color = Meraki.colors.ink2)
-                PillButton(stringResource(if (Respites.current(data, today) != null) R.string.respite_see else R.string.respite_open), onOpenRespite, primary = false, icon = PixelIcons.Pause)
-            }
-        }
+                        SectionLabel(stringResource(R.string.settings_theme_title), icon = PixelIcons.Today)
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                WrapChips {
+                                    Chip(stringResource(R.string.theme_system), st.themeMode == ThemeMode.System, { repo.updateSettings { it.copy(themeMode = ThemeMode.System) } })
+                                    Chip(stringResource(R.string.theme_light), st.themeMode == ThemeMode.Light, { repo.updateSettings { it.copy(themeMode = ThemeMode.Light) } })
+                                    Chip(stringResource(R.string.theme_dark), st.themeMode == ThemeMode.Dark, { repo.updateSettings { it.copy(themeMode = ThemeMode.Dark) } })
+                                }
+                                Text(stringResource(R.string.settings_theme_body), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                            }
+                        }
 
-        SectionLabel(stringResource(R.string.tolerance_title), icon = PixelIcons.Garden)
-        SurfaceCard(padding = PaddingValues(20.dp)) { GardenCareSettings(data, repo, today) }
-
-        SectionLabel(stringResource(R.string.rewards_title), icon = PixelIcons.Flower)
-        SurfaceCard(padding = PaddingValues(20.dp)) { RewardSettings(st, repo) }
-
-        SectionLabel(stringResource(R.string.settings_theme_title), icon = PixelIcons.Today)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WrapChips {
-                    Chip(stringResource(R.string.theme_system), st.themeMode == ThemeMode.System, { repo.updateSettings { it.copy(themeMode = ThemeMode.System) } })
-                    Chip(stringResource(R.string.theme_light), st.themeMode == ThemeMode.Light, { repo.updateSettings { it.copy(themeMode = ThemeMode.Light) } })
-                    Chip(stringResource(R.string.theme_dark), st.themeMode == ThemeMode.Dark, { repo.updateSettings { it.copy(themeMode = ThemeMode.Dark) } })
+                        SectionLabel(stringResource(R.string.settings_widget_title), icon = PixelIcons.Today)
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(stringResource(R.string.settings_widget_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                                WrapChips {
+                                    listOf(80, 100, 120, 140, 170).forEach { p ->
+                                        Chip("$p%", st.widgetTextPercent == p, { repo.updateSettings { it.copy(widgetTextPercent = p) } })
+                                    }
+                                }
+                                Text(stringResource(R.string.settings_widget_now, st.widgetTextPercent), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                            }
+                        }
                 }
-                Text(stringResource(R.string.settings_theme_body), style = Meraki.type.caption, color = Meraki.colors.ink3)
-            }
-        }
+                SettingsPage.Garden -> {
+                        SectionLabel(stringResource(R.string.tolerance_title), icon = PixelIcons.Garden)
+                        SurfaceCard(padding = PaddingValues(20.dp)) { GardenCareSettings(data, repo, today) }
 
-        SectionLabel(stringResource(R.string.settings_style_title), icon = PixelIcons.Flower)
-        SurfaceCard(padding = PaddingValues(vertical = 6.dp)) {
-            Text(stringResource(R.string.settings_style_body), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
-            StyleOption(stringResource(R.string.style_illustrated), stringResource(R.string.style_illustrated_body), st.style == VisualStyle.Illustrated, true) {
-                repo.updateSettings { it.copy(style = VisualStyle.Illustrated) }
-            }
-            Divider()
-            StyleOption(stringResource(R.string.style_organic), stringResource(R.string.style_organic_body), st.style == VisualStyle.Organic, true) {
-                repo.updateSettings { it.copy(style = VisualStyle.Organic) }
-            }
-            Divider()
-            StyleOption(stringResource(R.string.style_pixel), stringResource(R.string.style_pixel_body), st.style == VisualStyle.Pixel, true) {
-                repo.updateSettings { it.copy(style = VisualStyle.Pixel) }
-            }
-        }
+                        SectionLabel(stringResource(R.string.rewards_title), icon = PixelIcons.Flower)
+                        SurfaceCard(padding = PaddingValues(20.dp)) { RewardSettings(st, repo) }
 
-        SectionLabel(stringResource(R.string.settings_widget_title), icon = PixelIcons.Today)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.settings_widget_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                WrapChips {
-                    listOf(80, 100, 120, 140, 170).forEach { p ->
-                        Chip("$p%", st.widgetTextPercent == p, { repo.updateSettings { it.copy(widgetTextPercent = p) } })
-                    }
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            ToggleRow(stringResource(R.string.settings_teasing), stringResource(R.string.settings_teasing_body), st.teasing) { on ->
+                                repo.updateSettings { it.copy(teasing = on) }
+                            }
+                        }
                 }
-                Text(stringResource(R.string.settings_widget_now, st.widgetTextPercent), style = Meraki.type.caption, color = Meraki.colors.ink3)
-            }
-        }
+                SettingsPage.Week -> {
+                        SectionLabel(stringResource(R.string.settings_day_title), icon = PixelIcons.Today)
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(stringResource(R.string.settings_day_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                                WrapChips {
+                                    listOf(0, 2, 4, 6).forEach { h ->
+                                        val label = if (h == 0) stringResource(R.string.settings_day_midnight) else stringResource(R.string.settings_day_hour, h)
+                                        Chip(label, st.dayStartHour == h, { repo.updateSettings { it.copy(dayStartHour = h) } })
+                                    }
+                                }
+                                Text(stringResource(R.string.settings_day_close), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                            }
+                        }
 
-        SectionLabel(stringResource(R.string.settings_day_title), icon = PixelIcons.Today)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.settings_day_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                WrapChips {
-                    listOf(0, 2, 4, 6).forEach { h ->
-                        val label = if (h == 0) stringResource(R.string.settings_day_midnight) else stringResource(R.string.settings_day_hour, h)
-                        Chip(label, st.dayStartHour == h, { repo.updateSettings { it.copy(dayStartHour = h) } })
-                    }
+                        SectionLabel(stringResource(R.string.settings_week_title), icon = PixelIcons.Week)
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                WrapChips {
+                                    listOf(1, 7).forEach { d ->
+                                        Chip(java.time.DayOfWeek.of(d).getDisplayName(java.time.format.TextStyle.FULL, PtBr).replaceFirstChar { it.uppercase() }, st.weekStartsOn == d, {
+                                            repo.updateSettings { it.copy(weekStartsOn = d) }
+                                        })
+                                    }
+                                }
+                                Text(stringResource(R.string.settings_week_body), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                            }
+                        }
+
+                        SectionLabel(stringResource(R.string.settings_makeup_title), icon = PixelIcons.Week)
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(stringResource(R.string.settings_makeup_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                                MakeUpDaysChips(st.makeUpDays, { d ->
+                                    repo.updateSettings { s -> s.copy(makeUpDays = if (d in s.makeUpDays) s.makeUpDays - d else s.makeUpDays + d) }
+                                }, st.weekStartsOn)
+                                if (st.makeUpDays.isEmpty()) Text(stringResource(R.string.settings_makeup_none), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                            }
+                        }
                 }
-                Text(stringResource(R.string.settings_day_close), style = Meraki.type.caption, color = Meraki.colors.ink3)
-            }
-        }
+                SettingsPage.Records -> {
+                        SectionLabel(stringResource(R.string.settings_ask_title), icon = PixelIcons.Journal)
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                ToggleRow(stringResource(R.string.settings_ask_on_done), stringResource(R.string.settings_ask_on_done_body), st.askOnDone) { on ->
+                                    repo.updateSettings { it.copy(askOnDone = on) }
+                                }
+                            }
+                        }
 
-        SectionLabel(stringResource(R.string.settings_week_title), icon = PixelIcons.Week)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WrapChips {
-                    listOf(1, 7).forEach { d ->
-                        Chip(java.time.DayOfWeek.of(d).getDisplayName(java.time.format.TextStyle.FULL, PtBr).replaceFirstChar { it.uppercase() }, st.weekStartsOn == d, {
-                            repo.updateSettings { it.copy(weekStartsOn = d) }
-                        })
-                    }
+                        SectionLabel(stringResource(R.string.settings_tags_title), icon = PixelIcons.Tag)
+                        TagManager(data, repo)
                 }
-                Text(stringResource(R.string.settings_week_body), style = Meraki.type.caption, color = Meraki.colors.ink3)
-            }
-        }
-
-        SectionLabel(stringResource(R.string.settings_makeup_title), icon = PixelIcons.Week)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.settings_makeup_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                MakeUpDaysChips(st.makeUpDays, { d ->
-                    repo.updateSettings { s -> s.copy(makeUpDays = if (d in s.makeUpDays) s.makeUpDays - d else s.makeUpDays + d) }
-                }, st.weekStartsOn)
-                if (st.makeUpDays.isEmpty()) Text(stringResource(R.string.settings_makeup_none), style = Meraki.type.caption, color = Meraki.colors.ink3)
-            }
-        }
-
-        SectionLabel(stringResource(R.string.settings_habits_title), icon = PixelIcons.Journal)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ToggleRow(stringResource(R.string.settings_ask_on_done), stringResource(R.string.settings_ask_on_done_body), st.askOnDone) { on ->
-                    repo.updateSettings { it.copy(askOnDone = on) }
+                SettingsPage.Focus -> {
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                FieldLabel(stringResource(R.string.settings_break))
+                                WrapChips { listOf(3, 5, 10, 15).forEach { m -> Chip("$m min", st.breakMinutes == m, { repo.updateSettings { it.copy(breakMinutes = m) } }) } }
+                                ToggleRow(stringResource(R.string.focus_silence_toggle), stringResource(R.string.focus_silence_help), st.silenceOnFocus) { on ->
+                                    repo.updateSettings { it.copy(silenceOnFocus = on) }
+                                }
+                                if (st.silenceOnFocus && !Focus.canSilence(context)) {
+                                    PillButton(stringResource(R.string.focus_allow), { runCatching { context.startActivity(Focus.permissionIntent()) } }, primary = false)
+                                }
+                            }
+                        }
                 }
-                ToggleRow(stringResource(R.string.settings_teasing), stringResource(R.string.settings_teasing_body), st.teasing) { on ->
-                    repo.updateSettings { it.copy(teasing = on) }
+                SettingsPage.Backup -> {
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(stringResource(R.string.backup_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                                val c = Backup.counts(data)
+                                Text(
+                                    stringResource(R.string.backup_counts, c["areas"] ?: 0, c["projects"] ?: 0, c["tasks"] ?: 0, c["practices"] ?: 0, c["entries"] ?: 0),
+                                    style = Meraki.type.caption, color = Meraki.colors.ink3,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    PillButton(stringResource(R.string.backup_export), {
+                                        val date = DateTimeFormatter.ISO_LOCAL_DATE.format(Instant.now().atZone(ZoneId.systemDefault()))
+                                        exporter.launch("meraki-backup-$date.json")
+                                    })
+                                    PillButton(stringResource(R.string.backup_import), { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }, primary = false)
+                                }
+                                message?.let { Text(it, style = Meraki.type.support, color = Meraki.colors.ink) }
+                            }
+                        }
+                }
+                SettingsPage.Help -> {
+                        SurfaceCard {
+                            SettingsRow(PixelIcons.Projects, stringResource(R.string.guide_title), null, onOpenGuide)
+                            Divider()
+                            SettingsRow(PixelIcons.Week, stringResource(R.string.about_percent_button), null, onOpenPercent)
+                        }
+
+                        SectionLabel(stringResource(R.string.about_title), icon = PixelIcons.Flower)
+                        SurfaceCard(padding = PaddingValues(20.dp)) {
+                            Text(stringResource(R.string.about_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                            Spacer(Modifier.height(16.dp))
+                            Text(stringResource(R.string.about_word_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                            Spacer(Modifier.height(4.dp))
+                            Text(stringResource(R.string.about_word_body), style = Meraki.type.support, color = Meraki.colors.ink2)
+                            Spacer(Modifier.height(16.dp))
+                            Text(stringResource(R.string.about_creator_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                            Spacer(Modifier.height(4.dp))
+                            Text(stringResource(R.string.about_creator_name), style = Meraki.type.support, color = Meraki.colors.ink2)
+                            val email = stringResource(R.string.about_creator_email)
+                            Text(
+                                email, style = Meraki.type.support, color = Meraki.colors.brand,
+                                modifier = Modifier.clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(android.content.Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))
+                                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }.padding(vertical = 4.dp),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), style = Meraki.type.caption, color = Meraki.colors.ink3)
+                        }
                 }
             }
-        }
-
-        SectionLabel(stringResource(R.string.settings_tags_title), icon = PixelIcons.Tag)
-        TagManager(data, repo)
-
-        SectionLabel(stringResource(R.string.guide_title), icon = PixelIcons.Projects)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            PillButton(stringResource(R.string.guide_title), onOpenGuide, primary = false, icon = PixelIcons.Projects)
-        }
-
-        SectionLabel(stringResource(R.string.focus_title), icon = PixelIcons.Timer)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FieldLabel(stringResource(R.string.settings_break))
-                WrapChips { listOf(3, 5, 10, 15).forEach { m -> Chip("$m min", st.breakMinutes == m, { repo.updateSettings { it.copy(breakMinutes = m) } }) } }
-                ToggleRow(stringResource(R.string.focus_silence_toggle), stringResource(R.string.focus_silence_help), st.silenceOnFocus) { on ->
-                    repo.updateSettings { it.copy(silenceOnFocus = on) }
-                }
-                if (st.silenceOnFocus && !Focus.canSilence(context)) {
-                    PillButton(stringResource(R.string.focus_allow), { runCatching { context.startActivity(Focus.permissionIntent()) } }, primary = false)
-                }
-            }
-        }
-
-        SectionLabel(stringResource(R.string.pdf_title), icon = PixelIcons.Print)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.pdf_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                PillButton(stringResource(R.string.schedule_open), onOpenSchedule, icon = PixelIcons.Print)
-            }
-        }
-
-        SectionLabel(stringResource(R.string.backup_title), icon = PixelIcons.Inbox)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.backup_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-                val c = Backup.counts(data)
-                Text(
-                    stringResource(R.string.backup_counts, c["areas"] ?: 0, c["projects"] ?: 0, c["tasks"] ?: 0, c["practices"] ?: 0, c["entries"] ?: 0),
-                    style = Meraki.type.caption, color = Meraki.colors.ink3,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PillButton(stringResource(R.string.backup_export), {
-                        val date = DateTimeFormatter.ISO_LOCAL_DATE.format(Instant.now().atZone(ZoneId.systemDefault()))
-                        exporter.launch("meraki-backup-$date.json")
-                    })
-                    PillButton(stringResource(R.string.backup_import), { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }, primary = false)
-                }
-                message?.let { Text(it, style = Meraki.type.support, color = Meraki.colors.ink) }
-            }
-        }
-
-        SectionLabel(stringResource(R.string.about_title), icon = PixelIcons.Flower)
-        SurfaceCard(padding = PaddingValues(20.dp)) {
-            Text(stringResource(R.string.about_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.about_word_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.about_word_body), style = Meraki.type.support, color = Meraki.colors.ink2)
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.about_creator_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.about_creator_name), style = Meraki.type.support, color = Meraki.colors.ink2)
-            val email = stringResource(R.string.about_creator_email)
-            Text(
-                email, style = Meraki.type.support, color = Meraki.colors.brand,
-                modifier = Modifier.clickable {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                }.padding(vertical = 4.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            PillButton(stringResource(R.string.about_percent_button), onOpenPercent, primary = false, icon = PixelIcons.Week)
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), style = Meraki.type.caption, color = Meraki.colors.ink3)
         }
     }
 

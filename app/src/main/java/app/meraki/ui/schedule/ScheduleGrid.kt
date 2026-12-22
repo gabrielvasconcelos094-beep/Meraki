@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.meraki.R
@@ -228,12 +229,6 @@ fun ScheduleGrid(
             drawRoundRect(c.line, Offset(m.left, 0f), Size(m.right - m.left, size.height), CornerRadius(cardR), style = Stroke(1.dp.toPx()))
         }
         val label = Meraki.type.caption.copy(fontSize = 11.sp, lineHeight = 13.sp)
-        for (i in 0..6) {
-            val day = (firstDay - 1 + i) % 7 + 1
-            Box(Modifier.offset(x = hoursW + colW * i).size(colW, headH), contentAlignment = Alignment.Center) {
-                Text(shortDay(day).uppercase(PtBr), style = pixelLabel(0.8f), color = if (drag?.day == day && drag?.moved == true) c.brand else c.ink2, maxLines = 1)
-            }
-        }
         for (h in firstHour until lastHour) {
             Text("${h}h", style = label, color = c.ink3, textAlign = TextAlign.End, modifier = Modifier.offset(y = gridTop + hourH * (h - firstHour) - (if (h == firstHour) 0.dp else 6.dp)).width(hoursW - 5.dp))
         }
@@ -292,6 +287,22 @@ fun ScheduleGrid(
                         modifier = Modifier.clip(RoundedCornerShape(if (Meraki.isPixel) 6.dp else 14.dp)).background(if (ok) c.ink else MarkColors.Missed).padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
+            }
+        }
+
+        // Os dias acompanham a rolagem, presos no alto da tela: lá embaixo ainda se sabe em que coluna se está.
+        val inset = WindowInsets.statusBars.getTop(density)
+        val sticks by remember(inset) { derivedStateOf { gridY < inset } }
+        Row(
+            Modifier
+                .offset { IntOffset(hoursW.roundToPx(), (inset - gridY).coerceIn(0f, m.y(24 * 60) - headH.toPx()).toInt()) }
+                .size(colW * 7, headH)
+                .then(if (sticks) Modifier.background(c.surface).drawBehind { drawLine(c.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) } else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (i in 0..6) {
+                val day = (firstDay - 1 + i) % 7 + 1
+                Text(shortDay(day).uppercase(PtBr), style = pixelLabel(0.8f), color = if (drag?.day == day && drag?.moved == true) c.brand else c.ink2, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
         }
 

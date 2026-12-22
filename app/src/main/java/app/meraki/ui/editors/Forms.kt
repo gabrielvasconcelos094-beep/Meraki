@@ -15,6 +15,7 @@ import app.meraki.ui.garden.SpeciesPicker
 import app.meraki.ui.rows.hhmm
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.meraki.R
@@ -105,10 +106,12 @@ fun TaskForm(data: MerakiData, initial: Task?, defaultProjectId: String?, defaul
             FieldLabel(stringResource(R.string.field_time))
             TimeChooser(start, duration, { start = it }, { duration = it })
         }
-        FieldLabel(stringResource(R.string.field_deadline))
-        DateChooser(deadline, { deadline = it }, today, stringResource(R.string.deadline_none), quick = emptyList())
-        FieldLabel(stringResource(R.string.field_notes))
-        MerakiTextField(notes, { notes = it }, stringResource(R.string.notes_hint), minLines = 2)
+        MoreOptions(stringResource(R.string.more_task), startOpen = initial?.deadline != null || !initial?.notes.isNullOrBlank()) {
+            FieldLabel(stringResource(R.string.field_deadline))
+            DateChooser(deadline, { deadline = it }, today, stringResource(R.string.deadline_none), quick = emptyList())
+            FieldLabel(stringResource(R.string.field_notes))
+            MerakiTextField(notes, { notes = it }, stringResource(R.string.notes_hint), minLines = 2)
+        }
         FormButtons(title.isNotBlank(), {
             onSave(Task(id = "", title = title.trim(), projectId = projectId, notes = notes.trim(), plannedDate = planned, deadline = deadline, startMinute = start.takeIf { planned != null }, durationMinutes = duration, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         }, onDelete)
@@ -133,16 +136,38 @@ fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, tod
         }
         FieldLabel(stringResource(R.string.field_color))
         ColorPicker(colorKey) { colorKey = it }
-        FieldLabel(stringResource(R.string.field_state))
-        ChipRow { ProjectState.entries.forEach { s -> Chip(s.label(), state == s, { state = s }) } }
-        FieldLabel(stringResource(R.string.field_description))
-        MerakiTextField(description, { description = it }, stringResource(R.string.project_description_hint), minLines = 2)
-        FieldLabel(stringResource(R.string.field_project_deadline))
-        DateChooser(targetDate, { targetDate = it }, today, stringResource(R.string.deadline_none), quick = emptyList())
+        if (initial != null) StateChooser(state) { state = it }
+        MoreOptions(stringResource(R.string.more_project), startOpen = initial?.targetDate != null || !initial?.description.isNullOrBlank()) {
+            if (initial == null) StateChooser(state) { state = it }
+            FieldLabel(stringResource(R.string.field_description))
+            MerakiTextField(description, { description = it }, stringResource(R.string.project_description_hint), minLines = 2)
+            FieldLabel(stringResource(R.string.field_project_deadline))
+            DateChooser(targetDate, { targetDate = it }, today, stringResource(R.string.deadline_none), quick = emptyList())
+        }
         if (initial == null) Text(stringResource(R.string.project_goals_later), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         FormButtons(name.isNotBlank(), {
             onSave(Project(id = "", name = name.trim(), areaId = areaId, colorKey = colorKey, state = state, description = description.trim(), targetDate = targetDate, createdAt = Instant.EPOCH, updatedAt = Instant.EPOCH))
         }, onDelete)
+    }
+}
+
+@Composable
+private fun StateChooser(state: ProjectState, onChange: (ProjectState) -> Unit) {
+    FieldLabel(stringResource(R.string.field_state))
+    ChipRow { ProjectState.entries.forEach { s -> Chip(s.label(), state == s, { onChange(s) }) } }
+}
+
+/**
+ * O que é opcional num formulário, recolhido e dizendo o que há dentro. Já vem aberto quando algum
+ * desses campos está preenchido, para nada do que foi escrito parecer que sumiu.
+ */
+@Composable
+private fun MoreOptions(summary: String, startOpen: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(startOpen) }
+    if (!open) {
+        AddRow(stringResource(R.string.more_options, summary)) { open = true }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
@@ -237,7 +262,6 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
     var slots by remember { mutableStateOf(initial?.slots ?: emptyList()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(title, { title = it }, stringResource(R.string.practice_title_hint), style = Meraki.type.reading, singleLine = true)
-        AbbrField(abbr, { abbr = it }, title)
         FieldLabel(stringResource(R.string.field_rhythm))
         ChipRow {
             Chip(stringResource(R.string.rhythm_times), kind == RhythmKind.TimesPerWeek, { kind = RhythmKind.TimesPerWeek })
@@ -269,15 +293,18 @@ fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?
                 data.liveAreas.forEach { a -> Chip(a.name, areaId == a.id, { areaId = a.id }) }
             }
         }
-        if (projectId == null) {
-            FieldLabel(stringResource(R.string.field_color))
-            ColorPicker(colorKey) { colorKey = it }
-        }
         if (initial != null) {
             FieldLabel(stringResource(R.string.field_status))
             ChipRow {
                 Chip(stringResource(R.string.practice_running), !paused, { paused = false })
                 Chip(stringResource(R.string.practice_paused), paused, { paused = true })
+            }
+        }
+        MoreOptions(stringResource(if (projectId == null) R.string.more_practice else R.string.more_practice_project), startOpen = initial != null && initial.abbr.isNotBlank() && initial.abbr != suggestAbbr(initial.title)) {
+            AbbrField(abbr, { abbr = it }, title)
+            if (projectId == null) {
+                FieldLabel(stringResource(R.string.field_color))
+                ColorPicker(colorKey) { colorKey = it }
             }
         }
         Text(stringResource(R.string.practice_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
