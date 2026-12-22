@@ -958,4 +958,50 @@
     <string name="more_practice">abreviação e cor</string>
     <string name="more_practice_project">abreviação</string>
     <string name="more_project">estado, descrição e prazo</string>
+
+    <!-- Avisos gerais (D-061, D-062) -->
+    <string name="action_understood">Entendi</string>
+    <string name="save_failed">As últimas mudanças ainda não foram gravadas. Libere espaço no aparelho; o app continua tentando.</string>
+    <string name="load_recovered_title">Seus dados foram recuperados</string>
+    <string name="load_recovered_body">O arquivo de dados estava ilegível. O Meraki voltou à cópia automática de %1$s, às %2$s. Confira se falta algo do que você registrou depois disso.</string>
+    <string name="load_lost_title">Não foi possível abrir seus dados</string>
+    <string name="load_lost_body">O arquivo de dados está ilegível e não há cópia automática neste aparelho. O arquivo original foi guardado. Se você tem um backup, restaure-o em Ajustes › Backup.</string>
+    <string name="deleted_area">Área excluída</string>
+    <string name="deleted_project">Projeto excluído</string>
+    <string name="deleted_section">Seção excluída</string>
+    <string name="deleted_goal">Meta excluída</string>
+    <string name="deleted_task">Atividade excluída</string>
+    <string name="deleted_practice">Prática excluída</string>
+    <string name="deleted_entry">Registro excluído</string>
+    <string name="deleted_tag">Marcador apagado</string>
+    <string name="draft_title">Descartar o que você escreveu?</string>
+    <string name="draft_body">As mudanças deste formulário ainda não foram salvas.</string>
+    <string name="draft_keep">Continuar editando</string>
+    <string name="draft_discard">Descartar</string>
+
+    <!-- Cópias e lembrete de backup (D-061) -->
+    <string name="backup_last">Último backup: %1$s</string>
+    <string name="backup_never">Nenhum backup guardado ainda</string>
+    <string name="backup_remind">Lembrar de guardar um backup</string>
+    <string name="backup_every_14">A cada 2 semanas</string>
+    <string name="backup_every_30">Todo mês</string>
+    <string name="backup_every_90">A cada 3 meses</string>
+    <string name="backup_every_0">Nunca</string>
+    <string name="backup_due_title">Hora de guardar um backup</string>
+    <string name="backup_due_since">O último foi %1$s. Se o aparelho se perder, só o backup traz tudo de volta.</string>
+    <string name="backup_due_never">Você ainda não guardou nenhum. Se o aparelho se perder, só o backup traz tudo de volta.</string>
+    <string name="backup_due_do">Guardar backup</string>
+    <string name="backup_due_later">Lembrar em 7 dias</string>
+    <string name="copies_title">Cópias automáticas</string>
+    <string name="copies_body">O app guarda sozinho como tudo estava no começo de cada um dos últimos 7 dias de uso, e há cerca de uma hora. Elas ficam neste aparelho e somem com ele. Toque numa cópia para voltar a ela.</string>
+    <string name="copies_empty">Ainda não há cópias. A primeira aparece depois da próxima mudança.</string>
+    <string name="copy_restore_title">Voltar a esta cópia?</string>
+    <string name="copy_restore_body">Tudo volta a ser como era em %1$s: %2$d áreas, %3$d projetos, %4$d atividades, %5$d práticas e %6$d registros. O que você fez depois disso sai do app.</string>
+    <string name="restore_no_space">Nada foi substituído: falta espaço no aparelho para guardar antes uma cópia do estado atual.</string>
+    <string name="diary_year">de %1$d</string>
+    <plurals name="diary_older">
+        <item quantity="one">Mostrar mais antigos (%d registro)</item>
+        <item quantity="many">Mostrar mais antigos (%d registros)</item>
+        <item quantity="other">Mostrar mais antigos (%d registros)</item>
+    </plurals>
 </resources>

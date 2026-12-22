@@ -390,6 +390,12 @@ data class Settings(
     val respitePlan: RespitePlan = RespitePlan(),
     /** A partir de quanto da semana aparecem a chuva de flores, o beija-flor e o fantasma (D-056). Use [RewardLimits.valid]. */
     val rewards: RewardLimits = RewardLimits(),
+    /** Último backup guardado fora do app, pela pessoa (D-061). */
+    val lastBackupOn: LocalDate? = null,
+    /** De quantos em quantos dias lembrar de guardar um backup (0 = nunca). */
+    val backupEveryDays: Int = 30,
+    /** "Agora não": o lembrete só volta a partir deste dia. */
+    val backupSnoozedUntil: LocalDate? = null,
 )
 
 /**

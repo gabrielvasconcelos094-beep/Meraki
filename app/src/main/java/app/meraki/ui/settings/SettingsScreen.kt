@@ -31,6 +31,7 @@ import app.meraki.BuildConfig
 import app.meraki.R
 import app.meraki.core.model.Respites
 import app.meraki.ui.editors.respiteStatus
+import app.meraki.core.model.BackupReminder
 import app.meraki.core.model.MerakiData
 import app.meraki.data.Backup
 import app.meraki.data.BackupFile
@@ -97,7 +98,7 @@ private fun SettingsIndex(data: MerakiData, today: LocalDate, onPage: (SettingsP
             Page(PixelIcons.Timer, SettingsPage.Focus, stringResource(R.string.settings_now_break, st.breakMinutes) + (if (st.silenceOnFocus) " · " + stringResource(R.string.settings_now_silence) else ""))
         }
         SurfaceCard {
-            Page(PixelIcons.Inbox, SettingsPage.Backup, stringResource(R.string.settings_now_backup))
+            Page(PixelIcons.Inbox, SettingsPage.Backup, st.lastBackupOn?.let { stringResource(R.string.backup_last, it.relative(today)) } ?: stringResource(R.string.backup_never))
             Divider()
             Page(PixelIcons.Projects, SettingsPage.Help, stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
         }
@@ -126,10 +127,12 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, page: SettingsPage?
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<BackupFile?>(null) }
+    var pendingCopy by remember { mutableStateOf<Pair<String, MerakiData>?>(null) }
     val exportedMsg = stringResource(R.string.backup_exported)
     val failedMsg = stringResource(R.string.backup_failed)
     val notBackupMsg = stringResource(R.string.backup_not_a_backup)
     val newerMsg = stringResource(R.string.backup_newer)
+    val noSpaceMsg = stringResource(R.string.restore_no_space)
     val restoredMsg = stringResource(R.string.backup_restored)
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
@@ -137,6 +140,7 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, page: SettingsPage?
             message = runCatching {
                 val text = Backup.export(repo.data.value, BuildConfig.VERSION_NAME, Instant.now())
                 context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.encodeToByteArray()) }
+                repo.updateSettings { it.copy(lastBackupOn = repo.today(), backupSnoozedUntil = null) } // só depois de escrito
                 exportedMsg
             }.getOrElse { failedMsg }
         }
@@ -298,8 +302,36 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, page: SettingsPage?
                                     })
                                     PillButton(stringResource(R.string.backup_import), { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }, primary = false)
                                 }
+                                Text(
+                                    data.settings.lastBackupOn?.let { stringResource(R.string.backup_last, it.relative(today)) } ?: stringResource(R.string.backup_never),
+                                    style = Meraki.type.bodyStrong, color = Meraki.colors.ink,
+                                )
                                 message?.let { Text(it, style = Meraki.type.support, color = Meraki.colors.ink) }
+                                Divider()
+                                Text(stringResource(R.string.backup_remind), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                                WrapChips {
+                                    BackupReminder.INTERVALS.forEach { d ->
+                                        Chip(
+                                            stringResource(when (d) { 14 -> R.string.backup_every_14; 30 -> R.string.backup_every_30; 90 -> R.string.backup_every_90; else -> R.string.backup_every_0 }),
+                                            data.settings.backupEveryDays == d, { repo.updateSettings { it.copy(backupEveryDays = d, backupSnoozedUntil = null) } },
+                                        )
+                                    }
+                                }
                             }
+                        }
+                        SectionLabel(stringResource(R.string.copies_title), icon = PixelIcons.Calendar)
+                        SurfaceCard {
+                            Text(stringResource(R.string.copies_body), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                            val copies = remember(data) { repo.localCopies() }
+                            copies.forEach { copy ->
+                                val at = copy.at.atZone(ZoneId.systemDefault())
+                                val label = at.toLocalDate().relative(today).replaceFirstChar { it.uppercase() } + ", " + "%02d:%02d".format(at.hour, at.minute)
+                                Divider()
+                                SettingsRow(PixelIcons.Inbox, label, null) {
+                                    repo.readCopy(copy)?.let { pendingCopy = label to it } ?: run { message = failedMsg }
+                                }
+                            }
+                            if (copies.isEmpty()) Text(stringResource(R.string.copies_empty), style = Meraki.type.caption, color = Meraki.colors.ink3, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
                         }
                 }
                 SettingsPage.Help -> {
@@ -340,6 +372,29 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, page: SettingsPage?
         }
     }
 
+    pendingCopy?.let { (label, copy) ->
+        val c = Backup.counts(copy)
+        AlertDialog(
+            onDismissRequest = { pendingCopy = null },
+            containerColor = Meraki.colors.surface,
+            title = { Text(stringResource(R.string.copy_restore_title), style = Meraki.type.title, color = Meraki.colors.ink) },
+            text = {
+                Text(
+                    stringResource(R.string.copy_restore_body, label.replaceFirstChar { it.lowercase() }, c["areas"] ?: 0, c["projects"] ?: 0, c["tasks"] ?: 0, c["practices"] ?: 0, c["entries"] ?: 0),
+                    style = Meraki.type.support, color = Meraki.colors.ink2,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val last = repo.data.value.settings.lastBackupOn
+                    message = if (repo.replaceAll(copy.copy(settings = copy.settings.copy(lastBackupOn = last)))) restoredMsg else noSpaceMsg
+                    pendingCopy = null
+                }) { Text(stringResource(R.string.restore_confirm), color = Meraki.colors.ink) }
+            },
+            dismissButton = { TextButton(onClick = { pendingCopy = null }) { Text(stringResource(R.string.action_cancel), color = Meraki.colors.ink2) } },
+        )
+    }
+
     pending?.let { backup ->
         val when_ = backup.exportedAt.atZone(ZoneId.systemDefault()).toLocalDate().dayMonth()
         val c = Backup.counts(backup.data)
@@ -354,7 +409,12 @@ fun SettingsScreen(data: MerakiData, repo: MerakiRepository, page: SettingsPage?
                 )
             },
             confirmButton = {
-                TextButton(onClick = { repo.replaceAll(backup.data); pending = null; message = restoredMsg }) {
+                TextButton(onClick = { 
+                    // o arquivo restaurado é, ele mesmo, um backup guardado
+                    val on = backup.exportedAt.atZone(ZoneId.systemDefault()).toLocalDate()
+                    val ok = repo.replaceAll(backup.data.copy(settings = backup.data.settings.copy(lastBackupOn = maxOf(on, backup.data.settings.lastBackupOn ?: on))))
+                    pending = null; message = if (ok) restoredMsg else noSpaceMsg
+                }) {
                     Text(stringResource(R.string.restore_confirm), color = Meraki.colors.ink)
                 }
             },

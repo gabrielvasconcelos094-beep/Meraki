@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,9 +38,9 @@ internal fun MarkContent(sheet: Sheet.Mark, data: MerakiData, repo: MerakiReposi
     val record = remember(sheet) { CurrentRecord.of(data, practice, task, day) }
 
     var mark by remember(sheet) { mutableStateOf(current) }
-    var note by remember(sheet) { mutableStateOf(record.note) }
-    var minutes by remember(sheet) { mutableStateOf(record.minutes) }
-    var tags by remember(sheet) { mutableStateOf(record.tagIds) }
+    var note by rememberSaveable(sheet) { mutableStateOf(record.note) }
+    var minutes by rememberSaveable(sheet) { mutableStateOf(record.minutes) }
+    var tags by rememberSaveable(sheet, stateSaver = jsonSaver<List<String>>()) { mutableStateOf(record.tagIds) }
     val future = day.isAfter(today)
     // Semana encerrada fica como ficou (D-032); uma atividade atrasada ainda pode ser feita hoje.
     val frozen = day.isBefore(data.weekStart(today))

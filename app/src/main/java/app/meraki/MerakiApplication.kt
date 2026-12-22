@@ -19,7 +19,7 @@ class MerakiApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         val scope = CoroutineScope(SupervisorJob())
-        repository = MerakiRepository(MerakiStore(filesDir), scope)
+        repository = MerakiRepository(MerakiStore(filesDir, copies = java.io.File(noBackupFilesDir, "copias")), scope)
         app.meraki.designsystem.ProjectPalette.style = repository.data.value.settings.style.toUiStyle()
         repository.closeDays()
         // O widget acompanha os dados: cada mudança (já assentada) redesenha a lista do dia.

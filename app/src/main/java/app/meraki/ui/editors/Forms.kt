@@ -89,13 +89,14 @@ fun ProjectChooser(data: MerakiData, value: String?, onChange: (String?) -> Unit
 
 @Composable
 fun TaskForm(data: MerakiData, initial: Task?, defaultProjectId: String?, defaultDate: LocalDate?, today: LocalDate, onSave: (Task) -> Unit, onDelete: (() -> Unit)?) {
-    var title by remember { mutableStateOf(initial?.title ?: "") }
-    var notes by remember { mutableStateOf(initial?.notes ?: "") }
-    var projectId by remember { mutableStateOf(initial?.projectId ?: defaultProjectId) }
-    var planned by remember { mutableStateOf(if (initial != null) initial.plannedDate else defaultDate) }
-    var deadline by remember { mutableStateOf(initial?.deadline) }
-    var start by remember { mutableStateOf(initial?.startMinute) }
-    var duration by remember { mutableIntStateOf(initial?.durationMinutes ?: 60) }
+    var title by rememberSaveable { mutableStateOf(initial?.title ?: "") }
+    var notes by rememberSaveable { mutableStateOf(initial?.notes ?: "") }
+    var projectId by rememberSaveable { mutableStateOf(initial?.projectId ?: defaultProjectId) }
+    var planned by rememberSaveable { mutableStateOf(if (initial != null) initial.plannedDate else defaultDate) }
+    var deadline by rememberSaveable { mutableStateOf(initial?.deadline) }
+    var start by rememberSaveable { mutableStateOf(initial?.startMinute) }
+    var duration by rememberSaveable { mutableIntStateOf(initial?.durationMinutes ?: 60) }
+    TrackChanges("task", listOf(title, notes, projectId, planned, deadline, start, duration))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(title, { title = it }, stringResource(R.string.task_title_hint), style = Meraki.type.reading)
         FieldLabel(stringResource(R.string.field_project))
@@ -120,13 +121,14 @@ fun TaskForm(data: MerakiData, initial: Task?, defaultProjectId: String?, defaul
 
 @Composable
 fun ProjectForm(data: MerakiData, initial: Project?, defaultAreaId: String?, today: LocalDate, onSave: (Project) -> Unit, onDelete: (() -> Unit)?) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var description by remember { mutableStateOf(initial?.description ?: "") }
-    var areaId by remember { mutableStateOf(initial?.areaId ?: defaultAreaId) }
-    val suggested = remember { data.unusedColor() }
-    var colorKey by remember { mutableStateOf(initial?.colorKey ?: data.area(defaultAreaId)?.colorKey ?: suggested) }
-    var state by remember { mutableStateOf(initial?.state ?: ProjectState.Active) }
-    var targetDate by remember { mutableStateOf(initial?.targetDate) }
+    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var description by rememberSaveable { mutableStateOf(initial?.description ?: "") }
+    var areaId by rememberSaveable { mutableStateOf(initial?.areaId ?: defaultAreaId) }
+    val suggested = rememberSaveable { data.unusedColor() }
+    var colorKey by rememberSaveable { mutableStateOf(initial?.colorKey ?: data.area(defaultAreaId)?.colorKey ?: suggested) }
+    var state by rememberSaveable { mutableStateOf(initial?.state ?: ProjectState.Active) }
+    var targetDate by rememberSaveable { mutableStateOf(initial?.targetDate) }
+    TrackChanges("project", listOf(name, description, areaId, colorKey, state, targetDate))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(name, { name = it }, stringResource(R.string.project_name_hint), style = Meraki.type.reading, singleLine = true)
         FieldLabel(stringResource(R.string.field_area))
@@ -178,7 +180,8 @@ private fun MoreOptions(summary: String, startOpen: Boolean, content: @Composabl
  */
 @Composable
 fun GoalForm(initial: Goal?, today: LocalDate, onSave: (Goal) -> Unit, onDelete: (() -> Unit)?, firstDay: Int = 1) {
-    var goal by remember { mutableStateOf(initial ?: Goal(period = GoalPeriod.Week).let { g -> Goal.range(GoalPeriod.Week, today, firstDay).let { (a, b) -> g.copy(start = a, end = b) } }) }
+    var goal by rememberSaveable(stateSaver = jsonSaver<Goal>()) { mutableStateOf(initial ?: Goal(period = GoalPeriod.Week).let { g -> Goal.range(GoalPeriod.Week, today, firstDay).let { (a, b) -> g.copy(start = a, end = b) } }) }
+    TrackChanges("goal", listOf(goal))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.goal_help), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
         ChipRow {
@@ -232,10 +235,11 @@ fun GoalForm(initial: Goal?, today: LocalDate, onSave: (Goal) -> Unit, onDelete:
 
 @Composable
 fun AreaForm(initial: Area?, onSave: (String, String, String) -> Unit, onDelete: (() -> Unit)?, suggestedColor: String = "salvia") {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var colorKey by remember { mutableStateOf(initial?.colorKey ?: suggestedColor) }
-    val fallback = remember { Species.of(initial?.plant ?: "", initial?.id ?: java.util.UUID.randomUUID().toString()).key }
-    var plant by remember { mutableStateOf(initial?.plant?.ifBlank { null } ?: fallback) }
+    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var colorKey by rememberSaveable { mutableStateOf(initial?.colorKey ?: suggestedColor) }
+    val fallback = rememberSaveable { Species.of(initial?.plant ?: "", initial?.id ?: java.util.UUID.randomUUID().toString()).key }
+    var plant by rememberSaveable { mutableStateOf(initial?.plant?.ifBlank { null } ?: fallback) }
+    TrackChanges("area", listOf(name, colorKey, plant))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(name, { name = it }, stringResource(R.string.area_name_hint), style = Meraki.type.reading, singleLine = true)
         FieldLabel(stringResource(R.string.field_plant))
@@ -250,16 +254,17 @@ fun AreaForm(initial: Area?, onSave: (String, String, String) -> Unit, onDelete:
 
 @Composable
 fun PracticeForm(data: MerakiData, initial: Practice?, defaultProjectId: String?, onSave: (Practice) -> Unit, onDelete: (() -> Unit)?) {
-    var title by remember { mutableStateOf(initial?.title ?: "") }
-    var projectId by remember { mutableStateOf(initial?.projectId ?: defaultProjectId) }
-    var colorKey by remember { mutableStateOf(initial?.colorKey ?: data.project(defaultProjectId)?.colorKey ?: data.unusedColor()) }
-    var kind by remember { mutableStateOf(initial?.rhythm?.kind ?: RhythmKind.TimesPerWeek) }
-    var times by remember { mutableIntStateOf(initial?.rhythm?.timesPerWeek ?: 3) }
-    var days by remember { mutableStateOf(initial?.rhythm?.days ?: setOf(1, 3, 5)) }
-    var paused by remember { mutableStateOf(initial?.paused ?: false) }
-    var areaId by remember { mutableStateOf(initial?.areaId ?: data.project(defaultProjectId)?.areaId) }
-    var abbr by remember { mutableStateOf(initial?.abbr ?: "") }
-    var slots by remember { mutableStateOf(initial?.slots ?: emptyList()) }
+    var title by rememberSaveable { mutableStateOf(initial?.title ?: "") }
+    var projectId by rememberSaveable { mutableStateOf(initial?.projectId ?: defaultProjectId) }
+    var colorKey by rememberSaveable { mutableStateOf(initial?.colorKey ?: data.project(defaultProjectId)?.colorKey ?: data.unusedColor()) }
+    var kind by rememberSaveable { mutableStateOf(initial?.rhythm?.kind ?: RhythmKind.TimesPerWeek) }
+    var times by rememberSaveable { mutableIntStateOf(initial?.rhythm?.timesPerWeek ?: 3) }
+    var days by rememberSaveable { mutableStateOf(initial?.rhythm?.days ?: setOf(1, 3, 5)) }
+    var paused by rememberSaveable { mutableStateOf(initial?.paused ?: false) }
+    var areaId by rememberSaveable { mutableStateOf(initial?.areaId ?: data.project(defaultProjectId)?.areaId) }
+    var abbr by rememberSaveable { mutableStateOf(initial?.abbr ?: "") }
+    var slots by rememberSaveable(stateSaver = jsonSaver<List<Slot>>()) { mutableStateOf(initial?.slots ?: emptyList()) }
+    TrackChanges("practice", listOf(title, projectId, colorKey, kind, times, days.sorted(), paused, areaId, abbr, slots))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(title, { title = it }, stringResource(R.string.practice_title_hint), style = Meraki.type.reading, singleLine = true)
         FieldLabel(stringResource(R.string.field_rhythm))
@@ -331,10 +336,11 @@ data class NoteValues(val text: String, val projectId: String?, val day: LocalDa
 
 @Composable
 fun NoteForm(data: MerakiData, initial: Entry?, defaultProjectId: String?, today: LocalDate, onSave: (NoteValues) -> Unit, onDelete: (() -> Unit)?) {
-    var text by remember { mutableStateOf(initial?.text ?: "") }
-    var projectId by remember { mutableStateOf(initial?.projectId ?: defaultProjectId) }
-    var day by remember { mutableStateOf(initial?.day ?: today) }
-    var minutes by remember { mutableStateOf(initial?.minutes?.toString() ?: "") }
+    var text by rememberSaveable { mutableStateOf(initial?.text ?: "") }
+    var projectId by rememberSaveable { mutableStateOf(initial?.projectId ?: defaultProjectId) }
+    var day by rememberSaveable { mutableStateOf(initial?.day ?: today) }
+    var minutes by rememberSaveable { mutableStateOf(initial?.minutes?.toString() ?: "") }
+    TrackChanges("note", listOf(text, projectId, day, minutes))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MerakiTextField(text, { text = it }, stringResource(R.string.note_hint), style = Meraki.type.reading, minLines = 3)
         FieldLabel(stringResource(R.string.field_project))

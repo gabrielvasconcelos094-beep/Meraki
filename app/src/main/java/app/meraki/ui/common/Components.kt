@@ -145,6 +145,17 @@ fun ScreenColumn(bottomSpace: Dp = 130.dp, scroll: androidx.compose.foundation.S
     }
 }
 
+/** Como [ScreenColumn], para listas que crescem com os anos: só o que está à vista é montado. */
+@Composable
+fun ScreenList(bottomSpace: Dp = 130.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    androidx.compose.foundation.lazy.LazyColumn(
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = 16.dp, bottom = bottomSpace + 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content,
+    )
+}
+
 @Composable
 fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, style = Meraki.type.display, color = Meraki.colors.ink, modifier = modifier.semantics { heading() })

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import app.meraki.R
 import app.meraki.ui.editors.RespiteBanner
+import app.meraki.core.model.BackupReminder
 import app.meraki.core.model.MerakiData
 import app.meraki.core.model.Task
 import app.meraki.designsystem.Meraki
@@ -48,6 +49,8 @@ interface TodayActions {
     fun markPractice(id: String, day: LocalDate)
     fun openPractice(id: String)
     fun openSettings()
+    fun openBackup()
+    fun snoozeBackup()
     fun addTask(day: LocalDate)
     fun resolveMiss(id: String)
     fun openMiss(id: String)
@@ -93,6 +96,17 @@ fun TodayScreen(data: MerakiData, today: LocalDate, selected: LocalDate, onSelec
         }
         TodayBannerCard(data, today, hour)
         RespiteBanner(data, today, actions::openRespite)
+        if (isToday && BackupReminder.isDue(data, today)) {
+            SurfaceCard(padding = PaddingValues(16.dp)) {
+                Text(stringResource(R.string.backup_due_title), style = Meraki.type.bodyStrong, color = Meraki.colors.ink)
+                Text(data.settings.lastBackupOn?.let { stringResource(R.string.backup_due_since, it.relative(today)) } ?: stringResource(R.string.backup_due_never), style = Meraki.type.support, color = Meraki.colors.ink2)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip(stringResource(R.string.backup_due_do), true, actions::openBackup)
+                    Chip(stringResource(R.string.backup_due_later), false, actions::snoozeBackup)
+                }
+            }
+        }
         WeekStrip(today, selected, data, onSelect)
         if (!isToday) {
             Row(verticalAlignment = Alignment.CenterVertically) {

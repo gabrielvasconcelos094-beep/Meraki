@@ -20,7 +20,7 @@ import app.meraki.ui.common.*
 import app.meraki.ui.rows.*
 import app.meraki.ui.journal.DiaryDays
 import app.meraki.ui.journal.SearchField
-import app.meraki.ui.journal.matches
+import app.meraki.ui.journal.DiarySearch
 import java.time.LocalDate
 
 interface ProjectActions {
@@ -142,7 +142,8 @@ fun ProjectScreen(data: MerakiData, projectId: String?, today: LocalDate, action
             } else {
                 var query by rememberSaveable { mutableStateOf("") }
                 SearchField(query) { query = it }
-                val found = all.filter { it.matches(query, data) }
+                val search = remember(data, project.id) { DiarySearch(all, data) }
+                val found = remember(search, query) { search.find(query) }
                 if (found.isEmpty()) Text(stringResource(R.string.search_nothing), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
                 DiaryDays(found, data, today, showProject = false, onOpen = actions::openEntry)
             }

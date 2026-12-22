@@ -26,7 +26,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -34,6 +37,12 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
+
+/** O que foi excluído, para o aviso de "Desfazer". */
+enum class Deleted { Area, Project, Section, Goal, Task, Practice, Entry, Tag }
+
+/** Uma exclusão que ainda pode ser desfeita: o conteúdo de antes e o de depois. */
+class Undo(val what: Deleted, val before: MerakiData, val after: MerakiData)
 
 /**
  * Fonte única do estado do app. Cada mudança atualiza a memória na hora e é gravada em disco
@@ -50,9 +59,68 @@ class MerakiRepository(
     val data: StateFlow<MerakiData> = _data.asStateFlow()
     private val pending = Channel<MerakiData>(Channel.CONFLATED)
 
+    /** A última versão que chegou ao disco. */
+    private val saved = MutableStateFlow(_data.value)
+
+    private val _saveFailed = MutableStateFlow(false)
+    /** Verdadeiro enquanto as mudanças não conseguem ser gravadas (aparelho sem espaço, por exemplo). */
+    val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+
+    private val _notice = MutableStateFlow(store.notice())
+    /** O arquivo de dados estava ilegível ao abrir: o que foi feito, até a pessoa ler. */
+    val loadNotice: StateFlow<LoadNotice?> = _notice.asStateFlow()
+
+    fun dismissLoadNotice() { store.dismissNotice(); _notice.value = null }
+
     init {
-        scope.launch(io) { for (d in pending) store.save(d) }
+        scope.launch(io) { for (d in pending) persist(d) }
     }
+
+    /** Grava, e insiste enquanto falhar, sempre com a versão mais nova: um erro nunca encerra a gravação. */
+    private suspend fun persist(first: MerakiData) {
+        var current = first
+        var wait = 1_000L
+        while (true) {
+            val ok = try { store.save(current); true } catch (e: Exception) { false }
+            _saveFailed.value = !ok
+            if (ok) { saved.value = current; return }
+            delay(wait)
+            wait = (wait * 2).coerceAtMost(30_000)
+            pending.tryReceive().getOrNull()?.let { current = it }
+        }
+    }
+
+    /** Espera (até [millis]) a versão atual chegar ao disco: para quem mexe nos dados com o app fechado. */
+    suspend fun awaitSaved(millis: Long = 5_000) { withTimeoutOrNull(millis) { saved.first { it === _data.value } } }
+
+    // Cópias automáticas no aparelho (D-061)
+
+    fun localCopies(): List<LocalCopy> = store.localCopies()
+    fun readCopy(copy: LocalCopy): MerakiData? = store.readCopy(copy)
+
+    // Desfazer a última exclusão (D-062)
+
+    private val _undo = MutableStateFlow<Undo?>(null)
+    /** A última exclusão, enquanto nada mais mudou depois dela. */
+    val undo: StateFlow<Undo?> = _undo.asStateFlow()
+
+    /** Uma exclusão, com o conteúdo de antes. */
+    private fun deleting(what: Deleted, change: (MerakiData, Instant) -> MerakiData) {
+        var before = _data.value
+        edit { d, now -> before = d; change(d, now) }
+        _undo.value = Undo(what, before, _data.value)
+    }
+
+    /** Volta ao que era antes da exclusão; falso se algo mudou desde então. */
+    fun undoDelete(): Boolean {
+        val u = _undo.value ?: return false
+        _undo.value = null
+        if (!_data.compareAndSet(u.after, u.before)) return false
+        pending.trySend(u.before)
+        return true
+    }
+
+    fun forgetUndo(u: Undo) { _undo.compareAndSet(u, null) }
 
     fun today(): LocalDate = dayOf(clock())
 
@@ -64,7 +132,9 @@ class MerakiRepository(
 
     private fun edit(change: (MerakiData, Instant) -> MerakiData) {
         val now = clock()
-        pending.trySend(_data.updateAndGet { change(it, now) })
+        val before = _data.value
+        val after = _data.updateAndGet { change(it, now) }
+        if (after !== before) { pending.trySend(after); _undo.value = null }
     }
 
     private fun newId() = UUID.randomUUID().toString()
@@ -88,7 +158,7 @@ class MerakiRepository(
     }
 
     /** Os projetos da área ficam sem área; nada se perde. */
-    fun deleteArea(id: String) = edit { d, now ->
+    fun deleteArea(id: String) = deleting(Deleted.Area) { d, now ->
         d.copy(
             areas = d.areas.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) },
             projects = d.projects.replace({ it.areaId == id }) { it.copy(areaId = null, updatedAt = now) },
@@ -114,7 +184,7 @@ class MerakiRepository(
     }
 
     /** Excluir um projeto leva junto suas atividades e práticas; os registros continuam no diário. */
-    fun deleteProject(id: String) = edit { d, now ->
+    fun deleteProject(id: String) = deleting(Deleted.Project) { d, now ->
         val taskIds = d.tasks.filter { it.projectId == id && it.deletedAt == null }.map { it.id }.toSet()
         val practiceIds = d.practices.filter { it.projectId == id && it.deletedAt == null }.map { it.id }.toSet()
         d.copy(
@@ -141,7 +211,7 @@ class MerakiRepository(
         })
     }
 
-    fun deleteGoal(projectId: String, goalId: String) = edit { d, now ->
+    fun deleteGoal(projectId: String, goalId: String) = deleting(Deleted.Goal) { d, now ->
         d.copy(projects = d.projects.replace({ it.id == projectId }) { p -> p.copy(goals = p.goals.filter { it.id != goalId }, updatedAt = now) })
     }
 
@@ -165,7 +235,7 @@ class MerakiRepository(
     }
 
     /** A atividade sai, com suas faltas abertas e dias neutros (senão ficariam órfãos na reposição). */
-    fun deleteTask(id: String) = edit { d, now ->
+    fun deleteTask(id: String) = deleting(Deleted.Task) { d, now ->
         d.copy(
             tasks = d.tasks.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) },
             misses = d.misses.replace({ it.taskId == id && it.isOpen }) { it.copy(deletedAt = now, updatedAt = now) },
@@ -219,7 +289,7 @@ class MerakiRepository(
         }
     }
 
-    fun deletePractice(id: String) = edit { d, now ->
+    fun deletePractice(id: String) = deleting(Deleted.Practice) { d, now ->
         d.copy(
             practices = d.practices.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) },
             misses = d.misses.replace({ it.practiceId == id && it.deletedAt == null }) { it.copy(deletedAt = now, updatedAt = now) },
@@ -421,7 +491,7 @@ class MerakiRepository(
     }
 
     /** Apaga o marcador; as faltas antigas continuam com a descrição, só perdem a etiqueta. */
-    fun deleteTag(id: String) = edit { d, now ->
+    fun deleteTag(id: String) = deleting(Deleted.Tag) { d, now ->
         d.copy(
             tags = d.tags.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) },
             misses = d.misses.replace({ id in it.tagIds }) { it.copy(tagIds = it.tagIds - id, updatedAt = now) },
@@ -623,7 +693,7 @@ class MerakiRepository(
         d.copy(entries = d.entries.replace({ it.id == id }) { it.copy(note = note, minutes = minutes ?: it.minutes, updatedAt = now) })
     }
 
-    fun deleteEntry(id: String) = edit { d, now ->
+    fun deleteEntry(id: String) = deleting(Deleted.Entry) { d, now ->
         val entry = d.entries.first { it.id == id }
         val base = if (entry.practiceId != null) removeSessions(d, listOf(entry), now)
         else d.copy(entries = d.entries.replace({ it.id == id }) { it.copy(deletedAt = now, updatedAt = now) })
@@ -637,10 +707,13 @@ class MerakiRepository(
 
     // Backup
 
-    /** Substitui tudo pelo conteúdo restaurado, guardando antes uma cópia do estado atual. */
-    fun replaceAll(data: MerakiData) {
-        store.snapshot(_data.value, "antes-da-restauracao-${System.currentTimeMillis()}.json")
+    /** Substitui tudo pelo conteúdo restaurado, guardando antes uma cópia do estado atual. Falso se a cópia não pôde ser feita. */
+    fun replaceAll(data: MerakiData): Boolean {
+        // sem a cópia de segurança (falta de espaço), nada é substituído
+        if (runCatching { store.snapshot(_data.value, "antes-da-restauracao-${System.currentTimeMillis()}.json") }.isFailure) return false
         _data.value = data
+        _undo.value = null
         pending.trySend(data)
+        return true
     }
 }

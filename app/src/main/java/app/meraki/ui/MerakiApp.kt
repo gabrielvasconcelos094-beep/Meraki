@@ -67,6 +67,11 @@ private const val ROUTE_SCHEDULE = "schedule"
 private const val ROUTE_PROJECT = "project:"
 const val ROUTE_FOCUS = "focus"
 
+private val SheetSaver = androidx.compose.runtime.saveable.Saver<Sheet?, String>(
+    save = { s -> s?.let { app.meraki.data.MerakiJson.encodeToString(Sheet.serializer(), it) } ?: "" },
+    restore = { t -> if (t.isEmpty()) null else runCatching { app.meraki.data.MerakiJson.decodeFromString(Sheet.serializer(), t) }.getOrNull() },
+)
+
 /** Pedido externo para abrir uma tela (notificação, widget); o `nonce` torna cada pedido único. */
 data class OpenRequest(val route: String, val nonce: Long)
 
@@ -78,11 +83,13 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
     // já existe na mesma composição em que a rota muda para ele.
     val data = observed.let { repo.data.value }
     var today by remember { mutableStateOf(fixedToday ?: repo.today()) }
+    var hour by remember { mutableIntStateOf(if (fixedToday != null) 10 else java.time.LocalTime.now().hour) }
     if (fixedToday == null) {
         // Ao voltar para o app: a data de agora e o encerramento dos dias que terminaram.
         LifecycleResumeEffect(Unit) {
             repo.closeDays()
             today = repo.today()
+            hour = java.time.LocalTime.now().hour
             onPauseOrDispose { }
         }
         // Com o app aberto, o dia vira sozinho: espera até a próxima virada (revendo a cada
@@ -91,6 +98,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             while (true) {
                 val wait = java.time.Duration.between(java.time.Instant.now(), repo.nextDayStart()).toMillis()
                 kotlinx.coroutines.delay(wait.coerceIn(1_000, 60_000))
+                hour = java.time.LocalTime.now().hour // o céu da faixa acompanha a hora
                 val now = repo.today()
                 if (now != today) {
                     repo.closeDays()
@@ -99,7 +107,6 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             }
         }
     }
-    val hour = remember(today) { if (fixedToday != null) 10 else java.time.LocalTime.now().hour }
     var tab by rememberSaveable { mutableStateOf(initial) }
     var route by rememberSaveable { mutableStateOf(ROUTE_TABS) }
     LaunchedEffect(open) {
@@ -109,7 +116,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             "today" -> { route = ROUTE_TABS; tab = Destination.Today }
         }
     }
-    var weekStart by remember(today, data.settings.weekStartsOn) { mutableStateOf(data.weekStart(today)) }
+    var weekStart by rememberSaveable(today, data.settings.weekStartsOn) { mutableStateOf(data.weekStart(today)) }
     val ctx = LocalContext.current
     val pdfFailed = stringResource(R.string.pdf_failed)
     val pdfFileName = stringResource(R.string.pdf_file_name)
@@ -130,8 +137,8 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
             }
         }
     }
-    var selectedDay by remember(today) { mutableStateOf(today) }
-    var sheet by remember { mutableStateOf<Sheet?>(null) }
+    var selectedDay by rememberSaveable(today) { mutableStateOf(today) }
+    var sheet by rememberSaveable(stateSaver = SheetSaver) { mutableStateOf<Sheet?>(null) }
     // Ao concluir algo, abre a caixinha do diário (se a pessoa quiser).
     val describe: (String?) -> Unit = { id -> if (id != null && repo.data.value.settings.askOnDone) sheet = Sheet.Describe(id) }
     val exportPdf: () -> Unit = { pdfLauncher.launch(pdfFileName) }
@@ -157,6 +164,8 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
         override fun markPractice(id: String, day: LocalDate) { sheet = Sheet.Mark(practiceId = id, day = day) }
         override fun openPractice(id: String) { sheet = Sheet.EditPractice(id) }
         override fun openSettings() { route = ROUTE_SETTINGS }
+        override fun openBackup() { route = ROUTE_SETTINGS_PAGE + SettingsPage.Backup.name }
+        override fun snoozeBackup() = repo.updateSettings { it.copy(backupSnoozedUntil = today.plusDays(app.meraki.core.model.BackupReminder.SNOOZE_DAYS)) }
         override fun addTask(day: LocalDate) { sheet = Sheet.Capture(CaptureTab.Task, date = day) }
         override fun resolveMiss(id: String) = describe(repo.resolveMiss(id))
         override fun openMiss(id: String) { sheet = Sheet.MissInfo(id) }
@@ -277,6 +286,7 @@ fun MerakiApp(repo: MerakiRepository, fixedToday: LocalDate? = null, initial: De
                 }
             }
         }
+        AppNotices(repo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = Spacing.screen).padding(bottom = if (route == ROUTE_TABS) 98.dp else 16.dp))
     }
 
     sheet?.let { s ->

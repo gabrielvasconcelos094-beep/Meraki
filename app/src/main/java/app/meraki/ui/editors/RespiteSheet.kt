@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -59,8 +60,8 @@ internal fun RespiteContent(data: MerakiData, repo: MerakiRepository, today: Loc
     val nextOne = Respites.nextStart(data, Respites.ONE_WEEK, today)
     val nextTwo = Respites.nextStart(data, Respites.TWO_WEEKS, today)
     // abre no primeiro dia em que o de uma semana cabe, se estiver ao alcance
-    var from by remember { mutableStateOf(if (nextOne.isAfter(today.plusDays(Respites.MAX_LEAD_DAYS.toLong()))) today else nextOne) }
-    var days by remember { mutableIntStateOf(Respites.ONE_WEEK) }
+    var from by rememberSaveable { mutableStateOf(if (nextOne.isAfter(today.plusDays(Respites.MAX_LEAD_DAYS.toLong()))) today else nextOne) }
+    var days by rememberSaveable { mutableIntStateOf(Respites.ONE_WEEK) }
     val tooFar = from.isBefore(today) || from.isAfter(today.plusDays(Respites.MAX_LEAD_DAYS.toLong()))
     val can = Respites.canStart(data, today, from, days)
 

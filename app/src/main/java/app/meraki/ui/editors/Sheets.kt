@@ -26,29 +26,37 @@ import app.meraki.ui.garden.speciesName
 import app.meraki.ui.garden.stageName
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
 /** O que está aberto na folha inferior. */
+@Serializable
 sealed interface Sheet {
-    data class Capture(val tab: CaptureTab = CaptureTab.Task, val projectId: String? = null, val date: LocalDate? = null, val areaId: String? = null) : Sheet
-    data class EditTask(val id: String) : Sheet
-    data class EditProject(val id: String) : Sheet
-    data class EditPractice(val id: String) : Sheet
-    data class EditEntry(val id: String) : Sheet
-    data class Area(val id: String?) : Sheet
+    @Serializable data class Capture(val tab: CaptureTab = CaptureTab.Task, val projectId: String? = null, @Serializable(LocalDateSerializer::class) val date: LocalDate? = null, val areaId: String? = null) : Sheet
+    @Serializable data class EditTask(val id: String) : Sheet
+    @Serializable data class EditProject(val id: String) : Sheet
+    @Serializable data class EditPractice(val id: String) : Sheet
+    @Serializable data class EditEntry(val id: String) : Sheet
+    @Serializable data class Area(val id: String?) : Sheet
     /** Depois de concluir: o que foi feito, como no diário. */
-    data class Describe(val entryId: String) : Sheet
-    data class MissInfo(val id: String) : Sheet
+    @Serializable data class Describe(val entryId: String) : Sheet
+    @Serializable data class MissInfo(val id: String) : Sheet
     /** Registro em três estados de uma prática (num dia) ou de uma atividade (no seu dia). */
-    data class Mark(val practiceId: String? = null, val taskId: String? = null, val day: LocalDate? = null) : Sheet
-    data class Plant(val areaId: String) : Sheet
+    @Serializable data class Mark(val practiceId: String? = null, val taskId: String? = null, @Serializable(LocalDateSerializer::class) val day: LocalDate? = null) : Sheet
+    @Serializable data class Plant(val areaId: String) : Sheet
     /** Uma meta de um projeto (nova, com [goalId] nulo). */
-    data class Goal(val projectId: String, val goalId: String? = null) : Sheet
-    data object Guide : Sheet
+    @Serializable data class Goal(val projectId: String, val goalId: String? = null) : Sheet
+    @Serializable data object Guide : Sheet
     /** Como são calculadas as porcentagens (Ajustes › Sobre). */
-    data object Percent : Sheet
+    @Serializable data object Percent : Sheet
     /** Períodos de exceção (D-053). */
-    data object Respite : Sheet
+    @Serializable data object Respite : Sheet
 }
 
 enum class CaptureTab { Task, Practice, Note, Project }
@@ -65,9 +73,25 @@ fun EditorSheet(
     onDescribe: (String) -> Unit = {},
     onOpen: (Sheet) -> Unit = {},
 ) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val drafts = remember { mutableStateMapOf<String, Boolean>() }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Arrastar para baixo, tocar fora ou voltar não joga fora o que se escreveu sem perguntar.
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { v ->
+        val lose = v == SheetValue.Hidden && drafts.values.any { it }
+        if (lose) asking = true
+        !lose
+    })
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        containerColor = Meraki.colors.surface,
+        title = { Text(stringResource(R.string.draft_title), style = Meraki.type.title, color = Meraki.colors.ink) },
+        text = { Text(stringResource(R.string.draft_body), style = Meraki.type.support, color = Meraki.colors.ink2) },
+        confirmButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.draft_keep), color = Meraki.colors.ink) } },
+        dismissButton = { TextButton(onClick = { asking = false; onClose() }) { Text(stringResource(R.string.draft_discard), color = Meraki.colors.accent) } },
+    )
     ModalBottomSheet(
-        onDismissRequest = onClose,
+        onDismissRequest = { if (drafts.values.any { it }) { asking = true; scope.launch { state.show() } } else onClose() },
         sheetState = state,
         containerColor = Meraki.colors.surface,
         contentColor = Meraki.colors.ink,
@@ -81,7 +105,7 @@ fun EditorSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            when (sheet) {
+            CompositionLocalProvider(LocalDrafts provides drafts) { when (sheet) {
                 is Sheet.Capture -> CaptureContent(sheet, data, repo, today, onClose, onProjectCreated)
                 is Sheet.EditTask -> data.liveTasks.firstOrNull { it.id == sheet.id }?.let { task ->
                     Heading(stringResource(R.string.sheet_edit_task))
@@ -135,7 +159,7 @@ fun EditorSheet(
                 is Sheet.Plant -> data.area(sheet.areaId)?.let { area ->
                     PlantContent(area, data, today, repo, onClose, onEditArea = { onOpen(Sheet.Area(area.id)) })
                 }
-            }
+            } }
         }
     }
 }
@@ -166,7 +190,7 @@ private fun Heading(text: String) {
 
 @Composable
 private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiRepository, today: LocalDate, onClose: () -> Unit, onProjectCreated: (String) -> Unit) {
-    var tab by remember { mutableStateOf(sheet.tab) }
+    var tab by rememberSaveable { mutableStateOf(sheet.tab) }
     ChipRow {
         Chip(stringResource(R.string.capture_task), tab == CaptureTab.Task, { tab = CaptureTab.Task })
         Chip(stringResource(R.string.capture_practice), tab == CaptureTab.Practice, { tab = CaptureTab.Practice })
@@ -185,7 +209,8 @@ private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiR
         style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp),
     )
     Spacer(Modifier.height(4.dp))
-    when (tab) {
+    // trocar de aba para olhar e voltar não apaga o que já foi escrito
+    rememberSaveableStateHolder().SaveableStateProvider(tab.name) { when (tab) {
         CaptureTab.Task -> key("task") {
             TaskForm(data, null, sheet.projectId, sheet.date ?: today, today, { v ->
                 repo.saveTask(null) { it.fromForm(v) }
@@ -211,13 +236,14 @@ private fun CaptureContent(sheet: Sheet.Capture, data: MerakiData, repo: MerakiR
                 onProjectCreated(id)
             }, null)
         }
-    }
+    } }
 }
 
 @Composable
 private fun DescribeContent(entry: Entry, repo: MerakiRepository, onClose: () -> Unit) {
-    var note by remember { mutableStateOf(entry.note) }
-    var minutes by remember { mutableStateOf(entry.minutes?.toString() ?: "") }
+    var note by rememberSaveable { mutableStateOf(entry.note) }
+    var minutes by rememberSaveable { mutableStateOf(entry.minutes?.toString() ?: "") }
+    TrackChanges("describe", listOf(note, minutes))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).pixelPanel(Meraki.colors.brand, darken(Meraki.colors.brand, 0.3f), darken(Meraki.colors.brand, 0.45f), radius = 10.dp, depth = 3.dp), contentAlignment = Alignment.Center) {
             PixelIcon(PixelIcons.Check, Meraki.colors.onBrand, size = 20.dp)

@@ -7,6 +7,9 @@ import app.meraki.core.model.MerakiData
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
 
 /** Arquivo de backup: um JSON legível com cabeçalho e todo o conteúdo (D-006, revisada em D-013). */
@@ -44,11 +47,18 @@ object Backup {
     fun export(data: MerakiData, appVersion: String, now: Instant): String =
         pretty.encodeToString(BackupFile.serializer(), BackupFile(appVersion = appVersion, exportedAt = now, counts = counts(data), data = data))
 
+    private fun isNewer(text: String): Boolean = runCatching {
+        val root = MerakiJson.parseToJsonElement(text).jsonObject
+        root["format"]?.jsonPrimitive?.content == BackupFile.FORMAT &&
+            root["data"]!!.jsonObject["schemaVersion"]!!.jsonPrimitive.int > MerakiData.SCHEMA_VERSION
+    }.getOrDefault(false)
+
     fun parse(text: String): BackupResult {
         val backup = try {
             MerakiJson.decodeFromString(BackupFile.serializer(), text)
         } catch (e: Exception) {
-            return BackupResult.NotABackup
+            // Um backup de versão mais nova pode ter valores que esta ainda não conhece: dizer isso, e não que o arquivo é inválido.
+            return if (isNewer(text)) BackupResult.NewerVersion else BackupResult.NotABackup
         }
         if (backup.format != BackupFile.FORMAT) return BackupResult.NotABackup
         if (backup.data.schemaVersion > MerakiData.SCHEMA_VERSION) return BackupResult.NewerVersion

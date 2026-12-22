@@ -1,6 +1,7 @@
 package app.meraki.ui.journal
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,20 +22,26 @@ fun JournalScreen(data: MerakiData, today: LocalDate, onOpenEntry: (String) -> U
     val weekStart = data.weekStart(today)
     val week = data.liveEntries.filter { !it.day.isBefore(weekStart) && !it.day.isAfter(today) }
     val minutes = week.sumOf { it.minutes ?: 0 }
-    val found = remember(data, query) { data.liveEntries.filter { it.matches(query, data) } }
-    ScreenColumn {
-        ScreenTitle(stringResource(R.string.journal_title))
-        val summary = buildList {
-            add(plural(R.plurals.journal_week_entries, week.size, week.size))
-            if (minutes > 0) add(formatMinutes(minutes))
-        }.joinToString(" · ")
-        Text(summary, style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
-        if (data.liveEntries.isEmpty()) {
-            EmptyCard(stringResource(R.string.journal_empty_title), stringResource(R.string.journal_empty_body))
-        } else {
-            SearchField(query) { query = it }
-            if (found.isEmpty()) Text(stringResource(R.string.search_nothing), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
-            DiaryDays(found.take(if (query.isBlank()) 200 else 1000), data, today, showProject = true, onOpen = onOpenEntry)
+    val search = remember(data) { DiarySearch(data.liveEntries, data) }
+    val days = remember(search, query) { search.find(query).byDay() }
+    // só os dias à vista são montados: anos de registros aparecem inteiros, sem corte
+    ScreenList {
+        item {
+            ScreenTitle(stringResource(R.string.journal_title))
         }
+        item {
+            val summary = buildList {
+                add(plural(R.plurals.journal_week_entries, week.size, week.size))
+                if (minutes > 0) add(formatMinutes(minutes))
+            }.joinToString(" · ")
+            Text(summary, style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+        }
+        if (data.liveEntries.isEmpty()) {
+            item { EmptyCard(stringResource(R.string.journal_empty_title), stringResource(R.string.journal_empty_body)) }
+            return@ScreenList
+        }
+        item(key = "busca") { SearchField(query) { query = it } }
+        if (days.isEmpty()) item { Text(stringResource(R.string.search_nothing), style = Meraki.type.support, color = Meraki.colors.ink2, modifier = Modifier.padding(start = 4.dp)) }
+        items(days, key = { it.first.toString() }) { (day, list) -> DiaryDay(day, list, data, today, showProject = true, onOpen = onOpenEntry) }
     }
 }
