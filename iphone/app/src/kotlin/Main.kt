@@ -44,6 +44,7 @@ private fun abrir() {
     ProjectPalette.style = repo.data.value.settings.style.toUiStyle()
     Focus.settle(repo)
     repo.closeDays()
+    Navegador.aoVoltar { androidx.activity.compose.Voltar.voltar() }
     Navegador.pronto()
     ComposeViewport("app", { enableBrowserWindowInsets = true; fontFallbackUrl = "letras/reserva/" }) {
         val data by repo.data.collectAsState()

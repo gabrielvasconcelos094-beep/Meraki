@@ -1,81 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#FFEED6">
-<meta name="apple-mobile-web-app-title" content="Meraki teste">
-<title>Meraki teste</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icone-180.png">
-<style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #FFEED6; }
-#app { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); }
-#espera { position: fixed; inset: 0; display: grid; place-content: center; padding: 32px; text-align: center; font: 17px/1.5 system-ui, sans-serif; color: #2B1B27; }
-.campo { box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 12px 16px; border: 0; border-bottom: 1px solid #2B1B27; border-radius: 8px 8px 0 0; background: #E6E0E9; color: #2B1B27; font: 17px/1.5 system-ui, sans-serif; resize: none; }
-</style>
-</head>
-<body>
-<div id="app"></div>
-<div id="espera" role="status">Abrindo…</div>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><title>Teste encerrado</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FFEED6;color:#2B1B27;font:18px/1.5 system-ui,sans-serif}main{max-width:26em;padding:40px 28px}h1{font-size:28px;margin:0 0 12px}a{color:#0B6B4F;font-weight:600}</style></head>
+<body><main><h1>O teste acabou</h1><p>Obrigado! Pode apagar este ícone. O Meraki completo está pronto:</p><p><a href="../">Abrir o Meraki</a></p><p>Abra o endereço no Safari e instale de lá: <b>gabrielvasconcelos094-beep.github.io/Meraki/</b></p></main>
 <script>
-(function () {
-  var espera = document.getElementById('espera');
-  function erro(t) { espera.style.display = 'grid'; espera.textContent = t; }
-  var M = window.MerakiTeste = { tipo: '', itens: '[]', aberturas: 0, persistente: 'não sei', soleitura: false };
-
-  // Banco só deste teste (os sites da conta dividem o mesmo armazenamento).
-  function banco() {
-    return new Promise(function (ok, ruim) {
-      var p = indexedDB.open('meraki-teste-dados', 1);
-      p.onupgradeneeded = function () { p.result.createObjectStore('caixa'); };
-      p.onsuccess = function () { ok(p.result); };
-      p.onerror = function () { ruim(p.error); };
-    });
-  }
-  function ler(db, k) { return new Promise(function (ok, ruim) { var r = db.transaction('caixa').objectStore('caixa').get(k); r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ruim(r.error); }; }); }
-  function gravar(db, k, v) { return new Promise(function (ok, ruim) { var t = db.transaction('caixa', 'readwrite'); t.objectStore('caixa').put(v, k); t.oncomplete = function () { ok(); }; t.onerror = t.onabort = function () { ruim(t.error); }; }); }
-
-  M.instalado = function () { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; };
-  M.pronto = function () { espera.style.display = 'none'; };
-  var campos = {};
-  M.campo = function (id, rotulo, linhas) {
-    var c = campos[id] = document.createElement(linhas ? 'textarea' : 'input');
-    c.placeholder = rotulo; c.setAttribute('aria-label', rotulo); c.className = 'campo';
-    return c;
-  };
-  M.valor = function (id) { return campos[id] ? campos[id].value : ''; };
-  M.limpar = function (id) { if (campos[id]) { campos[id].value = ''; campos[id].blur(); } };
-
-  // Só uma janela grava por vez: a trava dura enquanto a página estiver aberta.
-  function trava() {
-    if (!navigator.locks) return Promise.resolve(true);
-    return new Promise(function (ok) { navigator.locks.request('meraki-teste-escrita', { ifAvailable: true }, function (l) { ok(!!l); return l ? new Promise(function () {}) : undefined; }); });
-  }
-
-  // A versão rápida, se o aparelho entender o arquivo dela; senão, a compatível.
-  function escolher() {
-    if (/[?&]tipo=js/.test(location.search)) return Promise.resolve('js');
-    return fetch('wasmJs/5517cecd9bbd531a5177.wasm').then(function (r) { if (!r.ok) throw Error('rede'); return r.arrayBuffer(); }).then(function (b) { return WebAssembly.validate(b) ? 'wasmJs' : 'js'; });
-  }
-
-  Promise.all([banco(), trava(), escolher()]).then(function (r) {
-    var db = r[0]; M.soleitura = !r[1]; M.tipo = r[2];
-    M.gravar = function (v, fim) { if (M.soleitura) { fim('aberto em outra janela'); return; } gravar(db, 'itens', v).then(function () { fim(''); }, function (e) { fim('não gravou: ' + (e && e.name)); }); };
-    return Promise.all([ler(db, 'itens'), ler(db, 'aberturas')]).then(function (v) {
-      M.itens = v[0] || '[]'; M.aberturas = (v[1] || 0) + (M.soleitura ? 0 : 1);
-      return M.soleitura ? null : gravar(db, 'aberturas', M.aberturas);
-    });
-  }).then(function () {
-    return navigator.storage && navigator.storage.persist ? navigator.storage.persist().then(function (s) { M.persistente = s ? 'sim' : 'não'; }, function () {}) : null;
-  }).then(function () {
-    var s = document.createElement('script'); s.src = M.tipo + '/app.js';
-    s.onerror = function () { erro('Não consegui abrir. Confira a internet e tente de novo.'); };
-    document.body.appendChild(s);
-    if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js?tipo=' + M.tipo, { scope: './' }).catch(function () {});
-  }).catch(function (e) { erro('Não consegui abrir (' + (e && (e.name + ' ' + e.message)) + ').'); });
-})();
-</script>
-</body>
-</html>
+// Limpa só o que o teste guardou (prefixo meraki-teste-).
+if (navigator.serviceWorker) navigator.serviceWorker.getRegistration('./').then(function (r) { if (r && /\/teste\/$/.test(r.scope)) r.update().catch(function () {}); });
+if (window.indexedDB) indexedDB.deleteDatabase('meraki-teste-dados');
+</script></body></html>

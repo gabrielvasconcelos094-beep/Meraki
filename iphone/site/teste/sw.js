@@ -1,20 +1,7 @@
-// Tudo aqui é só desta pasta. Os outros sites da conta dividem o mesmo armazenamento:
-// nunca apagar um cache que não comece com PREFIXO.
-const PREFIXO = 'meraki-teste-';
-const TIPO = new URL(self.location.href).searchParams.get('tipo') === 'js' ? 'js' : 'wasmJs';
-const CACHE = PREFIXO + '993ec218ff9c' + '-' + TIPO;
-const ARQUIVOS = ["./", "icone-180.png", "icone-192.png", "icone-512.png", "letras/figtree_400.ttf", "letras/figtree_500.ttf", "letras/figtree_600.ttf", "letras/figtree_700.ttf", "letras/fraunces_500.ttf", "letras/fraunces_600.ttf", "letras/jersey15.ttf", "manifest.webmanifest"].concat(TIPO === 'js' ? ["js/6c56c39d16176f79727d.wasm", "js/app.js"] : ["wasmJs/5517cecd9bbd531a5177.wasm", "wasmJs/6c56c39d16176f79727d.wasm", "wasmJs/app.js"]);
-
-self.addEventListener('install', (e) => {
-  // 'reload' fura o cache do navegador, para não guardar arquivo da versão anterior.
-  // Sem skipWaiting: a versão nova só entra quando a antiga estiver fechada.
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS.map((u) => new Request(u, { cache: 'reload' })))));
-});
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIXO) && k !== CACHE).map((k) => caches.delete(k)))));
-});
-self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return;
-  const alvo = e.request.mode === 'navigate' ? './' : e.request;
-  e.respondWith(caches.open(CACHE).then((c) => c.match(alvo, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
-});
+// O teste acabou: este arquivo substitui o antigo, apaga só o que era do teste e se desliga.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('meraki-teste-')) await caches.delete(k);
+  await self.registration.unregister();
+  for (const c of await self.clients.matchAll({ type: 'window' })) if (new URL(c.url).pathname.includes('/teste/')) c.navigate(c.url).catch(() => {});
+})()));

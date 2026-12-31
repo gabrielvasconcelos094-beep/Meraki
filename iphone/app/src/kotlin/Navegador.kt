@@ -10,6 +10,8 @@ private fun baixarJs(nome: String, pronto: (Int, (Int) -> Int) -> Unit, falhou: 
 private fun prontoJs(): Unit = js("window.MerakiApp.pronto()")
 private fun fundoJs(cor: String): Unit = js("window.MerakiApp.fundo(cor)")
 
+private fun voltarJs(f: () -> Unit): Unit = js("{ window.MerakiApp.aoVoltar = f; }")
+
 /** A ponte com a página (index.html). */
 object Navegador {
     /** Entrega um arquivo pela folha de compartilhamento. [fim] recebe "ok", "cancelado" ou "erro". */
@@ -22,6 +24,7 @@ object Navegador {
     fun escolherArquivo(fim: (String) -> Unit) = escolherJs(fim)
     /** Um arquivo do próprio pacote. */
     fun baixar(nome: String, falhou: () -> Unit = {}, pronto: (ByteArray) -> Unit) = baixarJs(nome, { n, ler -> pronto(ByteArray(n) { ler(it).toByte() }) }, falhou)
+    fun aoVoltar(f: () -> Unit) = voltarJs(f)
     fun pronto() = prontoJs()
     fun fundo(cor: String) = fundoJs(cor)
 }

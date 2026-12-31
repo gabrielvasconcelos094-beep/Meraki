@@ -549,3 +549,10 @@ Pedido: deixar o app mais intuitivo, sem retirar nem empobrecer funções. Só m
 - Mostra o que tem horário, com a duração e uma linha em "agora". O que não tem hora continua nas listas de baixo.
 - Metas com número aceitam o valor exato (a página em que se está), além do + e do −.
 - Com letra grande no Android, o menu, os sete dias e a grade de horas têm um limite de aumento, porque a largura deles é fixa. O resto acompanha.
+
+## D-066 · Versão para iPhone 🟡 (pedida pelo usuário; detalhes propostos)
+
+- Aplicativo web instalável (PWA) no GitHub Pages, em `iphone/`, compilado do mesmo código do Android por um script que só mexe numa cópia. O Android não muda.
+- Dados só no aparelho, com o mesmo arquivo de backup do Android.
+- Fora, por limite do iPhone: widget, lembretes, Não Perturbe e vibração. O ambiente sonoro fica fora até se confirmar o direito de distribuir os sons.
+- Publicação só do pacote pronto, acionada à mão. Diferenças e regras em `iphone/LEIA-ME.md`.

@@ -39,6 +39,7 @@ class LocalDate private constructor(val year: Int, val monthValue: Int, val dayO
         return LocalDate(y, m, minOf(dayOfMonth, LocalDate(y, m, 1).lengthOfMonth())) }
     fun minusMonths(n: Long) = plusMonths(-n)
     fun plusYears(n: Long) = plusMonths(n * 12)
+    fun minusYears(n: Long) = plusMonths(-n * 12)
     fun withDayOfMonth(d: Int) = of(year, monthValue, d)
     fun with(d: DayOfWeek) = plusDays((d.ordinal - dayOfWeek.ordinal).toLong())
     fun atTime(h: Int, m: Int) = LocalDateTime(this, LocalTime.of(h, m))
@@ -75,9 +76,13 @@ data class LocalDateTime(private val d: LocalDate, private val t: LocalTime) : C
     fun toInstant(z: ZoneOffset) = noFuso(this, z).toInstant()
     fun plusMinutes(n: Long): LocalDateTime { val s = d.toEpochDay() * 86400 + t.toSecondOfDay() + n * 60; return LocalDateTime(LocalDate.ofEpochDay(s.floorDiv(86400L)), LocalTime.ofSecond(s.mod(86400L).toInt(), t.nano)) }
     fun minusMinutes(n: Long) = plusMinutes(-n)
+    fun plusHours(n: Long) = plusMinutes(n * 60)
+    fun minusHours(n: Long) = plusMinutes(-n * 60)
     fun isBefore(o: LocalDateTime) = compareTo(o) < 0
     fun isAfter(o: LocalDateTime) = compareTo(o) > 0
     override fun compareTo(other: LocalDateTime) = d.compareTo(other.d).let { if (it != 0) it else t.compareTo(other.t) }
+    override fun toString() = "${d}T$t"
+    companion object { fun parse(s: String): LocalDateTime { val (a, b) = s.split('T'); val h = b.split(':'); return LocalDateTime(LocalDate.parse(a), LocalTime.of(h[0].toInt(), h[1].toInt())) } }
 }
 /** Hora local com fuso. No salto do horário de verão a hora anda para a frente; na repetida vale a primeira: como no Java. */
 class ZonedDateTime internal constructor(private val l: LocalDateTime, private val z: ZoneId, private val desvio: Int) {

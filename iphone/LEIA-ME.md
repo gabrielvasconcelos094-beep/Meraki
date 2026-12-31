@@ -1,17 +1,36 @@
 # Meraki no iPhone
 
 Versão web (PWA) do app, separada do Android: nada daqui altera `app/`, `core/` ou `designsystem/`.
+Endereço: <https://gabrielvasconcelos094-beep.github.io/Meraki/>
 
-- `site/`: o pacote pronto, publicado como está por `.github/workflows/iphone.yml` (por enquanto, só acionado à mão).
-- `teste/`: a página que descobre, num iPhone de verdade, o que não dá para provar no computador. `teste/montar.sh` copia o código do Android para `teste/build/`, junta as peças da web e refaz `site/teste/`.
+- `app/`: o que o iPhone faz de outro jeito, e o script que junta isso com o código do Android.
+  - `montar.py`: copia o código do Android para `app/build/obra/`, aplica as trocas na cópia, compila e refaz `site/`.
+  - `trocas.py`: cada troca. Se o trecho do Android mudou, `montar.py` para e diz qual foi; confira, ajuste a troca e rode `montar.py --aceitar`.
+  - `provas.py`: roda os testes do modelo do Android sobre as peças da web (depois de `montar.py`).
+  - `src/kotlin/`: datas, desenho, dados, foco, campo de texto e ponte com o navegador. `src/resources/`: página, service worker, ícones. `src/letras/`: emojis e símbolos (Noto, licença OFL).
+- `site/`: o pacote pronto e testado, publicado como está por `.github/workflows/iphone.yml`. `site/teste/` é só o aviso de que o teste acabou.
+
+## Atualizar
+
+1. `python3 iphone/app/montar.py` (precisa de JDK 21; 4 minutos) e `python3 iphone/app/provas.py`.
+2. Testar com dados inventados: abrir, anotar, fechar, abrir sem internet, exportar, restaurar e instalar por cima da versão anterior.
+3. Commitar `iphone/` e acionar à mão a ação "iPhone" no GitHub.
+4. No iPhone, a versão nova baixa numa abertura e entra na seguinte. Os dados não são tocados.
 
 ## Regras
 
-- O endereço não pode mudar depois do primeiro uso real: os dados ficam presos a ele. Não renomear o repositório, não trocar de dono, não torná-lo particular.
-- Outros sites da conta dividem o mesmo armazenamento. Bancos, caches, travas e chaves daqui começam com `meraki-teste-` (o app usará outro prefixo próprio). Nunca apagar o que não tiver o prefixo.
-- Sem `skipWaiting`: a versão nova baixa numa abertura e entra na seguinte.
+- O endereço não pode mudar: os dados ficam presos a ele. Não renomear o repositório, não trocar de dono, não torná-lo particular.
+- Outros sites da conta dividem o mesmo armazenamento. Banco, caches, trava e chaves daqui começam com `meraki-app-`. Nunca apagar nem limpar o que não tiver o prefixo.
+- Sem `skipWaiting`: arquivos de versões diferentes nunca se misturam.
+- Nada vem de fora do pacote. As letras de reserva do Compose viriam do Google; `fontFallbackUrl` aponta para `letras/reserva/`.
+- Uma janela por vez grava; a segunda espera.
 
-## O que os testes mostraram
+## O que muda em relação ao Android
 
-- No motor do Safari (WebKitGTK 2.52), o campo de texto do Compose embaralha as letras ao digitar rápido; o campo nativo do navegador, não. O app completo deve usar campos nativos.
-- O arquivo de dados gerado na web é idêntico ao do Android para os mesmos dados.
+- Não há: widget, lembretes, ambiente sonoro, Não Perturbe, vibração. Lembretes de um backup do Android continuam guardados nos dados e voltam com ele.
+- Foco: o tempo conta com o app fechado e é registrado na volta, mas não há aviso com a tela bloqueada.
+- Backup, PDF e imagem do jardim saem pela folha de compartilhamento. O arquivo de backup é o mesmo do Android, nos dois sentidos. O PDF é uma imagem: o texto não é selecionável.
+- Texto: campo do próprio navegador sobre o campo ativo (o do Compose embaralha as letras no motor do Safari).
+- Voltar: arrastar da borda esquerda, ou o botão da tela.
+- "Sobre" não mostra nome nem e-mail do criador, porque o site é público.
+- Há duas compilações: a rápida (Wasm GC, iOS 18.2+) e a compatível (JavaScript). A página escolhe.

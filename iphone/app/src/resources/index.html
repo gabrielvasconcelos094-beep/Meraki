@@ -171,6 +171,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   addEventListener('pointerdown', function () { pediu = false; }, true);
   addEventListener('pointerup', function (e) { if (campo && e.target !== campo) setTimeout(function () { if (!pediu) sair(); }, 0); }, true);
 
+  // voltar: arrastar da borda esquerda para a direita, como nos outros apps do iPhone
+  var borda = null;
+  addEventListener('pointerdown', function (e) { borda = e.isPrimary && e.clientX < 28 && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null; }, true);
+  addEventListener('pointerup', function (e) { var b = borda; borda = null; if (b && e.clientX - b.x > 70 && e.clientX - b.x > 2 * Math.abs(e.clientY - b.y) && M.aoVoltar) M.aoVoltar(); }, true);
+  addEventListener('pointercancel', function () { borda = null; }, true);
+
   // o Compose só se considera "de volta" com o foco da janela, que o iPhone nem sempre avisa
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(function () { dispatchEvent(new Event('focus')); ajustar(); }, 0); });
 
