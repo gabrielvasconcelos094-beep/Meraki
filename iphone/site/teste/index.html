@@ -38,14 +38,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #FFEED6; }
   function gravar(db, k, v) { return new Promise(function (ok, ruim) { var t = db.transaction('caixa', 'readwrite'); t.objectStore('caixa').put(v, k); t.oncomplete = function () { ok(); }; t.onerror = t.onabort = function () { ruim(t.error); }; }); }
 
   M.instalado = function () { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; };
-  M.offline = function () { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); };
   M.pronto = function () { espera.style.display = 'none'; };
-  M.compartilhar = function (nome, texto, fim) {
-    var f = new File([texto], nome, { type: 'text/plain' });
-    if (!navigator.canShare || !navigator.canShare({ files: [f] })) { fim('este navegador não compartilha arquivos'); return; }
-    navigator.share({ files: [f] }).then(function () { fim('funcionou'); }, function (e) { fim(e.name === 'AbortError' ? 'abriu e foi fechado' : 'falhou: ' + e.name); });
-  };
-
   var campos = {};
   M.campo = function (id, rotulo, linhas) {
     var c = campos[id] = document.createElement(linhas ? 'textarea' : 'input');
@@ -64,7 +57,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #FFEED6; }
   // A versão rápida, se o aparelho entender o arquivo dela; senão, a compatível.
   function escolher() {
     if (/[?&]tipo=js/.test(location.search)) return Promise.resolve('js');
-    return fetch('wasmJs/84c40a3036b4b9b3bfd7.wasm').then(function (r) { if (!r.ok) throw Error('rede'); return r.arrayBuffer(); }).then(function (b) { return WebAssembly.validate(b) ? 'wasmJs' : 'js'; });
+    return fetch('wasmJs/3fa715fce50e8a65fb73.wasm').then(function (r) { if (!r.ok) throw Error('rede'); return r.arrayBuffer(); }).then(function (b) { return WebAssembly.validate(b) ? 'wasmJs' : 'js'; });
   }
 
   Promise.all([banco(), trava(), escolher()]).then(function (r) {

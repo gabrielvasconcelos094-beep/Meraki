@@ -34,15 +34,9 @@ import kotlinx.serialization.json.Json
 private fun baixar(nome: String, pronto: (Int, (Int) -> Int) -> Unit): Unit =
     js("fetch(nome).then(function(r){return r.arrayBuffer()}).then(function(b){var a=new Int8Array(b);pronto(a.length,function(i){return a[i]})})")
 private fun guardados(): String = js("window.MerakiTeste.itens")
-private fun aberturas(): Int = js("window.MerakiTeste.aberturas")
-private fun tipo(): String = js("window.MerakiTeste.tipo")
-private fun persistente(): String = js("window.MerakiTeste.persistente")
 private fun soLeitura(): Boolean = js("window.MerakiTeste.soleitura")
 private fun instalado(): Boolean = js("window.MerakiTeste.instalado()")
-private fun offline(): Boolean = js("window.MerakiTeste.offline()")
 private fun gravar(texto: String, fim: (String) -> Unit): Unit = js("window.MerakiTeste.gravar(texto, fim)")
-private fun compartilhar(nome: String, texto: String, fim: (String) -> Unit): Unit = js("window.MerakiTeste.compartilhar(nome, texto, fim)")
-private fun aparelho(): String = js("navigator.userAgent")
 private fun campo(id: String, rotulo: String, linhas: Boolean): HTMLElement = js("window.MerakiTeste.campo(id, rotulo, linhas)")
 private fun valor(id: String): String = js("window.MerakiTeste.valor(id)")
 private fun limpar(id: String): Unit = js("window.MerakiTeste.limpar(id)")
@@ -68,11 +62,8 @@ private fun abrir() {
 @Composable
 private fun Tela(jardim: Garden) {
     val itens = remember { mutableStateListOf<String>().apply { addAll(Json.decodeFromString(lista, guardados())) } }
-    var nome by remember { mutableStateOf("") }
-    var nota by remember { mutableStateOf("") }
     var aviso by remember { mutableStateOf("") }
-    var desvio by remember { mutableStateOf("ainda não tocou") }
-    var envio by remember { mutableStateOf("ainda não testou") }
+    var desvio by remember { mutableStateOf("") }
     fun guardar() = gravar(Json.encodeToString(lista, itens.toList())) { aviso = if (it.isEmpty()) "Guardado." else it }
 
     Column(
@@ -80,42 +71,22 @@ private fun Tela(jardim: Garden) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Teste do Meraki", style = Meraki.type.display, color = Meraki.colors.ink)
-        Texto("Isto é só um teste: não anote nada de verdade. Leva uns dois minutos.")
+        Texto("São só dois passos. É um teste: não anote nada de verdade.")
         if (!instalado()) Texto("Antes de começar: toque em Compartilhar, depois em Adicionar à Tela de Início, e abra pelo ícone.")
         if (soLeitura()) Texto("O teste está aberto em outra janela. Feche a outra para poder guardar.")
         Jardim(jardim)
 
         Titulo("1. Escreva e guarde")
-        Texto("Escreva uma frase com acento nos dois campos, sem pressa e depois rápido. Toque em Guardar após cada um.")
-        Campo(nome, "Campo A") { nome = it }
-        Botao("Guardar A") { if (nome.isNotBlank()) { itens.add(0, "A: " + nome.trim()); nome = ""; guardar() } }
-        CampoNativo("b", "Campo B", 52)
-        Botao("Guardar B") { val t = valor("b"); if (t.isNotBlank()) { itens.add(0, "B: " + t.trim()); limpar("b"); guardar() } }
+        Texto("Escreva uma frase com acento e toque em Guardar.")
+        CampoNativo("b", "Sua frase", 52)
+        Botao("Guardar") { val t = valor("b"); if (t.isNotBlank()) { itens.add(0, t.trim()); limpar("b"); guardar() } }
         if (aviso.isNotEmpty()) Texto(aviso)
         itens.take(8).forEach { Texto("• $it") }
 
         Titulo("2. Toque no centro do círculo")
         Alvo { desvio = it }
-        Texto("Distância: $desvio")
+        if (desvio.isNotEmpty()) Texto(desvio)
 
-        Titulo("3. Abra a folha de compartilhar")
-        Botao("Compartilhar um arquivo") { compartilhar("meraki-teste.txt", itens.joinToString("\n").ifEmpty { "teste" }) { envio = it } }
-        Texto("Resultado: $envio")
-
-        Titulo("4. Escreva aqui embaixo")
-        Texto("Cada campo precisa continuar visível com o teclado aberto. Feche o teclado e veja se a tela volta ao lugar.")
-        Campo(nota, "Campo A", linhas = 3) { nota = it }
-        CampoNativo("c", "Campo B", 110)
-
-        Titulo("5. Feche e abra de novo")
-        Texto("Feche o app por completo, ligue o modo avião e abra pelo ícone. As frases do passo 1 precisam continuar lá.")
-
-        Titulo("6. Mande uma foto desta parte")
-        Texto(
-            "Aberturas: ${aberturas()}\nFrases guardadas: ${itens.size}\nPelo ícone: ${if (instalado()) "sim" else "não"}\n" +
-                "Pronto para abrir sem internet: ${if (offline()) "sim" else "ainda não"}\nArmazenamento protegido: ${persistente()}\n" +
-                "Versão: ${if (tipo() == "js") "compatível" else "rápida"}\nDistância do toque: $desvio\nCompartilhar: $envio\n${aparelho()}",
-        )
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -123,8 +94,6 @@ private fun Tela(jardim: Garden) {
 @Composable private fun Titulo(t: String) = Text(t, style = Meraki.type.title, color = Meraki.colors.ink, modifier = Modifier.padding(top = 10.dp))
 @Composable private fun Texto(t: String) = Text(t, style = Meraki.type.body, color = Meraki.colors.ink)
 @Composable private fun Botao(t: String, acao: () -> Unit) = Button(acao, Modifier.heightIn(min = 48.dp)) { Text(t, style = Meraki.type.bodyStrong, color = Meraki.colors.ground) }
-@Composable private fun Campo(v: String, rotulo: String, linhas: Int = 1, muda: (String) -> Unit) =
-    TextField(v, muda, Modifier.fillMaxWidth(), label = { Text(rotulo) }, singleLine = linhas == 1, minLines = linhas, textStyle = Meraki.type.body.copy(fontSize = 17.sp))
 
 /** O campo de texto do próprio navegador, posto por cima do desenho. */
 @Composable private fun CampoNativo(id: String, rotulo: String, altura: Int) =
@@ -140,7 +109,7 @@ private fun Alvo(tocou: (String) -> Unit) {
             detectTapGestures { p ->
                 ponto = p
                 val x = ((p.x - size.width / 2f) / d).roundToInt(); val y = ((p.y - size.height / 2f) / d).roundToInt()
-                tocou("$x para o lado, $y para baixo")
+                tocou(if (x * x + y * y <= 26 * 26) "Deu certo: o toque caiu no círculo." else "O toque caiu fora do círculo. Tente de novo; se repetir, avise.")
             }
         },
     ) {

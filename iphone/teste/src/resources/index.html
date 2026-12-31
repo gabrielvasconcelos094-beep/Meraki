@@ -38,14 +38,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #FFEED6; }
   function gravar(db, k, v) { return new Promise(function (ok, ruim) { var t = db.transaction('caixa', 'readwrite'); t.objectStore('caixa').put(v, k); t.oncomplete = function () { ok(); }; t.onerror = t.onabort = function () { ruim(t.error); }; }); }
 
   M.instalado = function () { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; };
-  M.offline = function () { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); };
   M.pronto = function () { espera.style.display = 'none'; };
-  M.compartilhar = function (nome, texto, fim) {
-    var f = new File([texto], nome, { type: 'text/plain' });
-    if (!navigator.canShare || !navigator.canShare({ files: [f] })) { fim('este navegador não compartilha arquivos'); return; }
-    navigator.share({ files: [f] }).then(function () { fim('funcionou'); }, function (e) { fim(e.name === 'AbortError' ? 'abriu e foi fechado' : 'falhou: ' + e.name); });
-  };
-
   var campos = {};
   M.campo = function (id, rotulo, linhas) {
     var c = campos[id] = document.createElement(linhas ? 'textarea' : 'input');
