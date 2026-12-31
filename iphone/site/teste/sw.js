@@ -2,8 +2,8 @@
 // nunca apagar um cache que não comece com PREFIXO.
 const PREFIXO = 'meraki-teste-';
 const TIPO = new URL(self.location.href).searchParams.get('tipo') === 'js' ? 'js' : 'wasmJs';
-const CACHE = PREFIXO + '00b180e96a9d' + '-' + TIPO;
-const ARQUIVOS = ["./", "icone-180.png", "icone-192.png", "icone-512.png", "letras/figtree_400.ttf", "letras/figtree_500.ttf", "letras/figtree_600.ttf", "letras/figtree_700.ttf", "letras/fraunces_500.ttf", "letras/fraunces_600.ttf", "letras/jersey15.ttf", "manifest.webmanifest"].concat(TIPO === 'js' ? ["js/6c56c39d16176f79727d.wasm", "js/app.js"] : ["wasmJs/3fa715fce50e8a65fb73.wasm", "wasmJs/6c56c39d16176f79727d.wasm", "wasmJs/app.js"]);
+const CACHE = PREFIXO + '993ec218ff9c' + '-' + TIPO;
+const ARQUIVOS = ["./", "icone-180.png", "icone-192.png", "icone-512.png", "letras/figtree_400.ttf", "letras/figtree_500.ttf", "letras/figtree_600.ttf", "letras/figtree_700.ttf", "letras/fraunces_500.ttf", "letras/fraunces_600.ttf", "letras/jersey15.ttf", "manifest.webmanifest"].concat(TIPO === 'js' ? ["js/6c56c39d16176f79727d.wasm", "js/app.js"] : ["wasmJs/5517cecd9bbd531a5177.wasm", "wasmJs/6c56c39d16176f79727d.wasm", "wasmJs/app.js"]);
 
 self.addEventListener('install', (e) => {
   // 'reload' fura o cache do navegador, para não guardar arquivo da versão anterior.

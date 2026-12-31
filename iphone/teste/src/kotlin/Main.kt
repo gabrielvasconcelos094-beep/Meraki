@@ -40,6 +40,8 @@ private fun gravar(texto: String, fim: (String) -> Unit): Unit = js("window.Mera
 private fun campo(id: String, rotulo: String, linhas: Boolean): HTMLElement = js("window.MerakiTeste.campo(id, rotulo, linhas)")
 private fun valor(id: String): String = js("window.MerakiTeste.valor(id)")
 private fun limpar(id: String): Unit = js("window.MerakiTeste.limpar(id)")
+private fun podeAvisar(): Boolean = js("!!navigator.share")
+private fun avisar(texto: String): Unit = js("{ navigator.share({ text: texto }).catch(function () {}) }")
 private fun pronto(): Unit = js("window.MerakiTeste.pronto()")
 
 private val lista = ListSerializer(String.serializer())
@@ -64,7 +66,14 @@ private fun Tela(jardim: Garden) {
     val itens = remember { mutableStateListOf<String>().apply { addAll(Json.decodeFromString(lista, guardados())) } }
     var aviso by remember { mutableStateOf("") }
     var desvio by remember { mutableStateOf("") }
-    fun guardar() = gravar(Json.encodeToString(lista, itens.toList())) { aviso = if (it.isEmpty()) "Guardado." else it }
+    var escreveu by remember { mutableStateOf(false) }
+    var falta by remember { mutableStateOf("") }
+    var fim by remember { mutableStateOf(false) }
+    if (fim) {
+        Fim(desvio == CERTO) { fim = false; escreveu = false; desvio = ""; aviso = ""; falta = "" }
+        return
+    }
+    fun guardar() = gravar(Json.encodeToString(lista, itens.toList())) { if (it.isEmpty()) { escreveu = true; falta = "" }; aviso = if (it.isEmpty()) "Guardado." else it }
 
     Column(
         Modifier.fillMaxSize().background(Meraki.colors.ground).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -84,11 +93,35 @@ private fun Tela(jardim: Garden) {
         itens.take(8).forEach { Texto("• $it") }
 
         Titulo("2. Toque no centro do círculo")
-        Alvo { desvio = it }
+        Alvo { desvio = it; falta = "" }
         if (desvio.isNotEmpty()) Texto(desvio)
 
+        Spacer(Modifier.height(6.dp))
+        Botao("Concluir teste") {
+            falta = when { !escreveu -> "Falta o passo 1: escreva uma frase e toque em Guardar."; desvio.isEmpty() -> "Falta o passo 2: toque no centro do círculo."; else -> "" }
+            fim = falta.isEmpty()
+        }
+        if (falta.isNotEmpty()) Texto(falta)
         Spacer(Modifier.height(24.dp))
     }
+}
+
+private const val CERTO = "Deu certo: o toque caiu no círculo."
+
+@Composable
+private fun Fim(toqueCerto: Boolean, deNovo: () -> Unit) = Column(
+    Modifier.fillMaxSize().background(Meraki.colors.ground).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 48.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
+) {
+    Text("Teste concluído", style = Meraki.type.display, color = Meraki.colors.ink)
+    Texto("Escrever e guardar: funcionou.")
+    Texto(if (toqueCerto) "Toque na tela: funcionou." else "Toque na tela: caiu fora do lugar.")
+    if (podeAvisar()) {
+        Texto("Se quiser, avise quem te pediu o teste.")
+        Botao("Enviar resultado") { avisar("Terminei o teste do Meraki. Escrever e guardar: funcionou. Toque na tela: " + if (toqueCerto) "funcionou." else "caiu fora do lugar.") }
+    }
+    Texto("Valeu pela ajuda! Já pode fechar e apagar o ícone.")
+    TextButton(deNovo, Modifier.heightIn(min = 48.dp)) { Text("Fazer de novo", style = Meraki.type.bodyStrong, color = Meraki.colors.ink) }
 }
 
 @Composable private fun Titulo(t: String) = Text(t, style = Meraki.type.title, color = Meraki.colors.ink, modifier = Modifier.padding(top = 10.dp))
@@ -109,7 +142,7 @@ private fun Alvo(tocou: (String) -> Unit) {
             detectTapGestures { p ->
                 ponto = p
                 val x = ((p.x - size.width / 2f) / d).roundToInt(); val y = ((p.y - size.height / 2f) / d).roundToInt()
-                tocou(if (x * x + y * y <= 26 * 26) "Deu certo: o toque caiu no círculo." else "O toque caiu fora do círculo. Tente de novo; se repetir, avise.")
+                tocou(if (x * x + y * y <= 26 * 26) CERTO else "O toque caiu fora do círculo. Tente de novo; se repetir, avise.")
             }
         },
     ) {
