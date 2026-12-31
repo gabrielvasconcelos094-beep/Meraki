@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFEED6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meraki">
+<meta name="format-detection" content="telephone=no">
+<title>Meraki</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<style>
+@font-face { font-family: MkFigtree; font-weight: 400; src: url(letras/figtree_400.ttf); }
+@font-face { font-family: MkFigtree; font-weight: 500; src: url(letras/figtree_500.ttf); }
+@font-face { font-family: MkFigtree; font-weight: 600; src: url(letras/figtree_600.ttf); }
+@font-face { font-family: MkFigtree; font-weight: 700; src: url(letras/figtree_700.ttf); }
+@font-face { font-family: MkFraunces; font-weight: 500; src: url(letras/fraunces_500.ttf); }
+@font-face { font-family: MkFraunces; font-weight: 600 700; src: url(letras/fraunces_600.ttf); }
+@font-face { font-family: MkJersey; font-weight: 400 700; src: url(letras/jersey15.ttf); }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #FFEED6; -webkit-text-size-adjust: 100%; }
+#palco { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+#app { width: 100%; height: 100%; }
+.campo { position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; outline: 0; border-radius: 0; background: transparent; resize: none; overflow: hidden; -webkit-appearance: none; appearance: none; display: none; }
+.campo::placeholder { color: var(--dica); opacity: 1; }
+#recado { position: fixed; inset: 0; z-index: 5; overflow: auto; background: #FFEED6; color: #2B1B27; font: 17px/1.5 MkFigtree, system-ui, sans-serif; }
+#recado > div { box-sizing: border-box; max-width: 30em; min-height: 100%; margin: 0 auto; padding: calc(40px + env(safe-area-inset-top)) 28px calc(40px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+#recado h1 { font: 600 30px/1.2 MkFraunces, serif; margin: 0; }
+#recado p, #recado ol { margin: 0; } #recado ol { padding-left: 1.3em; } #recado li { margin: 8px 0; }
+.botao { font: 600 17px/1.3 MkFigtree, system-ui, sans-serif; min-height: 48px; padding: 10px 22px; border: 0; border-radius: 24px; background: #2B1B27; color: #FFEED6; }
+.botao.leve { background: transparent; color: inherit; }
+#aviso { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 4; max-width: 84%; padding: 12px 18px; border-radius: 14px; background: #2B1B27; color: #FFEED6; font: 15px/1.4 MkFigtree, system-ui, sans-serif; display: none; }
+#entrega { position: fixed; inset: 0; z-index: 6; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; }
+#entrega > div { background: #FFF9EF; color: #2B1B27; border-radius: 22px; padding: 24px; margin: 24px; display: grid; gap: 10px; text-align: center; font: 17px/1.5 MkFigtree, system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="palco"><div id="app"></div><input class="campo" id="campo-linha"><textarea class="campo" id="campo-texto" rows="1"></textarea></div>
+<div id="aviso" role="status"></div>
+<div id="entrega" role="dialog" aria-modal="true"><div><span>O arquivo está pronto.</span><button class="botao">Compartilhar</button><button class="botao leve">Cancelar</button></div></div>
+<div id="recado" role="status"><div><p style="text-align:center">Abrindo…</p></div></div>
+<script>
+(function () {
+  'use strict';
+  // Os sites desta conta dividem o mesmo armazenamento. Tudo do Meraki começa com PREFIXO; nada sem ele é lido ou apagado.
+  var PREFIXO = 'meraki-app-';
+  var $ = function (id) { return document.getElementById(id); };
+  var recado = $('recado');
+  function mostrar(html) { recado.firstChild.innerHTML = html; recado.style.display = 'block'; }
+  function erro(t) { mostrar('<h1>Não abriu</h1><p></p><p>Seus dados não foram mexidos.</p><button class="botao" onclick="location.reload()">Tentar de novo</button>'); recado.querySelector('p').textContent = t; }
+
+  // ---- O palco acompanha a parte visível da tela: o teclado encolhe o app em vez de cobri-lo ----
+  var vv = window.visualViewport, palco = $('palco');
+  function ajustar() {
+    if (vv && vv.scale > 1.01) return;
+    palco.style.top = (vv ? vv.offsetTop : 0) + 'px'; palco.style.height = (vv ? vv.height : innerHeight) + 'px';
+  }
+  if (vv) { vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar); }
+  addEventListener('resize', ajustar);
+  function assentar() { if (!campo) { scrollTo(0, 0); ajustar(); } } // o Safari às vezes deixa a página deslocada ao fechar o teclado
+
+  // ---- Ações que o Safari só aceita dentro de um toque ----
+  var fila = [], relogio = 0;
+  function noGesto(f) { fila.push(f); clearTimeout(relogio); relogio = setTimeout(soltar, 350); }
+  function soltar() { clearTimeout(relogio); var l = fila; fila = []; l.forEach(function (f) { f(); }); }
+  addEventListener('touchend', soltar, true); addEventListener('click', soltar, true);
+
+  // ---- Cofre (IndexedDB): lido inteiro ao abrir, gravado em lotes que entram inteiros ou não entram ----
+  var db = null, mapa = {}, lote = [];
+  function abrirBanco() {
+    if (db) return Promise.resolve(db);
+    return new Promise(function (ok, ruim) {
+      var p = indexedDB.open(PREFIXO + 'dados', 1);
+      p.onupgradeneeded = function () { p.result.createObjectStore('cofre'); };
+      p.onsuccess = function () { db = p.result; db.onclose = db.onversionchange = function () { try { db.close(); } catch (e) {} db = null; }; ok(db); };
+      p.onerror = function () { ruim(p.error); };
+      p.onblocked = function () { ruim(Error('banco ocupado')); };
+    });
+  }
+  function lerTudo(b) {
+    return new Promise(function (ok, ruim) {
+      var c = b.transaction('cofre').objectStore('cofre').openCursor();
+      c.onsuccess = function () { var r = c.result; if (!r) return ok(); mapa[r.key] = r.value; r.continue(); };
+      c.onerror = function () { ruim(c.error); };
+    });
+  }
+
+  var M = window.MerakiApp = {
+    nomes: function () { return Object.keys(mapa).join('\n'); },
+    tem: function (k) { return k in mapa; },
+    ler: function (k) { return mapa[k] ? mapa[k].v : ''; },
+    em: function (k) { return mapa[k] ? mapa[k].em : 0; },
+    por: function (k, v, em) { lote.push([k, { v: v, em: em }]); },
+    copiar: function (de, para, em) { if (mapa[de]) lote.push([para, { v: mapa[de].v, em: em }]); },
+    tirar: function (k) { lote.push([k, null]); },
+    fechar: function (fim) {
+      var l = lote; lote = [];
+      abrirBanco().then(function (b) {
+        return new Promise(function (ok, ruim) {
+          var t = b.transaction('cofre', 'readwrite'), c = t.objectStore('cofre');
+          l.forEach(function (x) { if (x[1]) c.put(x[1], x[0]); else c.delete(x[0]); });
+          t.oncomplete = ok; t.onerror = t.onabort = function () { ruim(t.error || Error('interrompido')); };
+        });
+      }).then(function () {
+        l.forEach(function (x) { if (x[1]) mapa[x[0]] = x[1]; else delete mapa[x[0]]; });
+        fim('');
+      }, function (e) { try { if (db) db.close(); } catch (x) {} db = null; fim('' + (e && e.name || e || 'erro')); }); // o iPhone derruba o banco em segundo plano: reabrir na próxima
+    },
+    nota: function (k) { try { return localStorage.getItem(PREFIXO + k) || ''; } catch (e) { return ''; } },
+    guardarNota: function (k, v) { try { if (v) localStorage.setItem(PREFIXO + k, v); else localStorage.removeItem(PREFIXO + k); } catch (e) {} },
+    pronto: function () { recado.style.display = 'none'; if (!document.hasFocus()) dispatchEvent(new Event('focus')); },
+    fundo: function (c) { document.documentElement.style.background = document.body.style.background = c; document.querySelector('meta[name=theme-color]').content = c; },
+    aviso: function (t) { var a = $('aviso'); a.textContent = t; a.style.display = 'block'; clearTimeout(a.t); a.t = setTimeout(function () { a.style.display = 'none'; }, 3200); },
+
+    entregar: function (nome, tipo, n, ler, fim) {
+      var w = new Uint8Array(n + 3 & ~3), d = new DataView(w.buffer);
+      for (var i = 0; i < n; i += 4) d.setInt32(i, ler(i), true);
+      var arq = new File([w.subarray(0, n)], nome, { type: tipo });
+      function baixar() { var a = document.createElement('a'), u = URL.createObjectURL(arq); a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); fim('ok'); }
+      function enviar(segunda) {
+        var pode = false; try { pode = !!(navigator.canShare && navigator.canShare({ files: [arq] })); } catch (e) {}
+        if (!pode) return baixar();
+        navigator.share({ files: [arq] }).then(function () { fim('ok'); }, function (e) {
+          if (e && e.name === 'AbortError') fim('cancelado'); else if (segunda) fim('erro'); else oferecer();
+        });
+      }
+      function oferecer() { // o toque já não valia: um botão da própria página resolve
+        var c = $('entrega'), b = c.querySelectorAll('button'); c.style.display = 'flex';
+        b[0].onclick = function () { c.style.display = 'none'; enviar(true); };
+        b[1].onclick = function () { c.style.display = 'none'; fim('cancelado'); };
+      }
+      noGesto(function () { enviar(false); });
+    },
+    escolher: function (fim) {
+      noGesto(function () {
+        var i = document.createElement('input'); i.type = 'file'; i.style.cssText = 'position:fixed;left:-99px;width:1px;opacity:0'; document.body.appendChild(i);
+        i.onchange = function () { var f = i.files[0]; i.remove(); if (f) f.text().then(fim, function () { fim(''); }); };
+        i.click();
+      });
+    }
+  };
+
+  // ---- O campo de texto do navegador, um só, por cima do campo ativo ----
+  var linha = $('campo-linha'), texto = $('campo-texto'), campo = null, k = {}, fecha = false, pediu = false;
+  function medir() { if (campo === texto) { var h = texto.style.height; texto.style.height = '0'; k.altura(texto.scrollHeight); texto.style.height = h; } }
+  function sair() { if (!campo) return; var c = campo; campo = null; c.style.display = 'none'; c.blur(); k.saiu(); setTimeout(assentar, 60); setTimeout(assentar, 400); }
+  [linha, texto].forEach(function (c) {
+    c.addEventListener('input', function () { if (c === campo) { k.digitou(c.value); medir(); } });
+    c.addEventListener('blur', function () { setTimeout(function () { if (c === campo && document.activeElement !== c && document.hasFocus()) sair(); }, 0); });
+    c.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && fecha) { e.preventDefault(); k.pronto(); } else if (e.key === 'Escape') sair(); });
+  });
+  window.MerakiCampo = {
+    ligar: function (digitou, pronto, saiu, altura) { k = { digitou: digitou, pronto: pronto, saiu: saiu, altura: altura }; },
+    abrir: function (v, dica, linhas, numero, f, estilo) {
+      var c = linhas ? texto : linha, outro = linhas ? linha : texto;
+      pediu = true; fecha = f; campo = c; outro.style.display = 'none';
+      c.style.cssText = estilo + ';display:block'; c.value = v; c.placeholder = dica; c.setAttribute('aria-label', dica);
+      c.inputMode = numero ? 'numeric' : 'text'; c.autocapitalize = numero ? 'none' : 'sentences'; c.autocomplete = 'off'; c.enterKeyHint = f ? 'done' : 'enter';
+      var focar = function () { if (campo === c) { c.focus({ preventScroll: true }); } };
+      focar(); try { c.setSelectionRange(v.length, v.length); } catch (e) {}
+      noGesto(focar); // e outra vez no fim do toque, quando o iPhone com certeza abre o teclado
+      medir();
+    },
+    lugar: function (x, y, w, h, corte) { if (!campo) return; var s = campo.style; s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; s.clipPath = corte; },
+    valor: function (v) { if (campo && campo.value !== v) { campo.value = v; medir(); } },
+    fechar: sair
+  };
+  // qualquer toque fora do campo o fecha (menos o que abre outro); assim ele nunca fica na frente de uma caixa que se abre
+  addEventListener('pointerdown', function () { pediu = false; }, true);
+  addEventListener('pointerup', function (e) { if (campo && e.target !== campo) setTimeout(function () { if (!pediu) sair(); }, 0); }, true);
+
+  // o Compose só se considera "de volta" com o foco da janela, que o iPhone nem sempre avisa
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(function () { dispatchEvent(new Event('focus')); ajustar(); }, 0); });
+
+  // ---- Abertura ----
+  var instalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  var iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function guardarOffline(tipo) { if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js?tipo=' + tipo, { scope: './' }).catch(function () {}); }
+
+  // Uma janela por vez: a segunda espera a primeira fechar e só então lê os dados.
+  function vez() {
+    if (!navigator.locks) return Promise.resolve();
+    return new Promise(function (ok) {
+      var t = setTimeout(function () { mostrar('<h1>Aberto em outra janela</h1><p>O Meraki já está aberto em outro lugar deste aparelho. Feche a outra janela, e esta continua sozinha.</p>'); }, 1500);
+      navigator.locks.request(PREFIXO + 'escrita', function () { clearTimeout(t); ok(); return new Promise(function () {}); });
+    });
+  }
+  // A versão rápida, se o aparelho entender o arquivo dela; senão, a compatível.
+  function escolherTipo() {
+    if (/[?&]tipo=js/.test(location.search)) return Promise.resolve('js');
+    return fetch('__APP_WASM__').then(function (r) { if (!r.ok) throw Error('rede'); return r.arrayBuffer(); }).then(function (b) { return WebAssembly.validate(b) ? 'wasmJs' : 'js'; });
+  }
+
+  if (iphone && !instalado) {
+    // Fora do ícone o Safari guarda os dados em outro lugar (e pode apagá-los): instalar primeiro.
+    mostrar('<h1>Meraki</h1><p>Instale primeiro, para usar em tela cheia e sem internet:</p><ol><li>Abra este endereço no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima). Se não aparecer, toque antes nos três pontinhos.</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Abra o Meraki pelo ícone novo.</li></ol><p>O que você anotar fica só no seu iPhone, dentro do ícone.</p>');
+    return;
+  }
+  ajustar();
+  vez().then(function () { return Promise.all([escolherTipo(), abrirBanco().then(lerTudo)]); }).then(function (r) {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    var s = document.createElement('script'); s.src = r[0] + '/app.js';
+    s.onerror = function () { erro('Confira a internet e tente de novo.'); };
+    document.body.appendChild(s); guardarOffline(r[0]);
+    addEventListener('error', function (e) { if (recado.style.display !== 'none') erro('Algo falhou ao abrir (' + (e.message || 'erro') + ').'); });
+  }).catch(function (e) { erro('Não consegui abrir (' + (e && (e.name + ' ' + e.message)) + ').'); });
+})();
+</script>
+</body>
+</html>

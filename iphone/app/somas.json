@@ -1,0 +1,21 @@
+{
+ "app/src/main/java/app/meraki/ui/MerakiApp.kt · corte 1: val pdfFailed = stringResource": "fc77dbd23eb01598",
+ "app/src/main/java/app/meraki/ui/MerakiApp.kt · corte 2: val exportPdf: () -> Unit =": "4ebe8d1129698e0d",
+ "app/src/main/java/app/meraki/ui/common/Components.kt · corte 1: val c = Meraki.colors\n    BasicTextField(": "60882f1b498e0772",
+ "app/src/main/java/app/meraki/ui/editors/Forms.kt · corte 1: FieldLabel(stringResource(R.string.field_reminder))\n        ": "aee107096ced02c7",
+ "app/src/main/java/app/meraki/ui/editors/Reminding.kt · corte 1: /** Quantos minutos antes do horário lembrar": "dd6db78fcba5b17f",
+ "app/src/main/java/app/meraki/ui/focus/FocusScreen.kt · corte 1: val notifPermission = remember": "deb9b6bd7fe6c39e",
+ "app/src/main/java/app/meraki/ui/focus/FocusScreen.kt · corte 2: SectionLabel(stringResource(R.string.sound_section)": "962310536fc8cf5b",
+ "app/src/main/java/app/meraki/ui/focus/FocusScreen.kt · corte 3: // o pedido de notificação só existe": "b9a4a35fdfaab736",
+ "app/src/main/java/app/meraki/ui/focus/FocusScreen.kt · corte 4: if (sound.layers.isNotEmpty() && running.pausedLeft": "3ff30fcf98530641",
+ "app/src/main/java/app/meraki/ui/settings/SettingsScreen.kt · corte 1: val exporter = rememberLauncher": "ca5c39ca6e0f313e",
+ "app/src/main/java/app/meraki/ui/settings/SettingsScreen.kt · corte 2: ToggleRow(stringResource(R.string.focus_silence_toggle)": "d723071d084e9613",
+ "app/src/main/java/app/meraki/ui/settings/SettingsScreen.kt · corte 3: SectionLabel(stringResource(R.string.settings_widget_title)": "14541524cd3a38b8",
+ "app/src/main/java/app/meraki/ui/settings/SettingsScreen.kt · corte 4: Text(stringResource(R.string.about_creator_title)": "c50f4967d3e7cd02",
+ "app/src/main/java/app/meraki/share/GardenImage.kt · corte 1: /** Grava a imagem no cache": "0c85dc53bf2de46d",
+ "app/src/main/java/app/meraki/export/WeekPdf.kt · corte 1: /** Desenha tudo antes e só então grava": "2e2a11f13d11ffcf",
+ "app/src/main/java/app/meraki/MainActivity.kt": "d00a9c5345e29cad",
+ "app/src/main/java/app/meraki/MerakiApplication.kt": "cc695645cfaa9862",
+ "app/src/main/java/app/meraki/focus/Focus.kt": "5dcbb62f7439b5ef",
+ "app/src/main/java/app/meraki/data/MerakiStore.kt": "10b1f22febb0a3cd"
+}
