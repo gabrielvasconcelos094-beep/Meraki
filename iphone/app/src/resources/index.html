@@ -174,7 +174,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   // voltar: arrastar da borda esquerda para a direita, como nos outros apps do iPhone
   var borda = null;
   addEventListener('pointerdown', function (e) { borda = e.isPrimary && e.clientX < 28 && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null; }, true);
-  addEventListener('pointerup', function (e) { var b = borda; borda = null; if (b && e.clientX - b.x > 70 && e.clientX - b.x > 2 * Math.abs(e.clientY - b.y) && M.aoVoltar) M.aoVoltar(); }, true);
+  addEventListener('pointerup', function (e) { var b = borda; borda = null; if (b && e.clientX - b.x > 70 && e.clientX - b.x > 2 * Math.abs(e.clientY - b.y)) setTimeout(voltar, 0); }, true);
+  function voltar() {
+    if (campo) sair();
+    var t = null; // a tela do Compose fica numa árvore à parte (shadow root)
+    $('app').querySelectorAll('*').forEach(function (n) { t = t || n.shadowRoot && n.shadowRoot.querySelector('canvas'); });
+    if (t) ['keydown', 'keyup'].forEach(function (n) { t.dispatchEvent(new KeyboardEvent(n, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); });
+  }
   addEventListener('pointercancel', function () { borda = null; }, true);
 
   // o Compose só se considera "de volta" com o foco da janela, que o iPhone nem sempre avisa

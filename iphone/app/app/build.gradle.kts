@@ -5,6 +5,7 @@ kotlin {
     wasmJs { outputModuleName = "meraki"; browser { testTask { enabled = false } }; binaries.executable() }
     applyDefaultHierarchyTemplate()
     sourceSets { val webMain by getting { dependencies {
+        implementation("org.jetbrains.androidx.navigationevent:navigationevent-compose:1.1.0")
         implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
         implementation("org.jetbrains.compose.material3:material3:1.13.0")
         implementation("org.jetbrains.compose.ui:ui:1.13.0")

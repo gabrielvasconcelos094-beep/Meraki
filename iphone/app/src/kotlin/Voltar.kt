@@ -1,23 +1,14 @@
 package androidx.activity.compose
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 
 /**
- * O "Voltar" do Android vira o gesto do iPhone: arrastar da borda esquerda para a direita (reconhecido em index.html).
- * Toda tela também tem a sua saída à vista, no alto.
+ * O "Voltar" do Android vira o gesto do iPhone: arrastar da borda esquerda para a direita. index.html o entrega ao Compose como
+ * um Esc, e o Compose escolhe quem responde: a caixa ou folha de cima, se houver; senão, a tela. Toda tela também tem a saída à vista.
  */
-object Voltar {
-    internal class Passo(var ligado: Boolean, var fazer: () -> Unit)
-    internal val passos = mutableListOf<Passo>()
-    /** Faz o passo ligado mais recente. */
-    fun voltar() { passos.lastOrNull { it.ligado }?.fazer?.invoke() }
-}
-
 @Composable fun BackHandler(enabled: Boolean = true, onBack: () -> Unit) {
-    val passo = remember { Voltar.Passo(enabled, onBack) }
-    SideEffect { passo.ligado = enabled; passo.fazer = onBack }
-    DisposableEffect(passo) { Voltar.passos += passo; onDispose { Voltar.passos -= passo } }
+    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = enabled, onBackCompleted = onBack)
 }
