@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.window.ComposeViewport
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -44,10 +45,10 @@ private fun abrir() {
     ProjectPalette.style = repo.data.value.settings.style.toUiStyle()
     Focus.settle(repo)
     repo.closeDays()
-    Navegador.pronto()
     ComposeViewport("app", { enableBrowserWindowInsets = true; fontFallbackUrl = "letras/reserva/" }) {
         val data by repo.data.collectAsState()
         val dark = when (data.settings.themeMode) { ThemeMode.Light -> false; ThemeMode.Dark -> true; ThemeMode.System -> isSystemInDarkTheme() }
+        LaunchedEffect(Unit) { while (!withFrameNanos { Navegador.pintou() }) Unit }
         LaunchedEffect(data) { delay(1_500); Reservas.conferir(data) }
         // antes do MerakiApp, para o foco que acabou com o app fechado ser registrado antes de o dia se encerrar
         LifecycleResumeEffect(Unit) { Focus.settle(repo); onPauseOrDispose {} }

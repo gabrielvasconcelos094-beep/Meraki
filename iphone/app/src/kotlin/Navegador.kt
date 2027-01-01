@@ -7,7 +7,7 @@ private fun entregarJs(nome: String, tipo: String, tamanho: Int, ler: (Int) -> I
 private fun escolherJs(fim: (String) -> Unit): Unit = js("window.MerakiApp.escolher(fim)")
 private fun baixarJs(nome: String, pronto: (Int, (Int) -> Int) -> Unit, falhou: () -> Unit): Unit =
     js("fetch(nome).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { var a = new Int8Array(b); return function () { pronto(a.length, function (i) { return a[i]; }); }; }).then(function (f) { f(); }, function () { falhou(); })")
-private fun prontoJs(): Unit = js("window.MerakiApp.pronto()")
+private fun pintouJs(): Boolean = js("window.MerakiApp.pintou()")
 private fun fundoJs(cor: String): Unit = js("window.MerakiApp.fundo(cor)")
 
 /** A ponte com a página (index.html). */
@@ -22,6 +22,7 @@ object Navegador {
     fun escolherArquivo(fim: (String) -> Unit) = escolherJs(fim)
     /** Um arquivo do próprio pacote. */
     fun baixar(nome: String, falhou: () -> Unit = {}, pronto: (ByteArray) -> Unit) = baixarJs(nome, { n, ler -> pronto(ByteArray(n) { ler(it).toByte() }) }, falhou)
-    fun pronto() = prontoJs()
+    /** Chamar dentro de um quadro: a página confere se algo foi desenhado e só então tira o aviso de abertura. Sim = já abriu. */
+    fun pintou(): Boolean = pintouJs()
     fun fundo(cor: String) = fundoJs(cor)
 }

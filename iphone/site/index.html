@@ -13,16 +13,16 @@
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-180.png">
 <style>
-@font-face { font-family: MkFigtree; font-weight: 400; src: url(letras/figtree_400.ttf); }
-@font-face { font-family: MkFigtree; font-weight: 500; src: url(letras/figtree_500.ttf); }
-@font-face { font-family: MkFigtree; font-weight: 600; src: url(letras/figtree_600.ttf); }
-@font-face { font-family: MkFigtree; font-weight: 700; src: url(letras/figtree_700.ttf); }
-@font-face { font-family: MkFraunces; font-weight: 500; src: url(letras/fraunces_500.ttf); }
-@font-face { font-family: MkFraunces; font-weight: 600 700; src: url(letras/fraunces_600.ttf); }
-@font-face { font-family: MkJersey; font-weight: 400 700; src: url(letras/jersey15.ttf); }
+@font-face { font-family: MkFigtree; font-weight: 400; font-display: swap; src: url(letras/figtree_400.ttf); }
+@font-face { font-family: MkFigtree; font-weight: 500; font-display: swap; src: url(letras/figtree_500.ttf); }
+@font-face { font-family: MkFigtree; font-weight: 600; font-display: swap; src: url(letras/figtree_600.ttf); }
+@font-face { font-family: MkFigtree; font-weight: 700; font-display: swap; src: url(letras/figtree_700.ttf); }
+@font-face { font-family: MkFraunces; font-weight: 500; font-display: swap; src: url(letras/fraunces_500.ttf); }
+@font-face { font-family: MkFraunces; font-weight: 600 700; font-display: swap; src: url(letras/fraunces_600.ttf); }
+@font-face { font-family: MkJersey; font-weight: 400 700; font-display: swap; src: url(letras/jersey15.ttf); }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #FFEED6; -webkit-text-size-adjust: 100%; }
-#palco { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
-#app { width: 100%; height: 100%; }
+#palco { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
+#app { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .campo { position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; outline: 0; border-radius: 0; background: transparent; resize: none; overflow: hidden; -webkit-appearance: none; appearance: none; display: none; }
 .campo::placeholder { color: var(--dica); opacity: 1; }
 #recado { position: fixed; inset: 0; z-index: 5; overflow: auto; background: #FFEED6; color: #2B1B27; font: 17px/1.5 MkFigtree, system-ui, sans-serif; }
@@ -51,11 +51,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   function mostrar(html) { recado.firstChild.innerHTML = html; recado.style.display = 'block'; }
   function erro(t) { mostrar('<h1>Não abriu</h1><p></p><p>Seus dados não foram mexidos.</p><button class="botao" onclick="location.reload()">Tentar de novo</button>'); recado.querySelector('p').textContent = t; }
 
-  // ---- O palco acompanha a parte visível da tela: o teclado encolhe o app em vez de cobri-lo ----
+  // ---- O palco ocupa a tela inteira; só com um campo aberto acompanha a parte que o teclado deixa visível ----
+  // Fora disso as medidas do navegador não são usadas: ao abrir pelo ícone o iPhone pode informar altura zero, e o app ficaria em branco.
   var vv = window.visualViewport, palco = $('palco');
   function ajustar() {
     if (vv && vv.scale > 1.01) return;
-    palco.style.top = (vv ? vv.offsetTop : 0) + 'px'; palco.style.height = (vv ? vv.height : innerHeight) + 'px';
+    var h = campo && vv ? vv.height : 0, teclado = h > 150 && h < innerHeight - 80;
+    palco.style.top = teclado ? vv.offsetTop + 'px' : ''; palco.style.bottom = teclado ? 'auto' : ''; palco.style.height = teclado ? h + 'px' : '';
   }
   if (vv) { vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar); }
   addEventListener('resize', ajustar);
@@ -110,7 +112,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
     },
     nota: function (k) { try { return localStorage.getItem(PREFIXO + k) || ''; } catch (e) { return ''; } },
     guardarNota: function (k, v) { try { if (v) localStorage.setItem(PREFIXO + k, v); else localStorage.removeItem(PREFIXO + k); } catch (e) {} },
-    pronto: function () { recado.style.display = 'none'; if (!document.hasFocus()) dispatchEvent(new Event('focus')); },
+    // Chamado a cada quadro da abertura, até responder sim. O recado só sai da frente quando há mesmo um desenho atrás dele.
+    pintou: function () { Promise.resolve().then(conferirDesenho); return aberto; },
     fundo: function (c) { document.documentElement.style.background = document.body.style.background = c; document.querySelector('meta[name=theme-color]').content = c; },
     aviso: function (t) { var a = $('aviso'); a.textContent = t; a.style.display = 'block'; clearTimeout(a.t); a.t = setTimeout(function () { a.style.display = 'none'; }, 3200); },
 
@@ -177,8 +180,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   addEventListener('pointerup', function (e) { var b = borda; borda = null; if (b && e.clientX - b.x > 70 && e.clientX - b.x > 2 * Math.abs(e.clientY - b.y)) setTimeout(voltar, 0); }, true);
   function voltar() {
     if (campo) sair();
-    var t = null; // a tela do Compose fica numa árvore à parte (shadow root)
-    $('app').querySelectorAll('*').forEach(function (n) { t = t || n.shadowRoot && n.shadowRoot.querySelector('canvas'); });
+    var t = tela();
     if (t) ['keydown', 'keyup'].forEach(function (n) { t.dispatchEvent(new KeyboardEvent(n, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); });
   }
   addEventListener('pointercancel', function () { borda = null; }, true);
@@ -199,10 +201,48 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
       navigator.locks.request(PREFIXO + 'escrita', function () { clearTimeout(t); ok(); return new Promise(function () {}); });
     });
   }
+  // ---- A abertura só termina com algo desenhado na tela ----
+  var aberto = false, tipo = '', falha = '', quadros = 0, espera = 0;
+  function tela() { var t = null; $('app').querySelectorAll('*').forEach(function (n) { t = t || n.shadowRoot && n.shadowRoot.querySelector('canvas'); }); return t; } // o Compose a guarda numa árvore à parte
+  function conferirDesenho() { // logo depois do quadro, enquanto o desenho ainda está na memória da tela
+    if (aberto) return; if (!quadros++) { clearTimeout(espera); espera = setTimeout(naoAbriu, 10000); }
+    var t = tela(); if (!t || t.width < 50 || t.height < 50) return;
+    try {
+      var c = document.createElement('canvas'); c.width = 24; c.height = 48;
+      var g = c.getContext('2d'); g.drawImage(t, 0, 0, 24, 48);
+      var d = g.getImageData(0, 0, 24, 48).data, cores = {}, n = 0;
+      for (var i = 0; i < d.length; i += 4) { var k = d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ',' + d[i + 3]; if (!cores[k]) { cores[k] = 1; n++; } }
+      if (n > 4) abriu(t);
+    } catch (e) { falha = falha || 'conferir: ' + e.message; }
+  }
+  function abriu(t) {
+    aberto = true; clearTimeout(espera); M.guardarNota('abrindo', '');
+    recado.style.display = 'none'; ajustar();
+    if (!document.hasFocus()) dispatchEvent(new Event('focus'));
+    guardarOffline(tipo);
+    // o iPhone pode tomar de volta a memória de vídeo em segundo plano: abrir de novo, em vez de ficar em branco
+    if (t) t.addEventListener('webglcontextlost', function () {
+      var f = function () { if (document.visibilityState === 'visible') location.reload(); };
+      f(); document.addEventListener('visibilitychange', f);
+    });
+  }
+  function naoAbriu() {
+    if (aberto) return; clearTimeout(espera);
+    if (tipo !== 'js' && navigator.onLine !== false) { M.guardarNota('tipo', 'js'); location.reload(); return; } // tenta sozinho o modo compatível
+    var t = tela(), so = (navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || []).join(' ');
+    mostrar('<h1>Não abriu</h1><p>Seus dados não foram mexidos. Mande uma foto desta tela para quem te enviou o app.</p><p id="detalhe" style="font-size:14px;word-break:break-word"></p><button class="botao" id="denovo">Tentar de novo</button><button class="botao leve" id="assim">Abrir assim mesmo</button>');
+    $('detalhe').textContent = [tipo, so, innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio, 'visível ' + (vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) : '-'), 'tela ' + (t ? t.width + 'x' + t.height : 'não há'), 'quadros ' + quadros, falha || 'sem erro'].join(' · ');
+    $('denovo').onclick = function () { M.guardarNota('tipo', ''); location.reload(); };
+    $('assim').onclick = function () { abriu(tela()); };
+  }
+  function anotarFalha(e) { var m = e.message || e.reason && (e.reason.message || '' + e.reason); if (m && !/ResizeObserver/.test(m)) { falha = falha || ('' + m).slice(0, 300); if (tipo && !aberto) { clearTimeout(espera); espera = setTimeout(naoAbriu, 3000); } } }
+  addEventListener('error', anotarFalha); addEventListener('unhandledrejection', anotarFalha);
+
   // A versão rápida, se o aparelho entender o arquivo dela; senão, a compatível.
   function escolherTipo() {
-    if (/[?&]tipo=js/.test(location.search)) return Promise.resolve('js');
-    return fetch('wasmJs/1863cfc21271b1594228.wasm').then(function (r) { if (!r.ok) throw Error('rede'); return r.arrayBuffer(); }).then(function (b) { return WebAssembly.validate(b) ? 'wasmJs' : 'js'; });
+    // ?tipo=js, um modo já escolhido, ou uma abertura anterior que morreu no meio (sem internet, só o modo guardado serve)
+    if (/[?&]tipo=js/.test(location.search) || M.nota('tipo') === 'js' || M.nota('abrindo') && !(navigator.serviceWorker && navigator.serviceWorker.controller) && navigator.onLine !== false) return Promise.resolve('js');
+    return fetch('wasmJs/3be8292866375c866d1b.wasm').then(function (r) { if (!r.ok) throw Error('rede'); return r.arrayBuffer(); }).then(function (b) { return WebAssembly.validate(b) ? 'wasmJs' : 'js'; });
   }
 
   if (iphone && !instalado) {
@@ -213,10 +253,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   ajustar();
   vez().then(function () { return Promise.all([escolherTipo(), abrirBanco().then(lerTudo)]); }).then(function (r) {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-    var s = document.createElement('script'); s.src = r[0] + '/app.js';
-    s.onerror = function () { erro('Confira a internet e tente de novo.'); };
-    document.body.appendChild(s); guardarOffline(r[0]);
-    addEventListener('error', function (e) { if (recado.style.display !== 'none') erro('Algo falhou ao abrir (' + (e.message || 'erro') + ').'); });
+    tipo = r[0]; M.guardarNota('abrindo', tipo); espera = setTimeout(naoAbriu, 90000); // a primeira vez baixa tudo
+    var s = document.createElement('script'); s.src = tipo + '/app.js';
+    s.onerror = function () { clearTimeout(espera); M.guardarNota('abrindo', ''); erro('Confira a internet e tente de novo.'); };
+    document.body.appendChild(s);
   }).catch(function (e) { erro('Não consegui abrir (' + (e && (e.name + ' ' + e.message)) + ').'); });
 })();
 </script>

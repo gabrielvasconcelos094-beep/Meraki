@@ -23,6 +23,7 @@ Endereço: <https://gabrielvasconcelos094-beep.github.io/Meraki/>
 - Outros sites da conta dividem o mesmo armazenamento. Banco, caches, trava e chaves daqui começam com `meraki-app-`. Nunca apagar nem limpar o que não tiver o prefixo.
 - Sem `skipWaiting`: arquivos de versões diferentes nunca se misturam.
 - Nada vem de fora do pacote. As letras de reserva do Compose viriam do Google; `fontFallbackUrl` aponta para `letras/reserva/`.
+- Abertura: o palco não depende das medidas do navegador (ao abrir pelo ícone, o iPhone pode informar altura zero, e o app ficava em branco). O aviso "Abrindo…" só sai com algo desenhado; se não houver, tenta o modo compatível e, por fim, mostra uma tela com o motivo.
 - Uma janela por vez grava; a segunda espera.
 
 ## O que muda em relação ao Android
